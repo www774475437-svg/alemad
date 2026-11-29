@@ -1,7 +1,7 @@
 name: Send recordings and their texts to Telegram
 on:
   schedule:
-    - cron: '47 * * * *'
+    - cron: '*/10 * * * *'
   workflow_dispatch:
   push:
     branches: [main]
