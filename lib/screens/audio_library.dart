@@ -13,6 +13,7 @@ import '../data/repository.dart' show normalizeArabic, Repository;
 import '../services/audio_center.dart';
 import '../services/cloud.dart';
 import 'content_screens.dart';
+import 'transcript_screen.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
@@ -578,6 +579,13 @@ class PlayerSheet extends StatelessWidget {
                     Share.share('🎧 ${it.title}\nمن الدقيقة ${fmt(Duration(seconds: sec))}$link\n\n📱 تطبيق «سلمان العماد»');
                   },
                 ),
+                if (it.ref.isNotEmpty)
+                  TextButton.icon(
+                    icon: const Icon(Icons.article_outlined),
+                    label: const Text('قراءة التفريغ'),
+                    onPressed: () => Navigator.of(context)
+                        .push(MaterialPageRoute(builder: (_) => TranscriptScreen(item: it))),
+                  ),
                 if (!kIsWeb) _DownloadButton(item: it),
                 TextButton.icon(
                   icon: const Icon(Icons.close),

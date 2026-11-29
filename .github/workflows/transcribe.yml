@@ -1,5 +1,8 @@
 name: Write the recordings out as text
 on:
+  # Continues by itself until every recording is written, then takes the new ones.
+  schedule:
+    - cron: '40 */6 * * *'
   workflow_dispatch:
   push:
     branches: [main]

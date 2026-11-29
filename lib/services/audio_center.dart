@@ -9,6 +9,7 @@ import 'package:just_audio_background/just_audio_background.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../config.dart';
 import 'progress.dart';
 
 /// One thing to listen to: a recording of the channel, or a lesson.
@@ -20,6 +21,14 @@ class AudioItem {
   final String ref;
   const AudioItem(this.title, this.url, {this.by = '', this.telegram = '', this.ref = ''});
   String get key => '${url.hashCode}';
+
+  /// The second copy of a recording of the sheikh's site, kept as a GitHub
+  /// release file; played when the site's own file does not open.
+  String? get copyUrl {
+    final p = ref.split('/');
+    if (p.length != 2 || p[0].isEmpty || p[1].isEmpty) return null;
+    return 'https://github.com/${AppConfig.owner}/${AppConfig.repo}/releases/download/audio-${p[0]}/${p[0]}_${p[1]}.mp3';
+  }
 }
 
 /// The one player of the whole app. It keeps playing when the reader goes to
@@ -103,7 +112,13 @@ class AudioCenter extends ChangeNotifier {
           if (link == null) throw Exception('no link');
           url = link;
         }
-        await player.setAudioSource(AudioSource.uri(Uri.parse(url), tag: tag));
+        try {
+          await player.setAudioSource(AudioSource.uri(Uri.parse(url), tag: tag));
+        } catch (_) {
+          final copy = it.copyUrl;
+          if (copy == null) rethrow;
+          await player.setAudioSource(AudioSource.uri(Uri.parse(copy), tag: tag));
+        }
       }
       final pos = prefs.getInt('audio_pos_${it.key}') ?? 0;
       if (pos > 3) await player.seek(Duration(seconds: pos - 2));

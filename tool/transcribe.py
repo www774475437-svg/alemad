@@ -43,6 +43,18 @@ def push(out, message):
     print('  could not push', flush=True)
 
 
+def written(out, it):
+    """True when the whole recording is written (a trial part does not count)."""
+    path = os.path.join(out, it['key'], '%s.json' % it['id'])
+    if not os.path.exists(path):
+        return False
+    try:
+        with open(path, encoding='utf-8') as f:
+            return not json.load(f).get('part')
+    except ValueError:
+        return False
+
+
 def main():
     site_dir, out, shard, shards = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
     deadline = time.time() + CFG.get('minutes', 300) * 60
@@ -55,7 +67,7 @@ def main():
     if only:
         items = [it for it in items if it['key'] in only or it['name'] in only]
     mine = [it for i, it in enumerate(items) if i % shards == shard]
-    todo = [it for it in mine if not os.path.exists(os.path.join(out, it['key'], '%s.json' % it['id']))]
+    todo = [it for it in mine if not written(out, it)]
     print('shard %d/%d: %d recordings, %d to write' % (shard, shards, len(mine), len(todo)), flush=True)
     if not todo:
         return
