@@ -13,10 +13,11 @@ concurrency:
   cancel-in-progress: false
 permissions:
   contents: write
+  actions: write
 jobs:
   send:
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 58
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,10 +38,26 @@ jobs:
           cd tg
           git config user.name "recordings-bot"
           git config user.email "recordings-bot@users.noreply.github.com"
-      - name: Send
+      - name: Send (keeps checking for new texts for about 50 minutes)
         working-directory: tg
         env:
           BOT_TOKEN: ${{ secrets.TAFREEGH_BOT_TOKEN }}
           CHANNEL: ${{ vars.TAFREEGH_CHANNEL }}
           LIMIT: '30'
-        run: python3 ../code/tool/send_telegram.py ../site ../tr
+        run: |
+          END=$((SECONDS+2900))
+          while [ $SECONDS -lt $END ]; do
+            git -C ../tr pull -q --ff-only || true
+            git -C ../site pull -q --ff-only || true
+            python3 ../code/tool/send_telegram.py ../site ../tr || true
+            sleep 120
+          done
+      - name: Start the next round (do not rely on the schedule)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BUSY=$(gh api "repos/${{ github.repository }}/actions/workflows/transcribe.yml/runs?per_page=5" --jq '[.workflow_runs[]|select(.status!="completed")]|length')
+          if [ "$BUSY" != "0" ]; then
+            gh api -X POST "repos/${{ github.repository }}/actions/workflows/telegram.yml/dispatches" -f ref=main
+          fi
