@@ -3,6 +3,14 @@ name: Build APK and website
 on:
   push:
     branches: [main]
+    # Storing and writing out the recordings does not change the app.
+    paths-ignore:
+      - 'tool/transcribe.py'
+      - 'tool/transcribe.cfg'
+      - 'tool/mirror_audio.py'
+      - 'tool/audio_lists.py'
+      - '.github/workflows/store.yml'
+      - '.github/workflows/transcribe.yml'
   workflow_dispatch:
   # Every day: refresh the site with the sheikh's newest channel posts.
   schedule:

@@ -1,0 +1,42 @@
+name: Keep a copy of the sheikh's recordings
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/store.yml'
+      - 'tool/mirror_audio.py'
+concurrency:
+  group: store
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  store:
+    runs-on: ubuntu-latest
+    timeout-minutes: 58
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: code
+          sparse-checkout: tool
+      - uses: actions/checkout@v4
+        with:
+          ref: site
+          path: site
+      - name: Get the store branch (create it the first time)
+        run: |
+          git clone --depth 1 --branch store "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" store \
+            || (git init -b store store && cd store && git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}")
+          cd store
+          git config user.name "recordings-bot"
+          git config user.email "recordings-bot@users.noreply.github.com"
+      - name: Take the recordings not stored yet
+        working-directory: store
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LIMIT: '200'
+          MINUTES: '45'
+        run: python3 ../code/tool/mirror_audio.py ../site

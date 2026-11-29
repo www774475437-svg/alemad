@@ -1,0 +1,66 @@
+name: Write the recordings out as text
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'tool/transcribe.cfg'
+concurrency:
+  group: transcribe
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ steps.cfg.outputs.shards }}
+      count: ${{ steps.cfg.outputs.count }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tool
+      - id: cfg
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_OUTPUT"
+          import json
+          n = json.load(open('tool/transcribe.cfg'))['shards']
+          print('count=%d' % n)
+          print('shards=' + json.dumps(list(range(n))))
+          EOF
+      - name: Make the text branch the first time
+        run: |
+          git ls-remote --exit-code --heads origin tr && exit 0
+          mkdir tr && cd tr && git init -q -b tr
+          git config user.name "recordings-bot"
+          git config user.email "recordings-bot@users.noreply.github.com"
+          echo "Texts of the sheikh's recordings, written by machine." > README.md
+          git add README.md && git commit -q -m "Start"
+          git push "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:tr
+  write:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: code
+          sparse-checkout: tool
+      - uses: actions/checkout@v4
+        with:
+          ref: site
+          path: site
+      - uses: actions/checkout@v4
+        with:
+          ref: tr
+          path: tr
+      - run: pip install -q faster-whisper
+      - name: Write
+        run: |
+          git -C tr config user.name "recordings-bot"
+          git -C tr config user.email "recordings-bot@users.noreply.github.com"
+          python3 code/tool/transcribe.py site tr ${{ matrix.shard }} ${{ needs.plan.outputs.count }}

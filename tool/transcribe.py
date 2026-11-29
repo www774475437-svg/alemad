@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""Writes out the sheikh's recordings as text, with the time of each passage.
+
+  python3 transcribe.py <site dir> <out dir> <shard> <shards>
+
+<out dir> is a checkout of the `tr` branch. A recording `<key>_<id>` becomes
+`<key>/<id>.json`:
+  {"t": title, "sec": length, "m": model, "s": [[start second, "text"], ...]}
+The work is cut into shards so that several machines write at once; each
+takes the recordings whose position gives its number, and skips the ones
+already written. Settings come from tool/transcribe.cfg.
+"""
+import json
+import os
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from audio_lists import all_items  # noqa: E402
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+with open(os.path.join(HERE, 'transcribe.cfg'), encoding='utf-8') as f:
+    CFG = json.load(f)
+
+PROMPT = 'بسم الله الرحمن الرحيم، الحمد لله رب العالمين، والصلاة والسلام على رسول الله، أما بعد:'
+
+
+def git(out, *args):
+    return subprocess.run(('git', '-C', out) + args, capture_output=True, text=True).returncode == 0
+
+
+def push(out, message):
+    git(out, 'add', '-A')
+    if git(out, 'diff', '--cached', '--quiet'):
+        return
+    git(out, 'commit', '-q', '-m', message)
+    for _ in range(6):
+        if git(out, 'push', '-q', 'origin', 'HEAD:tr'):
+            return
+        git(out, 'pull', '-q', '--rebase', 'origin', 'tr')
+        time.sleep(3)
+    print('  could not push', flush=True)
+
+
+def main():
+    site_dir, out, shard, shards = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
+    deadline = time.time() + CFG.get('minutes', 300) * 60
+    limit = CFG.get('limit', 0)
+    clip = CFG.get('clip', 0)
+    only = CFG.get('only') or []
+
+    # The Quran recitations are not written out by machine.
+    items = [it for it in all_items(site_dir) if it['key'] != 's1']
+    if only:
+        items = [it for it in items if it['key'] in only or it['name'] in only]
+    mine = [it for i, it in enumerate(items) if i % shards == shard]
+    todo = [it for it in mine if not os.path.exists(os.path.join(out, it['key'], '%s.json' % it['id']))]
+    print('shard %d/%d: %d recordings, %d to write' % (shard, shards, len(mine), len(todo)), flush=True)
+    if not todo:
+        return
+
+    from faster_whisper import WhisperModel
+    model = WhisperModel(CFG.get('model', 'large-v3-turbo'), device='cpu', compute_type='int8',
+                         cpu_threads=os.cpu_count() or 4)
+    done = 0
+    for it in todo:
+        if time.time() > deadline or (limit and done >= limit):
+            break
+        src = '/tmp/in' + it['ext']
+        if subprocess.run(['curl', '-fsSL', '--retry', '3', '--max-time', '1500', '-o', src, it['url']]).returncode != 0:
+            print('   x download', it['name'], flush=True)
+            continue
+        began = time.time()
+        try:
+            kw = dict(language='ar', beam_size=CFG.get('beam', 5), vad_filter=True,
+                      initial_prompt=PROMPT, condition_on_previous_text=False)
+            if clip:
+                kw['clip_timestamps'] = '0,%d' % clip
+            segments, info = model.transcribe(src, **kw)
+            rows = []
+            for s in segments:
+                text = s.text.strip()
+                if text:
+                    rows.append([int(s.start), text])
+                if time.time() > deadline + 1200:
+                    raise TimeoutError('too long')
+        except Exception as e:  # a broken file must not stop the others
+            print('   x', it['name'], repr(e)[:200], flush=True)
+            continue
+        finally:
+            if os.path.exists(src):
+                os.remove(src)
+        length = min(info.duration, clip) if clip else info.duration
+        took = time.time() - began
+        folder = os.path.join(out, it['key'])
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, '%s.json' % it['id']), 'w', encoding='utf-8') as f:
+            json.dump({'t': it['title'], 'sec': int(info.duration), 'm': CFG.get('model'),
+                       'part': bool(clip), 's': rows}, f, ensure_ascii=False, separators=(',', ':'))
+        done += 1
+        print('%3d %s  %d min of sound in %d min (x%.1f)' % (
+            done, it['name'], length / 60, took / 60, length / max(took, 1)), flush=True)
+        push(out, 'Text of %s' % it['name'])
+
+
+if __name__ == '__main__':
+    main()
