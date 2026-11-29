@@ -58,7 +58,9 @@ jobs:
         with:
           ref: tr
           path: tr
-      - run: pip install -q faster-whisper
+      - run: |
+          pip install -q faster-whisper numpy
+          which ffmpeg || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)
       - name: Write
         run: |
           git -C tr config user.name "recordings-bot"

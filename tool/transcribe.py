@@ -60,6 +60,7 @@ def main():
     if not todo:
         return
 
+    import numpy as np
     from faster_whisper import WhisperModel
     model = WhisperModel(CFG.get('model', 'large-v3-turbo'), device='cpu', compute_type='int8',
                          cpu_threads=os.cpu_count() or 4)
@@ -73,11 +74,18 @@ def main():
             continue
         began = time.time()
         try:
-            kw = dict(language='ar', beam_size=CFG.get('beam', 5), vad_filter=True,
-                      initial_prompt=PROMPT, condition_on_previous_text=False)
+            # ffmpeg reads the sound itself (16 kHz, one channel).
+            cmd = ['ffmpeg', '-v', 'error', '-i', src]
             if clip:
-                kw['clip_timestamps'] = '0,%d' % clip
-            segments, info = model.transcribe(src, **kw)
+                cmd += ['-t', str(clip)]
+            cmd += ['-f', 's16le', '-ac', '1', '-ar', '16000', '-']
+            raw = subprocess.run(cmd, capture_output=True, check=True).stdout
+            sound = np.frombuffer(raw, np.int16).astype(np.float32) / 32768.0
+            del raw
+            seconds = len(sound) / 16000
+            segments, _ = model.transcribe(
+                sound, language='ar', beam_size=CFG.get('beam', 5), vad_filter=True,
+                initial_prompt=PROMPT, condition_on_previous_text=False)
             rows = []
             for s in segments:
                 text = s.text.strip()
@@ -91,12 +99,12 @@ def main():
         finally:
             if os.path.exists(src):
                 os.remove(src)
-        length = min(info.duration, clip) if clip else info.duration
+        length = seconds
         took = time.time() - began
         folder = os.path.join(out, it['key'])
         os.makedirs(folder, exist_ok=True)
         with open(os.path.join(folder, '%s.json' % it['id']), 'w', encoding='utf-8') as f:
-            json.dump({'t': it['title'], 'sec': int(info.duration), 'm': CFG.get('model'),
+            json.dump({'t': it['title'], 'sec': int(seconds), 'm': CFG.get('model'),
                        'part': bool(clip), 's': rows}, f, ensure_ascii=False, separators=(',', ':'))
         done += 1
         print('%3d %s  %d min of sound in %d min (x%.1f)' % (
