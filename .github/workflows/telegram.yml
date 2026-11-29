@@ -1,0 +1,46 @@
+name: Send recordings and their texts to Telegram
+on:
+  schedule:
+    - cron: '47 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'tool/send_telegram.py'
+      - '.github/workflows/telegram.yml'
+concurrency:
+  group: telegram-texts
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: code
+          sparse-checkout: tool
+      - uses: actions/checkout@v4
+        with:
+          ref: site
+          path: site
+      - uses: actions/checkout@v4
+        with:
+          ref: tr
+          path: tr
+      - name: Get the state branch (create it the first time)
+        run: |
+          git clone --depth 1 --branch tg "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" tg \
+            || (git init -b tg tg && cd tg && git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}")
+          cd tg
+          git config user.name "recordings-bot"
+          git config user.email "recordings-bot@users.noreply.github.com"
+      - name: Send
+        working-directory: tg
+        env:
+          BOT_TOKEN: ${{ secrets.TAFREEGH_BOT_TOKEN }}
+          CHANNEL: ${{ vars.TAFREEGH_CHANNEL }}
+          LIMIT: '30'
+        run: python3 ../code/tool/send_telegram.py ../site ../tr
