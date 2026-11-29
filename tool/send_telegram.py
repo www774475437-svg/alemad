@@ -51,7 +51,9 @@ def call(method, fields, file_field=None, path=None):
 
 def find_channel():
     """The channel where the bot was just made an admin."""
-    for u in call('getUpdates', {'allowed_updates': '["my_chat_member","channel_post"]'}) or []:
+    updates = call('getUpdates', {'allowed_updates': '["my_chat_member","channel_post","message"]'}) or []
+    print('updates:', [sorted(k for k in u if k != 'update_id') for u in updates], flush=True)
+    for u in reversed(updates):
         m = u.get('my_chat_member') or u.get('channel_post') or {}
         chat = m.get('chat') or {}
         if chat.get('type') == 'channel':
