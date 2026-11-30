@@ -150,8 +150,7 @@ def main():
         sent[it['name']] = [first['message_id'], second['message_id'] if second else 0]
         done += 1
         print('%3d %s' % (done, it['name']), flush=True)
-        if done % 10 == 0:
-            save(state, 'Sent %d' % len(sent))
+        save(state, 'Sent %d' % len(sent))  # after every recording, so none is sent twice
         time.sleep(4)
     save(state, 'Sent %d' % len(sent))
     print('sent now: %d' % len(sent))
