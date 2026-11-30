@@ -13,6 +13,7 @@ concurrency:
   cancel-in-progress: false
 permissions:
   contents: write
+  actions: write
 jobs:
   plan:
     runs-on: ubuntu-latest
@@ -69,3 +70,37 @@ jobs:
           git -C tr config user.name "recordings-bot"
           git -C tr config user.email "recordings-bot@users.noreply.github.com"
           python3 code/tool/transcribe.py site tr ${{ matrix.shard }} ${{ needs.plan.outputs.count }}
+  next:
+    needs: write
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: code
+          sparse-checkout: tool
+      - uses: actions/checkout@v4
+        with:
+          ref: site
+          path: site
+      - uses: actions/checkout@v4
+        with:
+          ref: tr
+          path: tr
+      - name: Start the next round while recordings remain (do not rely on the schedule)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          LEFT=$(python3 - <<'EOF'
+          import sys
+          sys.path.insert(0, 'code/tool')
+          from audio_lists import all_items
+          import transcribe as t
+          items = [it for it in all_items('site') if it['key'] != 's1']
+          print(sum(1 for it in items if not t.written('tr', it)))
+          EOF
+          )
+          echo "left: $LEFT"
+          if [ "$LEFT" != "0" ]; then
+            gh api -X POST "repos/${{ github.repository }}/actions/workflows/transcribe.yml/dispatches" -f ref=main
+          fi
