@@ -13,6 +13,7 @@ concurrency:
   cancel-in-progress: false
 permissions:
   contents: write
+  actions: write
 jobs:
   store:
     runs-on: ubuntu-latest
@@ -39,4 +40,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           LIMIT: '200'
           MINUTES: '45'
-        run: python3 ../code/tool/mirror_audio.py ../site
+        run: |
+          START=$SECONDS
+          python3 ../code/tool/mirror_audio.py ../site | tee ../log.txt
+          # One round an hour keeps us inside GitHub's hourly request allowance.
+          if grep -q "to take: 0$" ../log.txt; then echo "left=0" >> "$GITHUB_ENV"; exit 0; fi
+          echo "left=1" >> "$GITHUB_ENV"
+          WAIT=$((3180 - (SECONDS - START)))
+          [ $WAIT -gt 0 ] && sleep $WAIT || true
+      - name: Start the next round while recordings remain (do not rely on the schedule)
+        if: always() && env.left != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/actions/workflows/store.yml/dispatches" -f ref=main
