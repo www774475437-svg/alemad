@@ -85,8 +85,11 @@ jobs:
           </dict></plist>
           PL
           xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
-            -archivePath build/Runner.xcarchive archive $AUTH \
-            DEVELOPMENT_TEAM=$TEAM CODE_SIGN_STYLE=Automatic
+            -destination 'generic/platform=iOS' \
+            -archivePath build/Runner.xcarchive archive \
+            DEVELOPMENT_TEAM=$TEAM CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tail -40
+          # Signing happens here, with Apple's own distribution certificate (no test devices needed).
           xcodebuild -exportArchive -archivePath build/Runner.xcarchive \
-            -exportOptionsPlist ExportOptions.plist -exportPath build/ipa $AUTH
+            -exportOptionsPlist ExportOptions.plist -exportPath build/ipa $AUTH 2>&1 | tee export.log | tail -60
+          grep -q "EXPORT SUCCEEDED" export.log
           echo "Sent to TestFlight."
