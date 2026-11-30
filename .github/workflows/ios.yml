@@ -69,10 +69,12 @@ jobs:
           KEYID=$(printf '%s' "$KEYID" | tr -d '[:space:]')
           ISSUER=$(printf '%s' "$ISSUER" | tr -d '[:space:]')
           TEAM=$(printf '%s' "$TEAM" | tr -d '[:space:]')
-          echo "key id: ${#KEYID} characters, issuer: ${#ISSUER}, team: ${#TEAM}, key lines: $(printf '%s\n' "$KEY" | wc -l | tr -d ' ')"
           mkdir -p "$HOME/private_keys"
           printf '%s\n' "$KEY" > "$HOME/private_keys/AuthKey_$KEYID.p8"
-          AUTH="-allowProvisioningUpdates -authenticationKeyPath $HOME/private_keys/AuthKey_$KEYID.p8 -authenticationKeyID $KEYID -authenticationKeyIssuerID $ISSUER"
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q pyjwt cryptography
+          "$RUNNER_TEMP/venv/bin/python" tool/ios_sign.py make
+          PROFILE=$(cat "$RUNNER_TEMP/profile_name.txt")
           cat > ExportOptions.plist <<PL
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -80,16 +82,23 @@ jobs:
             <key>method</key><string>app-store-connect</string>
             <key>destination</key><string>upload</string>
             <key>teamID</key><string>$TEAM</string>
-            <key>signingStyle</key><string>automatic</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>provisioningProfiles</key><dict><key>com.alemad.alemad</key><string>$PROFILE</string></dict>
             <key>uploadSymbols</key><true/>
           </dict></plist>
           PL
           xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
             -destination 'generic/platform=iOS' \
             -archivePath build/Runner.xcarchive archive \
-            DEVELOPMENT_TEAM=$TEAM CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tail -40
-          # Signing happens here, with Apple's own distribution certificate (no test devices needed).
+            DEVELOPMENT_TEAM=$TEAM CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tail -5
           xcodebuild -exportArchive -archivePath build/Runner.xcarchive \
-            -exportOptionsPlist ExportOptions.plist -exportPath build/ipa $AUTH 2>&1 | tee export.log | tail -60
+            -exportOptionsPlist ExportOptions.plist -exportPath build/ipa \
+            -authenticationKeyPath "$HOME/private_keys/AuthKey_$KEYID.p8" -authenticationKeyID "$KEYID" -authenticationKeyIssuerID "$ISSUER" 2>&1 | tee export.log | tail -60
           grep -q "EXPORT SUCCEEDED" export.log
           echo "Sent to TestFlight."
+      - name: Remove this run's certificate and profile from the Apple account
+        if: always()
+        run: |
+          [ -x "$RUNNER_TEMP/venv/bin/python" ] && "$RUNNER_TEMP/venv/bin/python" tool/ios_sign.py clean || true
+          rm -rf "$HOME/private_keys"
