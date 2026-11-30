@@ -13,6 +13,9 @@ on:
       - '.github/workflows/transcribe.yml'
       - 'tool/send_telegram.py'
       - '.github/workflows/telegram.yml'
+      - '.github/workflows/ios.yml'
+      - 'tool/patch_ios.py'
+      - '.github/workflows/publish.yml'
   workflow_dispatch:
   # Every day: refresh the site with the sheikh's newest channel posts.
   schedule:
