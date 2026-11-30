@@ -32,6 +32,10 @@ jobs:
           print('count=%d' % n)
           print('shards=' + json.dumps(list(range(n))))
           EOF
+      - name: Make sure the Telegram sender is running beside the writing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/actions/workflows/telegram.yml/dispatches" -f ref=main || true
       - name: Make the text branch the first time
         run: |
           git ls-remote --exit-code --heads origin tr && exit 0
