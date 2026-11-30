@@ -1,55 +1,24 @@
-name: Keep a copy of the sheikh's recordings
+name: Remove the stored copies of the recordings
+# The recordings are no longer copied here: the app plays them from the sheikh's site.
+# This only removes the copies that were stored before, when started by hand.
 on:
-  schedule:
-    - cron: '17 * * * *'
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/store.yml'
-      - 'tool/mirror_audio.py'
-concurrency:
-  group: store
-  cancel-in-progress: false
 permissions:
   contents: write
-  actions: write
 jobs:
-  store:
+  remove:
     runs-on: ubuntu-latest
-    timeout-minutes: 58
     steps:
-      - uses: actions/checkout@v4
-        with:
-          path: code
-          sparse-checkout: tool
-      - uses: actions/checkout@v4
-        with:
-          ref: site
-          path: site
-      - name: Get the store branch (create it the first time)
-        run: |
-          git clone --depth 1 --branch store "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" store \
-            || (git init -b store store && cd store && git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}")
-          cd store
-          git config user.name "recordings-bot"
-          git config user.email "recordings-bot@users.noreply.github.com"
-      - name: Take the recordings not stored yet
-        working-directory: store
+      - name: Remove the "audio-" releases only (app builds are not touched)
         env:
           GH_TOKEN: ${{ github.token }}
-          LIMIT: '200'
-          MINUTES: '45'
+          REPO: ${{ github.repository }}
         run: |
-          START=$SECONDS
-          python3 ../code/tool/mirror_audio.py ../site | tee ../log.txt
-          # One round an hour keeps us inside GitHub's hourly request allowance.
-          if grep -q "to take: 0$" ../log.txt; then echo "left=0" >> "$GITHUB_ENV"; exit 0; fi
-          echo "left=1" >> "$GITHUB_ENV"
-          WAIT=$((3180 - (SECONDS - START)))
-          [ $WAIT -gt 0 ] && sleep $WAIT || true
-      - name: Start the next round while recordings remain (do not rely on the schedule)
-        if: always() && env.left != '0'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh api -X POST "repos/${{ github.repository }}/actions/workflows/store.yml/dispatches" -f ref=main
+          gh api "repos/$REPO/releases?per_page=100" --paginate --jq '.[]|select(.tag_name|startswith("audio-"))|[.id,.tag_name,(.assets|length)]|@tsv' > list.txt
+          cat list.txt
+          while IFS=$'\t' read -r id tag n; do
+            gh api -X DELETE "repos/$REPO/releases/$id"
+            gh api -X DELETE "repos/$REPO/git/refs/tags/$tag" || true
+            echo "removed $tag ($n files)"
+          done < list.txt
+          gh api -X DELETE "repos/$REPO/git/refs/heads/store" || true

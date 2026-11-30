@@ -78,6 +78,7 @@ jobs:
     needs: write
     if: always()
     runs-on: ubuntu-latest
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
         with:
@@ -106,5 +107,7 @@ jobs:
           )
           echo "left: $LEFT"
           if [ "$LEFT" != "0" ]; then
+            # Rest two hours between rounds, so the machines are not used without a break.
+            sleep 7200
             gh api -X POST "repos/${{ github.repository }}/actions/workflows/transcribe.yml/dispatches" -f ref=main
           fi
