@@ -51,6 +51,7 @@ jobs:
           import re
           s = open('pubspec.yaml', encoding='utf-8').read()
           s = s.replace("ios: false", "ios: true\n  remove_alpha_ios: true")
+          s = s.replace("  android: true", "  android: false")
           open('pubspec.yaml', 'w', encoding='utf-8').write(s)
           PY
           dart run flutter_launcher_icons
