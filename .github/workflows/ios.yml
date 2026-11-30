@@ -65,8 +65,13 @@ jobs:
             echo "The app compiles for iPhone. Add the four Apple secrets to send it to TestFlight."
             exit 0
           fi
-          mkdir -p ~/private_keys
-          printf '%s\n' "$KEY" > ~/private_keys/AuthKey_$KEYID.p8
+          # Values pasted from a phone often carry a stray space or line break.
+          KEYID=$(printf '%s' "$KEYID" | tr -d '[:space:]')
+          ISSUER=$(printf '%s' "$ISSUER" | tr -d '[:space:]')
+          TEAM=$(printf '%s' "$TEAM" | tr -d '[:space:]')
+          echo "key id: ${#KEYID} characters, issuer: ${#ISSUER}, team: ${#TEAM}, key lines: $(printf '%s\n' "$KEY" | wc -l | tr -d ' ')"
+          mkdir -p "$HOME/private_keys"
+          printf '%s\n' "$KEY" > "$HOME/private_keys/AuthKey_$KEYID.p8"
           AUTH="-allowProvisioningUpdates -authenticationKeyPath $HOME/private_keys/AuthKey_$KEYID.p8 -authenticationKeyID $KEYID -authenticationKeyIssuerID $ISSUER"
           cat > ExportOptions.plist <<PL
           <?xml version="1.0" encoding="UTF-8"?>
