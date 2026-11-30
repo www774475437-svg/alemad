@@ -1,7 +1,7 @@
 name: Publish from the app to Telegram
 on:
   schedule:
-    - cron: '*/5 * * * *'
+    - cron: '*/30 * * * *'
   workflow_dispatch:
 concurrency:
   group: media-branch-publish
@@ -12,18 +12,27 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - name: Get the media branch
-        run: git clone --depth 1 --branch media "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" media
+      - name: Get the media branch (nothing to do while it does not exist)
+        id: media
+        run: |
+          if git clone --depth 1 --branch media "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" media; then
+            echo "have=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "No media branch yet: nothing to publish."
+            echo "have=0" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@v4
         with:
           path: code
           sparse-checkout: tool
       - name: Post what the sheikh published
+        if: steps.media.outputs.have == '1'
         working-directory: media
         env:
           BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
         run: python3 -I ../code/tool/tg_publish.py
       - name: Save
+        if: steps.media.outputs.have == '1'
         run: |
           [ -f media/posted.json ] || exit 0
           cd media && git status --porcelain | grep -q . || exit 0

@@ -1,0 +1,86 @@
+name: iPhone test version (TestFlight)
+# Started by hand. Builds the app for iPhone and, when the four Apple secrets
+# are in place, sends it to TestFlight. Nothing is stored in the repository.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios
+  cancel-in-progress: false
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      ISSUER: ${{ secrets.APPSTORE_ISSUER_ID }}
+      KEYID: ${{ secrets.APPSTORE_KEY_ID }}
+      KEY: ${{ secrets.APPSTORE_PRIVATE_KEY }}
+      TEAM: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Which Apple secrets are present
+        run: |
+          for n in ISSUER KEYID KEY TEAM; do
+            if [ -n "${!n}" ]; then echo "$n: present"; else echo "$n: MISSING"; fi
+          done
+
+      - name: Create iPhone platform files
+        run: flutter create --org com.alemad --project-name alemad --platforms ios .
+      - run: python3 tool/patch_ios.py
+
+      - name: Data (same as the Android build)
+        run: |
+          python3 tool/fetch_telegram.py || true
+          python3 tool/site_texts.py || true
+          python3 tool/fetch_drive_books.py || true
+          curl -sfL -m 60 "https://raw.githubusercontent.com/${{ github.repository }}/site/index.json" -o assets/data/site.json.new && mv assets/data/site.json.new assets/data/site.json || true
+          python3 tool/fetch_youtube.py || true
+          python3 tool/fetch_scholars.py || true
+
+      - run: flutter pub get
+
+      - name: App icon
+        run: |
+          python3 - <<'PY'
+          import re
+          s = open('pubspec.yaml', encoding='utf-8').read()
+          s = s.replace("ios: false", "ios: true\n  remove_alpha_ios: true")
+          open('pubspec.yaml', 'w', encoding='utf-8').write(s)
+          PY
+          dart run flutter_launcher_icons
+
+      - name: Build for iPhone (checks that the app compiles)
+        run: flutter build ios --release --no-codesign --build-number=${{ github.run_number }} --dart-define=BUILD_NUMBER=${{ github.run_number }}
+
+      - name: Sign and send to TestFlight
+        run: |
+          if [ -z "$ISSUER" ] || [ -z "$KEYID" ] || [ -z "$KEY" ] || [ -z "$TEAM" ]; then
+            echo "The app compiles for iPhone. Add the four Apple secrets to send it to TestFlight."
+            exit 0
+          fi
+          mkdir -p ~/private_keys
+          printf '%s\n' "$KEY" > ~/private_keys/AuthKey_$KEYID.p8
+          AUTH="-allowProvisioningUpdates -authenticationKeyPath $HOME/private_keys/AuthKey_$KEYID.p8 -authenticationKeyID $KEYID -authenticationKeyIssuerID $ISSUER"
+          cat > ExportOptions.plist <<PL
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+          </dict></plist>
+          PL
+          xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
+            -archivePath build/Runner.xcarchive archive $AUTH \
+            DEVELOPMENT_TEAM=$TEAM CODE_SIGN_STYLE=Automatic
+          xcodebuild -exportArchive -archivePath build/Runner.xcarchive \
+            -exportOptionsPlist ExportOptions.plist -exportPath build/ipa $AUTH
+          echo "Sent to TestFlight."

@@ -51,6 +51,13 @@ class Cloud extends ChangeNotifier {
   FirebaseFirestore get _db => FirebaseFirestore.instance;
 
   Future<void> init() async {
+    // The Firebase app is registered for Android only; on iPhone the online
+    // features stay off until an iPhone app is added to it.
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      ready = false;
+      notifyListeners();
+      return;
+    }
     try {
       await Firebase.initializeApp(
         options: const FirebaseOptions(
