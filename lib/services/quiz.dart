@@ -999,7 +999,7 @@ class Quiz extends ChangeNotifier {
       if (err != null) return err;
       onStep?.call(made);
     }
-    if (made == 0) return Ai.supported ? 'لم يرجع الذكاء الاصطناعي بأسئلة، حاول بعد قليل' : 'هذا يعمل من تطبيق الأندرويد';
+    if (made == 0) return Ai.supported ? 'لم يرجع الذكاء الاصطناعي بأسئلة، حاول بعد قليل' : 'هذا يعمل من التطبيق لا من الموقع';
     return null;
   }
 

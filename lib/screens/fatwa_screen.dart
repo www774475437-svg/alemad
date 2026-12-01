@@ -1319,7 +1319,7 @@ class _SummaryLineState extends State<_SummaryLine> {
     setState(() => _busy = false);
     if (line == null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(Ai.supported ? 'لم يجد الذكاء الاصطناعي خلاصة واضحة' : 'هذا يعمل من تطبيق الأندرويد')));
+          content: Text(Ai.supported ? 'لم يجد الذكاء الاصطناعي خلاصة واضحة' : 'هذا يعمل من التطبيق لا من الموقع')));
       return;
     }
     await _review(line);

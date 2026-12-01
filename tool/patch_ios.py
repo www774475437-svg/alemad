@@ -25,3 +25,15 @@ if "platform :ios" not in t:
     t = "platform :ios, '15.0'\n" + t
 pod.write_text(t, encoding="utf-8")
 print("Podfile patched")
+
+# App Attest (Firebase App Check): lets the AI help know the request comes
+# from this very app.
+ent = Path("ios/Runner/Runner.entitlements")
+ent.write_bytes(plistlib.dumps({"com.apple.developer.devicecheck.appattest-environment": "production"}))
+proj = Path("ios/Runner.xcodeproj/project.pbxproj")
+t = proj.read_text(encoding="utf-8")
+if "CODE_SIGN_ENTITLEMENTS" not in t:
+    t = t.replace("INFOPLIST_FILE = Runner/Info.plist;",
+                  "INFOPLIST_FILE = Runner/Info.plist;\n\t\t\t\tCODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;")
+    proj.write_text(t, encoding="utf-8")
+print("entitlements added:", t.count("CODE_SIGN_ENTITLEMENTS"))

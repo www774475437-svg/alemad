@@ -26,14 +26,15 @@ class Ai {
   static const _models = ['gemini-3.5-flash', 'gemini-2.5-flash'];
   static bool _prepared = false;
 
-  /// App Check is registered for the Android app only.
+  /// App Check is registered for the Android and iPhone apps, not the site.
   static bool get supported => !kIsWeb;
 
   static Future<void> _prepare() async {
     if (_prepared) return;
     _prepared = true;
     try {
-      await FirebaseAppCheck.instance.activate();
+      // Android: Play Integrity. iPhone: App Attest.
+      await FirebaseAppCheck.instance.activate(appleProvider: AppleProvider.appAttest);
     } catch (_) {}
   }
 

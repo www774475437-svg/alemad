@@ -51,9 +51,24 @@ class Cloud extends ChangeNotifier {
   FirebaseFirestore get _db => FirebaseFirestore.instance;
 
   Future<void> init() async {
-    // The Firebase app is registered for Android only; on iPhone the online
-    // features stay off until an iPhone app is added to it.
-    if (defaultTargetPlatform == TargetPlatform.iOS) {
+    // On iPhone only the AI help is on for now: Firebase starts with the
+    // iPhone app's own registration, and the accounts and questions stay off
+    // until sign-in is set up for it.
+    if (defaultTargetPlatform == TargetPlatform.iOS && !kIsWeb) {
+      try {
+        await Firebase.initializeApp(
+          options: const FirebaseOptions(
+            apiKey: 'AIzaSyBpyg8Ht4XhKwxcLvXv4GbiVeixz89OX1Y',
+            appId: '1:955256195911:ios:5a7b461e986eee00541a62',
+            messagingSenderId: '955256195911',
+            projectId: 'alemad-3970a',
+            storageBucket: 'alemad-3970a.firebasestorage.app',
+            iosBundleId: 'com.alemad.alemad',
+          ),
+        );
+      } catch (e) {
+        debugPrint('Firebase (iPhone) init failed: $e');
+      }
       ready = false;
       notifyListeners();
       return;
@@ -847,7 +862,7 @@ class Cloud extends ChangeNotifier {
         await loadRemoteAnswers();
       }
       if (total == 0) return 'كل المنشورات مرتّبة';
-      if (n == 0) return Ai.supported ? 'لم يرجع الذكاء الاصطناعي بجواب، حاول بعد قليل' : 'هذا يعمل من تطبيق الأندرويد';
+      if (n == 0) return Ai.supported ? 'لم يرجع الذكاء الاصطناعي بجواب، حاول بعد قليل' : 'هذا يعمل من التطبيق لا من الموقع';
       return null;
     } catch (e) {
       return 'تعذّر: $e';
