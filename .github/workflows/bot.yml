@@ -21,10 +21,9 @@ jobs:
       - id: k
         env:
           A: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          B: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           C: ${{ secrets.TAFREEGH_BOT_TOKEN }}
         run: |
-          if [ -n "$A" ] && [ -n "$B" ] && [ -n "$C" ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; else echo "::notice::the Cloudflare keys are not added yet"; fi
+          if [ -n "$A" ] && [ -n "$C" ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; else echo "::notice::the Cloudflare key is not added yet"; fi
   bot:
     needs: keys
     if: needs.keys.outputs.ready == 'true'
@@ -32,7 +31,6 @@ jobs:
     timeout-minutes: 40
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       BOT_TOKEN: ${{ secrets.TAFREEGH_BOT_TOKEN }}
       GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
       REMOTE: https://github.com/${{ github.repository }}
