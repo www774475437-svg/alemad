@@ -1,8 +1,8 @@
 name: Write the recordings out as text
 on:
-  # Continues by itself until every recording is written, then takes the new ones.
+  # Started by the hourly check when recordings wait; the schedule is only a spare.
   schedule:
-    - cron: '40 */6 * * *'
+    - cron: '40 5 * * *'
   workflow_dispatch:
   push:
     branches: [main]
@@ -20,15 +20,30 @@ jobs:
     outputs:
       shards: ${{ steps.cfg.outputs.shards }}
       count: ${{ steps.cfg.outputs.count }}
+      left: ${{ steps.cfg.outputs.left }}
     steps:
       - uses: actions/checkout@v4
         with:
           sparse-checkout: tool
+      - uses: actions/checkout@v4
+        with:
+          ref: site
+          path: site
+      - uses: actions/checkout@v4
+        with:
+          ref: tr
+          path: tr
       - id: cfg
         run: |
           python3 - <<'EOF' >> "$GITHUB_OUTPUT"
-          import json
-          n = json.load(open('tool/transcribe.cfg'))['shards']
+          import json, sys
+          sys.path.insert(0, 'tool')
+          from audio_lists import all_items
+          import transcribe as t
+          left = sum(1 for it in all_items('site') if it['key'] != 's1' and t.pending('tr', it))
+          # No more machines than recordings waiting.
+          n = max(1, min(json.load(open('tool/transcribe.cfg'))['shards'], left))
+          print('left=%d' % left)
           print('count=%d' % n)
           print('shards=' + json.dumps(list(range(n))))
           EOF
@@ -39,7 +54,7 @@ jobs:
       - name: Make the text branch the first time
         run: |
           git ls-remote --exit-code --heads origin tr && exit 0
-          mkdir tr && cd tr && git init -q -b tr
+          rm -rf tr && mkdir tr && cd tr && git init -q -b tr
           git config user.name "recordings-bot"
           git config user.email "recordings-bot@users.noreply.github.com"
           echo "Texts of the sheikh's recordings, written by machine." > README.md
@@ -47,6 +62,7 @@ jobs:
           git push "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:tr
   write:
     needs: plan
+    if: needs.plan.outputs.left != '0'
     runs-on: ubuntu-latest
     timeout-minutes: 355
     strategy:
@@ -102,7 +118,7 @@ jobs:
           from audio_lists import all_items
           import transcribe as t
           items = [it for it in all_items('site') if it['key'] != 's1']
-          print(sum(1 for it in items if not t.written('tr', it)))
+          print(sum(1 for it in items if t.pending('tr', it)))
           EOF
           )
           echo "left: $LEFT"

@@ -1,7 +1,5 @@
 name: Send recordings and their texts to Telegram
 on:
-  schedule:
-    - cron: '*/10 * * * *'
   workflow_dispatch:
   push:
     branches: [main]
@@ -44,12 +42,20 @@ jobs:
           BOT_TOKEN: ${{ secrets.TAFREEGH_BOT_TOKEN }}
           CHANNEL: ${{ vars.TAFREEGH_CHANNEL }}
           LIMIT: '30'
+          GH_TOKEN: ${{ github.token }}
         run: |
           END=$((SECONDS+2900))
           while [ $SECONDS -lt $END ]; do
             git -C ../tr pull -q --ff-only || true
             git -C ../site pull -q --ff-only || true
             python3 ../code/tool/send_telegram.py ../site ../tr || true
+            # Nothing is being written any more: one last look, then stop.
+            BUSY=$(gh api "repos/${{ github.repository }}/actions/workflows/transcribe.yml/runs?per_page=5" --jq '[.workflow_runs[]|select(.status!="completed")]|length' || echo 1)
+            if [ "$BUSY" = "0" ]; then
+              git -C ../tr pull -q --ff-only || true
+              python3 ../code/tool/send_telegram.py ../site ../tr || true
+              break
+            fi
             sleep 120
           done
       - name: Start the next round (do not rely on the schedule)

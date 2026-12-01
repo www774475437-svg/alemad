@@ -1,39 +1,88 @@
-name: Sheikh's official site (recordings, lessons, books)
+name: Hourly check (sheikh's site and channel)
+# Once an hour: reads the sheikh's site for new recordings, lessons and books,
+# takes his new written posts from his channel, and starts the writing-out and
+# the sending when something is waiting. It starts its own next round, because
+# the schedule alone comes late.
 on:
   schedule:
-    - cron: '17 */6 * * *'
+    - cron: '17 * * * *'
   push:
     branches: [main]
-    paths: ['tool/fetch_site.py', '.github/workflows/site.yml']
+    paths: ['tool/fetch_site.py', 'tool/fetch_posts.py', '.github/workflows/site.yml']
   workflow_dispatch:
 concurrency:
   group: site
   cancel-in-progress: false
 permissions:
   contents: write
+  actions: write
 jobs:
   site:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     env:
       REMOTE: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v4
         with:
           path: code
           sparse-checkout: tool
-      - name: Branches for the list and the books
+      - name: Branches for the list, the books and the posts
         run: |
-          git clone --depth 1 --branch site "$REMOTE" site || (git init -b site site && git -C site remote add origin "$REMOTE")
-          git clone --depth 1 --branch books "$REMOTE" books || (git init -b books books && git -C books remote add origin "$REMOTE")
+          for b in site books media; do
+            git clone --depth 1 --branch $b "$REMOTE" $b || (git init -b $b $b && git -C $b remote add origin "$REMOTE")
+          done
       - name: Read the site
-        run: python3 -I code/tool/fetch_site.py site books
+        run: python3 -I code/tool/fetch_site.py site books || true
+      - name: Take the sheikh's new written posts from his channel
+        working-directory: media
+        env:
+          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: python3 ../code/tool/fetch_posts.py
       - name: Save
         run: |
-          for d in books site; do
+          for d in books site media; do
             cd $d
             git config user.name "www774475437-svg"
             git config user.email "338496743+www774475437-svg@users.noreply.github.com"
             git add -A
-            git diff --cached --quiet || (git commit -qm "تحديث من الموقع الرسمي" && git push -q origin HEAD:$d)
+            # A new article of the sheikh: the website is refreshed with it below.
+            [ $d = media ] && ! git diff --cached --quiet -- posts.json && touch ../new_posts
+            git diff --cached --quiet || (git commit -qm "تحديث من الموقع الرسمي والقناة" && git push -q origin HEAD:$d) || true
             cd ..
           done
+      - name: Start the writing-out and the sending when something waits
+        run: |
+          git clone -q --depth 1 --branch tr "$REMOTE" tr
+          git clone -q --depth 1 --branch tg "$REMOTE" tg || mkdir tg
+          python3 - <<'EOF2' > counts.txt
+          import json, os, sys
+          sys.path.insert(0, 'code/tool')
+          from audio_lists import all_items
+          import transcribe as t
+          items = [it for it in all_items('site') if it['key'] != 's1']
+          sent = {}
+          if os.path.exists('tg/sent.json'):
+              sent = json.load(open('tg/sent.json', encoding='utf-8')).get('sent', {})
+          print(sum(1 for it in items if t.pending('tr', it)),
+                sum(1 for it in items if t.written('tr', it) and it['name'] not in sent))
+          EOF2
+          read LEFT UNSENT < counts.txt
+          echo "to write: $LEFT, to send: $UNSENT"
+          busy() { gh api "repos/$REPO/actions/workflows/$1/runs?per_page=5" --jq '[.workflow_runs[]|select(.status!="completed")]|length'; }
+          if [ "$LEFT" != "0" ] && [ "$(busy transcribe.yml)" = "0" ]; then
+            gh api -X POST "repos/$REPO/actions/workflows/transcribe.yml/dispatches" -f ref=main
+          fi
+          if [ -f new_posts ]; then
+            gh api -X POST "repos/$REPO/actions/workflows/main.yml/dispatches" -f ref=main -f 'inputs[site_only]=true' || true
+          fi
+          if [ "$UNSENT" != "0" ] && [ "$(busy telegram.yml)" = "0" ]; then
+            gh api -X POST "repos/$REPO/actions/workflows/telegram.yml/dispatches" -f ref=main
+          fi
+      - name: Wait for the hour, then start the next check
+        if: always()
+        run: |
+          sleep 3300
+          gh api -X POST "repos/$REPO/actions/workflows/site.yml/dispatches" -f ref=main

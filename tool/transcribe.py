@@ -55,6 +55,31 @@ def written(out, it):
         return False
 
 
+def _fail_path(out, it):
+    return os.path.join(out, '_failed', '%s.json' % it['name'])
+
+
+def failures(out, it):
+    try:
+        with open(_fail_path(out, it), encoding='utf-8') as f:
+            return int(json.load(f).get('n', 0))
+    except (OSError, ValueError):
+        return 0
+
+
+def pending(out, it):
+    """Still to write: not written, and not given up on after three failed tries
+    (a file that is missing on the sheikh's site, for example)."""
+    return not written(out, it) and failures(out, it) < 3
+
+
+def note_fail(out, it, why):
+    os.makedirs(os.path.join(out, '_failed'), exist_ok=True)
+    with open(_fail_path(out, it), 'w', encoding='utf-8') as f:
+        json.dump({'n': failures(out, it) + 1, 't': it['title'], 'u': it['url'], 'why': why}, f, ensure_ascii=False)
+    push(out, 'Could not write %s' % it['name'])
+
+
 def main():
     site_dir, out, shard, shards = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
     deadline = time.time() + CFG.get('minutes', 300) * 60
@@ -67,7 +92,7 @@ def main():
     if only:
         items = [it for it in items if it['key'] in only or it['name'] in only]
     mine = [it for i, it in enumerate(items) if i % shards == shard]
-    todo = [it for it in mine if not written(out, it)]
+    todo = [it for it in mine if pending(out, it)]
     print('shard %d/%d: %d recordings, %d to write' % (shard, shards, len(mine), len(todo)), flush=True)
     if not todo:
         return
@@ -83,6 +108,7 @@ def main():
         src = '/tmp/in' + it['ext']
         if subprocess.run(['curl', '-fsSL', '--retry', '3', '--max-time', '1500', '-o', src, it['url']]).returncode != 0:
             print('   x download', it['name'], flush=True)
+            note_fail(out, it, 'download')
             continue
         began = time.time()
         try:
@@ -107,6 +133,8 @@ def main():
                     raise TimeoutError('too long')
         except Exception as e:  # a broken file must not stop the others
             print('   x', it['name'], repr(e)[:200], flush=True)
+            if not isinstance(e, TimeoutError):
+                note_fail(out, it, repr(e)[:200])
             continue
         finally:
             if os.path.exists(src):

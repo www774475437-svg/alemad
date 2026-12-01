@@ -145,6 +145,10 @@ _NOTICE = re.compile(
     r'|لمن (?:يتابع|أراد المتابع|يسأل)|تلبي[ةه] لطلب|خطب[ةه] الجمع[ةه] اليوم|مولودا|رابط القنا[ةه]|فتح قنا[ةه]|دعواتكم'
     r'|جديد [إاأ]صدارات|مقتطف|🎧|على الهواء|هدي[ةه] جميل|YouTube|تقر[أا] في الكتاب|تطبيق باسم|ونواصل', re.M)
 MIN_OWN = 250
+# The sheikh's own name closing his piece (his signature), and the link to
+# his own channel at the very end: neither makes the piece a notice or another's.
+_SIGNATURE = re.compile(r'(?m)^[^\w\n]*(?:كتبه[^\w\n]*)?(?:[أا]بو سليمان\s+)?سلمان(?:\s+بن\s+صالح)?\s+العماد[^\n]*$')
+_OWN_LINK = re.compile(r'(?:https?://)?t\.me/salmansalehalemad\S*\s*\Z', re.I)
 
 
 def is_article(text):
@@ -154,10 +158,10 @@ def is_article(text):
         return False
     if _TRANSCRIBED.search(text[:120]):
         return True
-    links = len(_LINKS.findall(text))
+    links = len(_LINKS.findall(_OWN_LINK.sub('', text)))
     if links >= 4 and len(text) / links < 400:
         return False
-    if _BY_OTHERS.search(text[:350]) or 'من حالة الشيخ' in text[-220:]:
+    if _BY_OTHERS.search(_SIGNATURE.sub('', text)[:350]) or 'من حالة الشيخ' in text[-220:]:
         return False
     if _NOTICE.search(text) and len(text) < 1200:
         return False

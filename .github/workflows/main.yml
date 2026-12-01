@@ -17,7 +17,14 @@ on:
       - 'tool/patch_ios.py'
       - 'tool/ios_sign.py'
       - '.github/workflows/publish.yml'
+      - '.github/workflows/site.yml'
+      - 'tool/fetch_posts.py'
   workflow_dispatch:
+    inputs:
+      site_only:
+        description: 'Refresh the website only (no new APK)'
+        type: boolean
+        default: false
   # Every day: refresh the site with the sheikh's newest channel posts.
   schedule:
     # 02:00 UTC = 5:00 AM Yemen time
@@ -46,7 +53,7 @@ jobs:
   android:
     needs: data
     # The daily refresh updates the site only; no new APK release.
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'schedule' && inputs.site_only != true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
