@@ -1,0 +1,95 @@
+name: Search bot (Telegram)
+
+# The bot that finds the sheikh's recordings and articles for whoever writes
+# to it. This puts what is new into its index and publishes the bot itself.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bot
+  cancel-in-progress: false
+
+jobs:
+  keys:
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.k.outputs.ready }}
+    steps:
+      - id: k
+        env:
+          A: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          B: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          C: ${{ secrets.TAFREEGH_BOT_TOKEN }}
+        run: |
+          if [ -n "$A" ] && [ -n "$B" ] && [ -n "$C" ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; else echo "::notice::the Cloudflare keys are not added yet"; fi
+  bot:
+    needs: keys
+    if: needs.keys.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      BOT_TOKEN: ${{ secrets.TAFREEGH_BOT_TOKEN }}
+      GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
+      REMOTE: https://github.com/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: code
+          sparse-checkout: |
+            tool
+            bot
+            assets/data
+      - name: The lists, the written-out texts and what was sent
+        run: |
+          for b in site tr tg; do git clone -q --depth 1 --branch $b "$REMOTE" $b; done
+      - name: The channel's articles
+        run: python3 code/tool/fetch_telegram.py || true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Database
+        working-directory: code/bot
+        run: |
+          npm install -g wrangler@4 >/dev/null 2>&1
+          find_db() { wrangler d1 list --json | jq -r '.[] | select(.name=="alemad-bot") | .uuid'; }
+          id=$(find_db)
+          if [ -z "$id" ]; then wrangler d1 create alemad-bot >/dev/null; id=$(find_db); fi
+          [ -n "$id" ] || { echo "::error::no database"; exit 1; }
+          sed -i "s/DATABASE_ID/$id/" wrangler.toml
+          wrangler d1 execute alemad-bot --remote -y --file schema.sql >/dev/null
+          wrangler d1 execute alemad-bot --remote -y --json --command "SELECT id, n, h FROM item" > have.raw
+          jq '.[0].results' have.raw > ../../have.json
+          jq length ../../have.json
+      - name: What is new
+        run: |
+          python3 code/tool/bot_index.py site tr tg code/assets/data/fatwas.json have.json out.sql
+          wc -c out.sql
+      - name: Into the index
+        working-directory: code/bot
+        run: |
+          # Part by part, so that a big first filling passes.
+          split -l 4000 -d -a 3 ../../out.sql ../../part_
+          for f in ../../part_*; do
+            wrangler d1 execute alemad-bot --remote -y --file "$f" >/dev/null || { echo "::error::$f"; exit 1; }
+          done
+          wrangler d1 execute alemad-bot --remote -y --json --command "SELECT kind, count(*) AS n FROM item GROUP BY kind" | jq -c '.[0].results'
+      - name: Publish the bot
+        working-directory: code/bot
+        run: |
+          wrangler deploy 2>&1 | tee deploy.log | grep -v "^$" | tail -8
+          url=$(grep -o 'https://[^ ]*workers\.dev' deploy.log | head -1)
+          [ -n "$url" ] || { echo "::error::no address"; exit 1; }
+          hook=$(printf '%s:hook' "$BOT_TOKEN" | sha256sum | cut -c1-48)
+          printf '%s' "$BOT_TOKEN" | wrangler secret put BOT_TOKEN >/dev/null
+          printf '%s' "$hook" | wrangler secret put HOOK >/dev/null
+          if [ -n "$GEMINI_KEY" ]; then printf '%s' "$GEMINI_KEY" | wrangler secret put GEMINI_KEY >/dev/null; fi
+          api="https://api.telegram.org/bot$BOT_TOKEN"
+          curl -sS "$api/setWebhook" --form-string "url=$url" --form-string "secret_token=$hook" \
+            --form-string 'allowed_updates=["message","callback_query"]' | jq -c '{ok, description}'
+          curl -sS "$api/setMyCommands" --form-string 'commands=[{"command":"start","description":"طريقة البحث"}]' | jq -c '{ok}'
+          curl -sS "$api/getMe" | jq -r '"bot: @" + .result.username'

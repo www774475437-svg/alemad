@@ -19,6 +19,9 @@ on:
       - '.github/workflows/publish.yml'
       - '.github/workflows/site.yml'
       - 'tool/fetch_posts.py'
+      - 'bot/**'
+      - 'tool/bot_index.py'
+      - '.github/workflows/bot.yml'
   workflow_dispatch:
     inputs:
       site_only:

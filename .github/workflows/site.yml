@@ -77,6 +77,7 @@ jobs:
           fi
           if [ -f new_posts ]; then
             gh api -X POST "repos/$REPO/actions/workflows/main.yml/dispatches" -f ref=main -f 'inputs[site_only]=true' || true
+            gh api -X POST "repos/$REPO/actions/workflows/bot.yml/dispatches" -f ref=main || true
           fi
           if [ "$UNSENT" != "0" ] && [ "$(busy telegram.yml)" = "0" ]; then
             gh api -X POST "repos/$REPO/actions/workflows/telegram.yml/dispatches" -f ref=main

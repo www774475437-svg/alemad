@@ -66,4 +66,7 @@ jobs:
           BUSY=$(gh api "repos/${{ github.repository }}/actions/workflows/transcribe.yml/runs?per_page=5" --jq '[.workflow_runs[]|select(.status!="completed")]|length')
           if [ "$BUSY" != "0" ]; then
             gh api -X POST "repos/${{ github.repository }}/actions/workflows/telegram.yml/dispatches" -f ref=main
+          else
+            # All is sent: the search bot learns the new recordings.
+            gh api -X POST "repos/${{ github.repository }}/actions/workflows/bot.yml/dispatches" -f ref=main || true
           fi
