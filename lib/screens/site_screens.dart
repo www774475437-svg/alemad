@@ -7,6 +7,7 @@ import '../services/audio_center.dart';
 import '../services/books_store.dart';
 import '../services/site_data.dart';
 import '../theme.dart';
+import 'lessons_search_screen.dart';
 import '../widgets/common.dart';
 import '../widgets/source_book.dart' show openBook;
 import 'audio_library.dart';
@@ -377,6 +378,16 @@ class _EverythingSearchScreenState extends State<EverythingSearchScreen> {
           ? const EmptyState(icon: Icons.search, text: 'اكتب كلمة أو أكثر\nيبحث في عناوين الصوتيات والدروس، وفي الكتب، وفي المقالات والأجوبة')
           : ListView(padding: const EdgeInsets.fromLTRB(12, 0, 12, 120), children: [
               if (!_ready) const Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator()),
+              Card(
+                margin: const EdgeInsets.only(top: 8, bottom: 2),
+                child: ListTile(
+                  leading: const Icon(Icons.lightbulb_outline_rounded, color: kGoldChip),
+                  title: Text('ابحث داخل الدروس عن «$q»', maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: const Text('يجد الدقيقة التي ورد فيها الكلام'),
+                  onTap: () => Navigator.of(context)
+                      .push(MaterialPageRoute(builder: (_) => LessonsSearchScreen(initial: q))),
+                ),
+              ),
               if (hits.isNotEmpty) head('الصوتيات والدروس', hits.length),
               for (final h in hits)
                 Card(

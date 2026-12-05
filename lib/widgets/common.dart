@@ -487,3 +487,36 @@ class SkeletonTile extends StatelessWidget {
         ),
       );
 }
+
+
+/// A quick pulse when a button is pressed: it sinks a little, then springs
+/// back. It only watches the finger, so the button's own tap still works.
+class PressPulse extends StatefulWidget {
+  final Widget child;
+  final double depth;
+  const PressPulse({super.key, required this.child, this.depth = .92});
+
+  @override
+  State<PressPulse> createState() => _PressPulseState();
+}
+
+class _PressPulseState extends State<PressPulse> {
+  bool _down = false;
+
+  void _set(bool v) {
+    if (_down != v && mounted) setState(() => _down = v);
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+        onPointerDown: (_) => _set(true),
+        onPointerUp: (_) => _set(false),
+        onPointerCancel: (_) => _set(false),
+        child: AnimatedScale(
+          scale: _down ? widget.depth : 1,
+          duration: Duration(milliseconds: _down ? 90 : 380),
+          curve: _down ? Curves.easeOut : Curves.elasticOut,
+          child: widget.child,
+        ),
+      );
+}

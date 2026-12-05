@@ -235,7 +235,9 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
                       // The round search button keeps its place.
                       PositionedDirectional(
                         end: 0,
-                        child: _Glass(
+                        child: PressPulse(
+                          depth: .88,
+                          child: _Glass(
                           width: barH,
                           height: barH,
                           child: InkWell(
@@ -246,6 +248,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
                             },
                             child: Center(child: Icon(Icons.search_rounded, size: 30, color: Pal.ink(context))),
                           ),
+                        ),
                         ),
                       ),
                       // The bar: full, or shrunk to one circle while reading down a page.
@@ -370,12 +373,12 @@ class _Glass extends StatelessWidget {
       child: ClipRRect(
         borderRadius: r,
         child: BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          filter: ui.ImageFilter.blur(sigmaX: 26, sigmaY: 26),
           child: Container(
             decoration: BoxDecoration(
-              color: (dark ? const Color(0xFF22272D) : Colors.white).withValues(alpha: dark ? .88 : .86),
+              color: (dark ? const Color(0xFF22272D) : Colors.white).withValues(alpha: dark ? .74 : .70),
               borderRadius: r,
-              border: Border.all(color: Pal.line(context).withValues(alpha: .8)),
+              border: Border.all(color: Colors.white.withValues(alpha: dark ? .12 : .75), width: 1.2),
             ),
             child: Material(type: MaterialType.transparency, child: child),
           ),
@@ -404,7 +407,9 @@ class _NavItem extends StatelessWidget {
       ),
     );
     if (item.$4 > 0) icon = Badge(label: Text('${item.$4}'), child: icon);
-    return GestureDetector(
+    return PressPulse(
+      depth: .86,
+      child: GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -425,7 +430,7 @@ class _NavItem extends StatelessWidget {
           ),
         ),
       ]),
-    );
+    ));
   }
 }
 

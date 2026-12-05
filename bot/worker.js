@@ -120,9 +120,9 @@ async function search(env, text, limit = 8) {
   if (!found.size) return [];
   const ns = [...found.keys()];
   const items = (await env.DB.prepare(
-    `SELECT n, kind, title, sec, dur FROM item WHERE n IN (${ns.map(() => '?').join(',')})`).bind(...ns).all()).results;
+    `SELECT n, id, kind, title, sec, dur, url, date FROM item WHERE n IN (${ns.map(() => '?').join(',')})`).bind(...ns).all()).results;
   const by = new Map(items.map(i => [i.n, i]));
-  return ns.filter(n => by.has(n)).map(n => ({ ...by.get(n), ...found.get(n) }));
+  return ns.filter(n => by.has(n)).map(n => { const f = found.get(n), b = by.get(n); return { ...b, ...f, ref: b.id, id: f.id }; });
 }
 
 // The second where the words are said inside a piece.
@@ -280,6 +280,46 @@ async function article(env, chat, it) {
   }
 }
 
+
+// ---- the app's search (JSON) ------------------------------------------------
+const CORS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-methods': 'GET, OPTIONS',
+  'access-control-allow-headers': '*',
+};
+const json = (obj, status = 200) => new Response(JSON.stringify(obj), {
+  status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=300', ...CORS },
+});
+
+async function apiSearch(env, url) {
+  const q = (url.searchParams.get('q') || '').trim().slice(0, 200);
+  const alts = url.searchParams.getAll('alt').map(x => x.trim().slice(0, 120)).filter(Boolean).slice(0, 4);
+  if (norm(q).length < 2) return json({ results: [] });
+  const found = new Map();
+  for (const text of [q, ...alts]) {
+    for (const h of await search(env, text, 10)) if (!found.has(h.n)) found.set(h.n, { h, text });
+    if (found.size >= 14) break;
+  }
+  const out = [];
+  for (const { h, text } of [...found.values()].slice(0, 14)) {
+    const tokens = tokensOf(text);
+    let at = -1, snippet = '';
+    if (h.id !== undefined && h.at !== undefined && h.at >= 0) {
+      const c = await env.DB.prepare('SELECT raw FROM chunk WHERE id = ?1').bind(h.id).first();
+      if (c) {
+        if (h.kind === 'a') { const s = spot(c.raw, tokens); if (s) { at = s.at; snippet = s.text; } }
+        else snippet = c.raw;
+      }
+    }
+    if (!snippet && h.kind !== 'a') {
+      const c = await env.DB.prepare('SELECT raw FROM chunk WHERE item = ?1 AND at >= 0 ORDER BY id LIMIT 1').bind(h.n).first();
+      if (c) snippet = c.raw;
+    }
+    out.push({ ref: h.ref, kind: h.kind, title: h.title, sec: h.sec, dur: h.dur, url: h.url, at, text: cut(snippet, 420) });
+  }
+  return json({ results: out });
+}
+
 // ---- telegram -------------------------------------------------------------
 
 const HELLO = 'السلام عليكم ورحمة الله وبركاته\n\n' +
@@ -314,12 +354,17 @@ async function update(env, u) {
 
 export default {
   async fetch(request, env, ctx) {
+    const u = new URL(request.url);
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+    if (request.method === 'GET' && u.pathname === '/api/search') {
+      try { return await apiSearch(env, u); } catch (e) { return json({ results: [], error: String(e) }, 500); }
+    }
     if (request.method !== 'POST') return new Response('ok');
     if (!env.HOOK || request.headers.get('x-telegram-bot-api-secret-token') !== env.HOOK) {
       return new Response('no', { status: 403 });
     }
-    const u = await request.json().catch(() => null);
-    if (u) ctx.waitUntil(update(env, u).catch(e => console.log('error', String(e && e.stack || e))));
+    const upd = await request.json().catch(() => null);
+    if (upd) ctx.waitUntil(update(env, upd).catch(e => console.log('error', String(e && e.stack || e))));
     return new Response('ok');
   },
 };

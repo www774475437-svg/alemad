@@ -122,6 +122,35 @@ ${posts.map((p) => '[${p.$1}] ${p.$2}').join('\n\n')}''', seconds: 120);
     };
   }
 
+  /// Other short wordings of a question, so a search finds what the sheikh
+  /// said in different words. Nothing is answered here.
+  static Future<List<String>> searchPhrases(String question) async {
+    final j = await _json('''
+شخص يبحث في دروس وخطب ومقالات شيخ سلفي يمني، وطلبه: «$question»
+اكتب عبارات بحث قصيرة (كلمتان إلى أربع كلمات) يُرجَّح أن ترد بلفظها في كلام الشيخ، بمرادفات وصيغ مختلفة، وأسماء الأشخاص والمسائل كما تُكتب عادة.
+لا تجب عن السؤال. أعد JSON فقط: ["...", "...", "..."] (أربع عبارات على الأكثر)''', temperature: 0.2, seconds: 25);
+    if (j is! List) return const [];
+    return [for (final e in j) if (e is String && e.trim().length > 1) e.trim()].take(4).toList();
+  }
+
+  /// A short answer written only from the passages found in the sheikh's
+  /// recordings and articles; every sentence points to its passage number.
+  static Future<String?> answerFromPassages(String question, List<String> passages) async {
+    if (passages.isEmpty) return null;
+    final j = await _json('''
+أنت تساعد طالب علم. أجب عن السؤال بما ورد في المقاطع التالية من كلام الشيخ سلمان العماد فقط، دون إضافة حكم أو معلومة من عندك.
+- إن لم تجب المقاطع عن السؤال فأعد {"answer": ""}.
+- اذكر بعد كل جملة رقم المقطع الذي أخذتها منه بين قوسين مثل [2].
+- اكتب بإيجاز، من ثلاثة أسطر إلى ستة.
+أعد JSON فقط: {"answer": "..."}
+السؤال: $question
+المقاطع:
+${[for (var i = 0; i < passages.length; i++) '[${i + 1}] ${passages[i]}'].join('\n\n')}''', seconds: 60);
+    if (j is! Map) return null;
+    final a = '${j['answer'] ?? ''}'.trim();
+    return a.isEmpty ? null : a;
+  }
+
   /// One line that sums up a long answer, from the sheikh's own words only.
   static Future<String?> summaryLine(String question, String answer) async {
     final j = await _json('''

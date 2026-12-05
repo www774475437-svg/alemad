@@ -20,6 +20,7 @@ import 'channel_screen.dart';
 import 'account_screens.dart';
 import 'accounts_screen.dart';
 import 'adhkar_screen.dart';
+import 'lessons_search_screen.dart';
 import 'quran_screen.dart';
 import 'package:share_plus/share_plus.dart';
 import 'content_screens.dart';
@@ -99,6 +100,14 @@ class MoreTab extends StatelessWidget {
                   ),
                 ),
               ]),
+            ),
+            _BigCard(
+              icon: Icons.lightbulb_outline_rounded,
+              title: 'اسأل الدروس',
+              subtitle: 'يجد لك الدقيقة التي تكلّم فيها الشيخ عن مسألتك',
+              color: kGold,
+              onTap: () =>
+                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LessonsSearchScreen())),
             ),
             _BigCard(
               icon: Icons.quiz_outlined,
@@ -594,7 +603,9 @@ Widget _soon(BuildContext context, IconData icon, String title, String text) => 
           builder: (_) => ComingSoonScreen(title: title, icon: icon, text: text))),
     );
 
-/// A wide coloured card: the mushaf and the adhkar look alike.
+/// A wide card in the look of the iPhone Settings: white, the icon in a soft
+/// tinted box, a quiet arrow. All the big entries look alike (the colour
+/// arguments are kept only for the callers).
 class _BigCard extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -613,42 +624,48 @@ class _BigCard extends StatelessWidget {
       this.iconColor = kGold});
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+  Widget build(BuildContext context) {
+    final accent = Pal.accent(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+      child: PressPulse(
+        depth: .97,
         child: Material(
-          color: color,
-          borderRadius: BorderRadius.circular(18),
+          color: Pal.card(context),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: BorderSide(color: Pal.line(context))),
           child: InkWell(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(22),
             onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-              child: Row(
-                children: [
-                  Icon(icon, color: iconColor, size: 30),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(title,
-                            style: TextStyle(
-                                fontFamily: 'Tajawal',
-                                color: fg,
-                                fontSize: 17,
-                                fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 2),
-                        Text(subtitle, style: TextStyle(color: fg, fontSize: 13.5)),
-                      ],
-                    ),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+              child: Row(children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: Color.lerp(Pal.card(context), accent, .13),
+                    borderRadius: BorderRadius.circular(14),
                   ),
-                  Icon(Icons.chevron_left, color: fg),
-                ],
-              ),
+                  child: Icon(icon, color: accent, size: 26),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(title,
+                        style: TextStyle(
+                            fontFamily: kUiFont, color: Pal.ink(context), fontSize: 17, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 2),
+                    Text(subtitle, style: TextStyle(color: Pal.muted(context), fontSize: 13.5, height: 1.4)),
+                  ]),
+                ),
+                Icon(Icons.chevron_left, color: Pal.muted(context)),
+              ]),
             ),
           ),
         ),
-      );
+      ),
+    );
+  }
 }
 
 /// What the reader read this month, with his monthly goal (shown in «صفحتي»).
@@ -773,7 +790,7 @@ class _Group extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(24, 18, 24, 6),
-        child: Text(text, style: const TextStyle(color: Colors.grey, fontWeight: FontWeight.w600)),
+        child: Text(text, style: TextStyle(color: Pal.muted(context), fontWeight: FontWeight.w600, fontSize: 13.5)),
       );
 }
 
@@ -954,22 +971,25 @@ class _MiniCard extends StatelessWidget {
   const _MiniCard({required this.icon, required this.title, required this.onTap});
 
   @override
-  Widget build(BuildContext context) => Material(
-        color: kGold.withValues(alpha: .14),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: kGold)),
+  Widget build(BuildContext context) => PressPulse(
+        depth: .95,
+        child: Material(
+        color: Pal.card(context),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: Pal.line(context))),
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(18),
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             child: Row(children: [
-              Icon(icon, color: kGoldChip),
+              Icon(icon, color: Pal.accent(context)),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(title, style: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold, fontSize: 15)),
               ),
             ]),
           ),
+        ),
         ),
       );
 }

@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: bot
@@ -33,7 +33,7 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       BOT_TOKEN: ${{ secrets.TAFREEGH_BOT_TOKEN }}
       GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
-      REMOTE: https://github.com/${{ github.repository }}
+      REMOTE: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -91,3 +91,9 @@ jobs:
             --form-string 'allowed_updates=["message","callback_query"]' | jq -c '{ok, description}'
           curl -sS "$api/setMyCommands" --form-string 'commands=[{"command":"start","description":"طريقة البحث"}]' | jq -c '{ok}'
           curl -sS "$api/getMe" | jq -r '"bot: @" + .result.username'
+          # The app finds the bot's server here.
+          git -C ../../site config user.name "www774475437-svg"
+          git -C ../../site config user.email "338496743+www774475437-svg@users.noreply.github.com"
+          printf '{"url":"%s"}\n' "$url" > ../../site/bot.json
+          git -C ../../site add bot.json
+          git -C ../../site diff --cached --quiet || { git -C ../../site commit -qm "عنوان بوت البحث" && git -C ../../site push -q origin HEAD:site; }

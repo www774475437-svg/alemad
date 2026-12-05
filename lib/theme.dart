@@ -40,12 +40,12 @@ ThemeData buildTheme(Brightness brightness, [String fontFamily = '', String pale
   final accent = dark ? kGold : (teal ? kTeal : brand);
   final surface = dark
       ? (palette == 'black' ? Colors.black : const Color(0xFF111417))
-      : (paper ? const Color(0xFFF6EFDF) : (teal ? const Color(0xFFFBF7F4) : const Color(0xFFF5F7FA)));
+      : (paper ? const Color(0xFFF6EFDF) : const Color(0xFFF2F2F7));
   final cardColor = dark
       ? (palette == 'black' ? const Color(0xFF151515) : const Color(0xFF1B1F23))
-      : (paper ? const Color(0xFFEFE6D1) : (teal ? const Color(0xFFF4EAE6) : const Color(0xFFE9EEF5)));
+      : (paper ? const Color(0xFFEFE6D1) : Colors.white);
   final ink = dark ? const Color(0xFFECE8E1) : (paper ? kInk : (teal ? const Color(0xFF3A1E22) : const Color(0xFF1B2638)));
-  final line = dark ? const Color(0xFF2C3238) : Color.lerp(const Color(0xFFE0DED7), accent, .12)!;
+  final line = dark ? const Color(0xFF2C3238) : (paper ? Color.lerp(const Color(0xFFE0DED7), accent, .12)! : const Color(0xFFE5E5EA));
   final ui = TextStyle(fontFamily: kUiFont, color: ink);
 
   final scheme = ColorScheme.fromSeed(
@@ -89,7 +89,7 @@ ThemeData buildTheme(Brightness brightness, [String fontFamily = '', String pale
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24), side: BorderSide(color: line)),
     ),
     popupMenuTheme: PopupMenuThemeData(
-      color: dark ? const Color(0xF0202328) : const Color(0xF7FFFFFF),
+      color: dark ? const Color(0xE0202328) : const Color(0xE6FFFFFF),
       surfaceTintColor: Colors.transparent,
       elevation: 10,
       shadowColor: Colors.black.withValues(alpha: .25),
@@ -186,7 +186,13 @@ ThemeData buildTheme(Brightness brightness, [String fontFamily = '', String pale
         textStyle: const TextStyle(fontFamily: kUiFont, fontSize: 15.5, fontWeight: FontWeight.w700),
       ),
     ),
-    iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(foregroundColor: ink)),
+    iconButtonTheme: IconButtonThemeData(
+      style: IconButton.styleFrom(
+        foregroundColor: ink,
+        backgroundColor: dark ? Colors.white.withValues(alpha: .07) : Colors.white.withValues(alpha: .72),
+        highlightColor: accent.withValues(alpha: .12),
+      ),
+    ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: dark ? kGold : accent,
       foregroundColor: dark ? Colors.black : Colors.white,
