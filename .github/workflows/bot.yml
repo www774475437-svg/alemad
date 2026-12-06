@@ -82,6 +82,8 @@ jobs:
           wrangler deploy 2>&1 | tee deploy.log | grep -v "^$" | tail -8
           url=$(grep -o 'https://[^ ]*workers\.dev' deploy.log | head -1)
           [ -n "$url" ] || { echo "::error::no address"; exit 1; }
+          # The key as saved may carry a space or a line end.
+          BOT_TOKEN=$(printf '%s' "$BOT_TOKEN" | tr -d '[:space:]')
           hook=$(printf '%s:hook' "$BOT_TOKEN" | sha256sum | cut -c1-48)
           printf '%s' "$BOT_TOKEN" | wrangler secret put BOT_TOKEN >/dev/null
           printf '%s' "$hook" | wrangler secret put HOOK >/dev/null

@@ -116,7 +116,8 @@ def article_items(site_dir, fatwas):
                              body, x.get('date') or '', x.get('source') or ''))
     for kind, id_, title, sec, body, date, src in rows:
         # The same article often sits in the channel and on the site: once.
-        key = words(body)[:300]
+        # (Many open with the same long praise, so the start alone is not enough.)
+        key = hashlib.md5(words(body)[:2500].encode()).hexdigest()
         if not body or key in seen:
             continue
         seen.add(key)
