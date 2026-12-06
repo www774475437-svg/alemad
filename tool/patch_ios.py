@@ -13,6 +13,8 @@ d["ITSAppUsesNonExemptEncryption"] = False
 d["NSMicrophoneUsageDescription"] = "يستخدم التطبيق الميكروفون للبحث الصوتي."
 d["NSSpeechRecognitionUsageDescription"] = "يستخدم التطبيق التعرف على الكلام للبحث الصوتي."
 d["NSLocationWhenInUseUsageDescription"] = "يستخدم التطبيق موقعك لمعرفة اتجاه القبلة."
+d["NSLocationAlwaysAndWhenInUseUsageDescription"] = "يستخدم التطبيق موقعك لمعرفة اتجاه القبلة ومواقيت الصلاة، ولا يُرسل إلى أحد."
+d["NSLocationAlwaysUsageDescription"] = "يستخدم التطبيق موقعك لمعرفة اتجاه القبلة ومواقيت الصلاة، ولا يُرسل إلى أحد."
 d["NSMotionUsageDescription"] = "يستخدم التطبيق حساس الحركة لبوصلة القبلة."
 d["LSApplicationQueriesSchemes"] = ["https", "http", "tg", "whatsapp"]
 p.write_bytes(plistlib.dumps(d))
