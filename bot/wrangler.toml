@@ -10,3 +10,6 @@ enabled = true
 binding = "DB"
 database_name = "alemad-bot"
 database_id = "DATABASE_ID"
+
+[ai]
+binding = "AI"

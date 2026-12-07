@@ -57,28 +57,48 @@ function matches(tokens) {
   return [...new Set(qs)];
 }
 
-async function ask(env, text) {
-  // With a Gemini key, the question is also turned into other short wordings.
-  if (!env.GEMINI_KEY) return [];
+// The model that words things: Gemini when its key is added, otherwise the
+// model that runs on Cloudflare itself (no key needed).
+async function llm(env, prompt, max = 700) {
   try {
-    const model = env.GEMINI_MODEL || 'gemini-2.5-flash';
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY },
-      signal: AbortSignal.timeout(7000),
-      body: JSON.stringify({
-        contents: [{ parts: [{ text:
-          'شخص يبحث في دروس وخطب ومقالات شيخ سلفي يمني. حوّل طلبه إلى عبارات بحث قصيرة (كلمتان إلى أربع) ' +
-          'يُحتمل أن ترد بلفظها في كلام الشيخ، بمرادفات وصيغ مختلفة. أعد مصفوفة JSON فيها أربع عبارات على الأكثر ولا شيء غيرها.\n' +
-          'الطلب: ' + text }] }],
-        generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
-      }),
-    });
-    const j = await r.json();
-    const out = JSON.parse(j.candidates[0].content.parts[0].text);
+    if (env.GEMINI_KEY) {
+      const model = env.GEMINI_MODEL || 'gemini-2.5-flash';
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY },
+        signal: AbortSignal.timeout(25000),
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2 } }),
+      });
+      const j = await r.json();
+      const t = j.candidates && j.candidates[0].content.parts.map(x => x.text || '').join('');
+      if (t) return t;
+      console.log('gemini', JSON.stringify(j).slice(0, 300));
+    }
+    if (env.AI) {
+      const r = await env.AI.run(env.AI_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
+        messages: [{ role: 'user', content: prompt }], max_tokens: max, temperature: 0.2,
+      });
+      const t = r && (r.response || (r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content));
+      if (t) return typeof t === 'string' ? t : JSON.stringify(t);
+    }
+  } catch (e) {
+    console.log('llm', String(e));
+  }
+  return '';
+}
+
+async function ask(env, text) {
+  // The question is also turned into other short wordings.
+  if (!env.GEMINI_KEY && !env.AI) return [];
+  const t = await llm(env,
+    'شخص يبحث في دروس وخطب ومقالات شيخ سلفي يمني. حوّل طلبه إلى عبارات بحث قصيرة (كلمتان إلى أربع) ' +
+    'يُحتمل أن ترد بلفظها في كلام الشيخ، بمرادفات وصيغ مختلفة. أعد مصفوفة JSON فيها أربع عبارات على الأكثر ولا شيء غيرها.\n' +
+    'الطلب: ' + text, 200);
+  try {
+    const m = t.match(/\[[\s\S]*\]/);
+    const out = JSON.parse(m ? m[0] : t);
     return Array.isArray(out) ? out.filter(x => typeof x === 'string').slice(0, 4) : [];
   } catch (e) {
-    console.log('gemini', String(e));
     return [];
   }
 }
@@ -157,6 +177,7 @@ async function onText(env, chat, text) {
     const tail = at >= 0 ? ` ⏱ ${clock(at)}` : '';
     rows.push([{ text: `${ICON[h.kind]} ${cut(bare(h.title), 54 - tail.length)}${tail}`, callback_data: `o|${h.n}|${at}` }]);
   }
+  if (env.GEMINI_KEY || env.AI) rows.push([{ text: '💡 اجمع لي ما قاله الشيخ', callback_data: 'g|0' }]);
   return say(env, chat,
     `نتائج البحث عن «${cut(text, 80)}»:\n🎧 صوتية   📝 مقالة   ⏱ الدقيقة التي ورد فيها الكلام\nاضغط على ما تريد.`, rows);
 }
@@ -291,10 +312,7 @@ const json = (obj, status = 200) => new Response(JSON.stringify(obj), {
   status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=300', ...CORS },
 });
 
-async function apiSearch(env, url) {
-  const q = (url.searchParams.get('q') || '').trim().slice(0, 200);
-  const alts = url.searchParams.getAll('alt').map(x => x.trim().slice(0, 120)).filter(Boolean).slice(0, 4);
-  if (norm(q).length < 2) return json({ results: [] });
+async function collect(env, q, alts = []) {
   const found = new Map();
   for (const text of [q, ...alts]) {
     for (const h of await search(env, text, 10)) if (!found.has(h.n)) found.set(h.n, { h, text });
@@ -315,9 +333,39 @@ async function apiSearch(env, url) {
       const c = await env.DB.prepare('SELECT raw FROM chunk WHERE item = ?1 AND at >= 0 ORDER BY id LIMIT 1').bind(h.n).first();
       if (c) snippet = c.raw;
     }
-    out.push({ ref: h.ref, kind: h.kind, title: h.title, sec: h.sec, dur: h.dur, url: h.url, at, text: cut(snippet, 420) });
+    out.push({ n: h.n, ref: h.ref, kind: h.kind, title: h.title, sec: h.sec, dur: h.dur, url: h.url, at, text: cut(snippet, 420) });
   }
-  return json({ results: out });
+  return out;
+}
+
+async function apiSearch(env, url) {
+  const q = (url.searchParams.get('q') || '').trim().slice(0, 200);
+  const alts = url.searchParams.getAll('alt').map(x => x.trim().slice(0, 120)).filter(Boolean).slice(0, 4);
+  if (norm(q).length < 2) return json({ results: [] });
+  return json({ results: await collect(env, q, alts) });
+}
+
+// A short answer written only from what was found; each sentence points to
+// the number of its passage.
+async function gather(env, q, hits) {
+  const top = hits.slice(0, 8);
+  if (!top.length) return '';
+  const t = await llm(env,
+    'أنت تساعد طالب علم. أجب عن السؤال بما ورد في المقاطع التالية من كلام الشيخ سلمان العماد فقط، دون إضافة حكم أو معلومة من عندك.\n' +
+    '- إن لم تجب المقاطع عن السؤال فاكتب: لا جواب.\n' +
+    '- اذكر بعد كل جملة رقم المقطع الذي أخذتها منه بين قوسين مثل [2].\n' +
+    '- اكتب بالعربية الفصحى بإيجاز، من ثلاثة أسطر إلى ستة، بلا مقدمة ولا خاتمة.\n' +
+    'السؤال: ' + q + '\nالمقاطع:\n' +
+    top.map((h, i) => `[${i + 1}] ${h.title}${h.at >= 0 ? ' (الدقيقة ' + clock(h.at) + ')' : ''}: ${h.text}`).join('\n\n'), 700);
+  const a = t.trim();
+  return !a || /^لا جواب/.test(a) ? '' : a;
+}
+
+async function apiAnswer(env, url) {
+  const q = (url.searchParams.get('q') || '').trim().slice(0, 200);
+  if (norm(q).length < 2) return json({ answer: '', results: [] });
+  const hits = await collect(env, q);
+  return json({ answer: await gather(env, q, hits), results: hits });
 }
 
 // ---- telegram -------------------------------------------------------------
@@ -343,6 +391,17 @@ async function update(env, u) {
     const [op, a, b] = String(c.data || '').split('|');
     const n = parseInt(a, 10), at = parseInt(b, 10);
     if (!Number.isFinite(n)) return;
+    if (op === 'g') {
+      const m = (c.message.text || '').match(/«([^»]+)»/);
+      if (!m) return;
+      await tg(env, 'sendChatAction', { chat_id: chat, action: 'typing' });
+      const hits = await collect(env, m[1].replace(/…$/, ''));
+      const a = await gather(env, m[1], hits);
+      if (!a) return say(env, chat, 'لم أجد في المقاطع جوابًا واضحًا. افتح النتائج واقرأها بنفسك.');
+      const refs = hits.slice(0, 8).map((h, i) => `[${i + 1}] ${cut(bare(h.title), 60)}${h.at >= 0 ? ' ⏱ ' + clock(h.at) : ''}`).join('\n');
+      return say(env, chat, cut(`💡 من كلام الشيخ عن «${m[1]}»:\n\n${a}\n\n${refs}\n\nهذا جمع آلي، والمرجع كلام الشيخ نفسه.`, 4000),
+        hits.slice(0, 8).map((h, i) => [{ text: `[${i + 1}] ${ICON[h.kind]} ${cut(bare(h.title), 44)}`, callback_data: `o|${h.n}|${h.at}` }]));
+    }
     if (op === 'o') return open(env, chat, n, Number.isFinite(at) ? at : -1);
     if (op === 'r') return read(env, chat, n, Number.isFinite(at) ? at : 0);
     const it = await getItem(env, n);
@@ -358,6 +417,9 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     if (request.method === 'GET' && u.pathname === '/api/search') {
       try { return await apiSearch(env, u); } catch (e) { return json({ results: [], error: String(e) }, 500); }
+    }
+    if (request.method === 'GET' && u.pathname === '/api/answer') {
+      try { return await apiAnswer(env, u); } catch (e) { return json({ answer: '', results: [], error: String(e) }, 500); }
     }
     if (request.method !== 'POST') return new Response('ok');
     if (!env.HOOK || request.headers.get('x-telegram-bot-api-secret-token') !== env.HOOK) {

@@ -40,6 +40,30 @@ class LessonSearch {
     return _base;
   }
 
+  static List<LessonHit> _hits(List list) => [
+        for (final e in list)
+          if (e is Map)
+            LessonHit('${e['ref'] ?? ''}', e['kind'] == 'a', '${e['title'] ?? ''}', '${e['sec'] ?? ''}',
+                '${e['url'] ?? ''}', '${e['text'] ?? ''}', (e['at'] as num?)?.toInt() ?? -1, (e['dur'] as num?)?.toInt() ?? 0)
+      ];
+
+  /// What the sheikh said about [q], gathered by the server's own AI from the
+  /// passages it found (used where the app's AI does not run, as on the web).
+  static Future<(String, List<LessonHit>)?> answer(String q) async {
+    final b = await base();
+    if (b == null) return null;
+    try {
+      final r = await http
+          .get(Uri.parse('$b/api/answer').replace(queryParameters: {'q': q}))
+          .timeout(const Duration(seconds: 60));
+      if (r.statusCode != 200) return null;
+      final m = jsonDecode(utf8.decode(r.bodyBytes)) as Map;
+      return ('${m['answer'] ?? ''}'.trim(), _hits(m['results'] as List? ?? const []));
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Null when the server cannot be reached (not started yet, or no internet).
   static Future<List<LessonHit>?> search(String q, [List<String> alt = const []]) async {
     final b = await base();

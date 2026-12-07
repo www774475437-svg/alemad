@@ -69,14 +69,28 @@ class _LessonsSearchScreenState extends State<LessonsSearchScreen> {
     final hits = _hits;
     if (hits == null || hits.isEmpty || _summing) return;
     setState(() => _summing = true);
-    final top = hits.take(8).toList();
-    final a = await Ai.answerFromPassages(_asked, [
-      for (final h in top) '${h.title}${h.at >= 0 ? ' (الدقيقة ${_time(h.at)})' : ''}: ${h.text}'
-    ]);
+    String? a;
+    List<LessonHit>? used;
+    if (Ai.supported) {
+      a = await Ai.answerFromPassages(_asked, [
+        for (final h in hits.take(8)) '${h.title}${h.at >= 0 ? ' (الدقيقة ${_time(h.at)})' : ''}: ${h.text}'
+      ]);
+    }
+    if (a == null || a.isEmpty) {
+      // The server's own AI (the web, or when the app's AI did not answer).
+      final r = await LessonSearch.answer(_asked);
+      if (r != null && r.$1.isNotEmpty) {
+        a = r.$1;
+        used = r.$2;
+      }
+    }
     if (!mounted) return;
+    final text = a ?? '';
+    final list = used ?? const <LessonHit>[];
     setState(() {
       _summing = false;
-      _answer = a ?? 'لم أجد في هذه المقاطع جواباً واضحاً عن سؤالك، اقرأ المقاطع بنفسك.';
+      if (list.isNotEmpty) _hits = list;
+      _answer = text.isEmpty ? 'لم أجد في هذه المقاطع جواباً واضحاً عن سؤالك، اقرأ المقاطع بنفسك.' : text;
     });
   }
 
@@ -119,8 +133,7 @@ class _LessonsSearchScreenState extends State<LessonsSearchScreen> {
         if (!_busy && hits != null && hits.isEmpty && !_offline)
           const EmptyState(icon: Icons.search_off_rounded, text: 'لم أجد شيئاً.\nجرّب كلمات أقل أو لفظاً آخر.'),
         if (hits != null && hits.isNotEmpty) ...[
-          if (Ai.supported && _ai)
-            Padding(
+          Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: _answer == null
                   ? FilledButton.icon(

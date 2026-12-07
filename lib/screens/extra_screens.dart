@@ -262,6 +262,12 @@ class PrivacyScreen extends StatelessWidget {
 /// «ما الجديد»: what each version added, newest first.
 const whatsNew = <(String, List<String>)>[
   (
+    '1.6.1',
+    [
+      '«اجمع لي ما قاله الشيخ» يعمل الآن في الموقع أيضاً',
+    ],
+  ),
+  (
     '1.6.0',
     [
       '«اسأل الدروس»: اكتب سؤالك فيجد لك الدقيقة التي تكلّم فيها الشيخ في الدروس، ويجمع لك كلامه بالذكاء الاصطناعي',
