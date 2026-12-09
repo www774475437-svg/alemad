@@ -1,0 +1,44 @@
+name: Send to Google Play
+
+# Sends the latest .aab built by main.yml to Google Play (closed testing by default),
+# keyless through the play-upload service account.
+on:
+  workflow_dispatch:
+    inputs:
+      track:
+        description: 'alpha (closed testing) or production'
+        type: string
+        default: 'alpha'
+      status:
+        description: 'completed, or draft while the store page is not finished'
+        type: string
+        default: 'completed'
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/581548975960/locations/global/workloadIdentityPools/github/providers/github
+          service_account: play-upload@muntaqayat.iam.gserviceaccount.com
+      - name: Get the file
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release list --limit 20 --json tagName,isLatest -q '.[]|select(.isLatest)|.tagName')
+          echo "release $tag"
+          gh release download "$tag" -p alemad-play.aab -D "$RUNNER_TEMP" && ls -la "$RUNNER_TEMP"
+      - name: Send
+        env:
+          TRACK: ${{ inputs.track }}
+          STATUS: ${{ inputs.status }}
+        run: |
+          python3 -m pip install google-auth requests -q
+          python3 tool/play_upload.py "$RUNNER_TEMP/alemad-play.aab"

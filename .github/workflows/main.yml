@@ -5,6 +5,9 @@ on:
     branches: [main]
     # Storing and writing out the recordings does not change the app.
     paths-ignore:
+      - '.github/workflows/play.yml'
+      - 'tool/play_upload.py'
+      - 'tool/play_notes.txt'
       - 'tool/transcribe.py'
       - 'tool/transcribe.cfg'
       - 'tool/mirror_audio.py'
