@@ -31,6 +31,10 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
   String _from = 'home';
   final Set<String> _opened = {'home'};
   bool _collapsed = false;
+
+  /// While a finger slides along the bar: the place under it (the lens follows the finger).
+  int? _drag;
+  double _dx = 0;
   int _lastScroll = 0;
   late final AnimationController _slide =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 520), value: 1);
@@ -309,48 +313,157 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
     );
   }
 
-  /// The tabs with the pill that slides, stretches like liquid, then settles.
+  /// The tabs with the lens: it slides to the chosen place, and while a finger slides along the
+  /// bar it becomes a drop of glass that follows the finger (as in «تبيان القرآن»).
   Widget _items(BuildContext context, double full, double barH, List<String> ids, int index, int from,
       (IconData, IconData, String, int) Function(String) dest) {
     const pad = 5.0;
-    final item = (full - pad * 2) / ids.length;
+    final inner = full - pad * 2;
+    final item = inner / ids.length;
     final t = _slide.value;
     final pos = from + (index - from) * Curves.easeOutBack.transform(t);
     final stretch = math.sin(math.pi * t) * item * 0.38 * (index - from).abs().clamp(0, 1);
     final squash = 1 - math.sin(math.pi * t) * 0.14;
     final pillH = barH - pad * 2;
-    return Stack(children: [
-      PositionedDirectional(
-        start: pad + pos * item - stretch / 2,
-        top: pad + (pillH * (1 - squash)) / 2,
-        width: item + stretch,
-        height: pillH * squash,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: Pal.soft(context),
-            borderRadius: BorderRadius.circular(32),
-            boxShadow: [
-              BoxShadow(color: Pal.accent(context).withValues(alpha: 0.18 * math.sin(math.pi * t)), blurRadius: 16)
-            ],
-          ),
-        ),
-      ),
-      Padding(
-        padding: const EdgeInsets.all(pad),
-        child: Row(children: [
-          for (var i = 0; i < ids.length; i++)
-            Expanded(
-              child: _NavItem(
-                item: dest(ids[i]),
-                selected: i == index,
-                small: ids.length > 6,
-                onTap: () => _goTo(ids[i]),
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final dark = Pal.dark(context);
+    final live = _drag != null;
+    double along(double x) => (rtl ? inner - (x - pad) : x - pad).clamp(0.0, inner);
+    int at(double x) => (along(x) / item).floor().clamp(0, ids.length - 1);
+    final lw = item + 14;
+    final dropStart = (_dx - lw / 2).clamp(-4.0, inner - lw + 4.0) + pad;
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onHorizontalDragStart: (d) => setState(() {
+        _dx = along(d.localPosition.dx);
+        _drag = at(d.localPosition.dx);
+      }),
+      onHorizontalDragUpdate: (d) {
+        final i = at(d.localPosition.dx);
+        if (i != _drag) HapticFeedback.selectionClick();
+        setState(() {
+          _dx = along(d.localPosition.dx);
+          _drag = i;
+        });
+      },
+      onHorizontalDragCancel: () => setState(() => _drag = null),
+      onHorizontalDragEnd: (_) {
+        final i = _drag;
+        setState(() => _drag = null);
+        if (i != null) _goTo(ids[i]);
+      },
+      child: Stack(children: [
+        // At rest: a quiet grey pill under the open place.
+        PositionedDirectional(
+          start: pad + pos * item - stretch / 2,
+          top: pad + (pillH * (1 - squash)) / 2,
+          width: item + stretch,
+          height: pillH * squash,
+          child: AnimatedOpacity(
+            duration: const Duration(milliseconds: 160),
+            opacity: live ? 0 : 1,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: (dark ? Colors.white : Colors.black).withValues(alpha: dark ? 0.12 : 0.065),
+                borderRadius: BorderRadius.circular(32),
               ),
             ),
-        ]),
-      ),
-    ]);
+          ),
+        ),
+        // Under a sliding finger: the drop of glass.
+        AnimatedPositionedDirectional(
+          duration: const Duration(milliseconds: 70),
+          start: live ? dropStart : pad + index * item - 7,
+          top: 2,
+          bottom: 2,
+          width: lw,
+          child: IgnorePointer(
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(end: live ? 1 : 0),
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOut,
+              builder: (_, v, __) => CustomPaint(painter: _DropPainter(v, dark)),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(pad),
+          child: Row(children: [
+            for (var i = 0; i < ids.length; i++)
+              Expanded(
+                child: AnimatedScale(
+                  scale: live && _drag == i ? 1.14 : 1,
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOut,
+                  child: _NavItem(
+                    item: dest(ids[i]),
+                    selected: live ? _drag == i : i == index,
+                    small: ids.length > 6,
+                    onTap: () => _goTo(ids[i]),
+                  ),
+                ),
+              ),
+          ]),
+        ),
+      ]),
+    );
   }
+}
+
+/// The drop of glass under the finger: clear in the middle, bright at the top, a thin sheen of
+/// colour round its edge, and a soft shadow under it. [t] is 0 when asleep (nothing drawn).
+class _DropPainter extends CustomPainter {
+  final double t;
+  final bool dark;
+  const _DropPainter(this.t, this.dark);
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    if (t <= 0) return;
+    final rr = RRect.fromRectAndRadius(Offset.zero & s, Radius.circular(s.height / 2));
+    canvas.drawRRect(
+        rr.shift(const Offset(0, 4)),
+        Paint()
+          ..color = Colors.black.withValues(alpha: (dark ? 0.40 : 0.16) * t)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9));
+    canvas.drawRRect(
+        rr,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: dark
+                ? [Colors.white.withValues(alpha: 0.30 * t), Colors.white.withValues(alpha: 0.12 * t)]
+                : [Colors.white.withValues(alpha: 0.98 * t), Colors.white.withValues(alpha: 0.72 * t)],
+          ).createShader(Offset.zero & s));
+    canvas.drawRRect(
+        rr.deflate(0.9),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.8
+          ..shader = SweepGradient(colors: [
+            Colors.white.withValues(alpha: t),
+            const Color(0xFF8FD0FF).withValues(alpha: 0.85 * t),
+            Colors.white.withValues(alpha: t),
+            const Color(0xFFFFB7DA).withValues(alpha: 0.75 * t),
+            Colors.white.withValues(alpha: t),
+            const Color(0xFFFFE19A).withValues(alpha: 0.85 * t),
+            Colors.white.withValues(alpha: t),
+          ]).createShader(Offset.zero & s));
+    final hi = RRect.fromRectAndRadius(
+        Rect.fromLTWH(s.width * 0.2, 3, s.width * 0.6, s.height * 0.22), Radius.circular(s.height * 0.11));
+    canvas.drawRRect(
+        hi,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Colors.white.withValues(alpha: (dark ? 0.30 : 0.9) * t), Colors.white.withValues(alpha: 0)],
+          ).createShader(hi.outerRect));
+  }
+
+  @override
+  bool shouldRepaint(_DropPainter o) => o.t != t || o.dark != dark;
 }
 
 /// Frosted-glass capsule (the bar and the search circle).
@@ -368,7 +481,10 @@ class _Glass extends StatelessWidget {
       height: height,
       decoration: BoxDecoration(
         borderRadius: r,
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? .35 : .14), blurRadius: 24, offset: const Offset(0, 8))],
+        boxShadow: [
+          BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.35 : 0.10), blurRadius: 22, offset: const Offset(0, 8)),
+          BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.2 : 0.04), blurRadius: 3, offset: const Offset(0, 1)),
+        ],
       ),
       child: ClipRRect(
         borderRadius: r,
@@ -376,9 +492,15 @@ class _Glass extends StatelessWidget {
           filter: ui.ImageFilter.blur(sigmaX: 26, sigmaY: 26),
           child: Container(
             decoration: BoxDecoration(
-              color: (dark ? const Color(0xFF22272D) : Colors.white).withValues(alpha: dark ? .74 : .70),
               borderRadius: r,
-              border: Border.all(color: Colors.white.withValues(alpha: dark ? .12 : .75), width: 1.2),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: dark
+                    ? [Colors.white.withValues(alpha: 0.16 * 0.8), Colors.white.withValues(alpha: 0.07 * 0.8)]
+                    : [Colors.white.withValues(alpha: 0.82 * 0.8), Colors.white.withValues(alpha: 0.62 * 0.8)],
+              ),
+              border: Border.all(color: Colors.white.withValues(alpha: dark ? 0.18 : 0.9), width: 1.2),
             ),
             child: Material(type: MaterialType.transparency, child: child),
           ),
@@ -396,7 +518,7 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? Pal.accent(context) : Pal.ink(context).withValues(alpha: .78);
+    final color = selected ? Pal.accent(context) : Pal.ink(context).withValues(alpha: .86);
     Widget icon = AnimatedScale(
       scale: selected ? 1.16 : 1,
       duration: const Duration(milliseconds: 420),
@@ -424,7 +546,7 @@ class _NavItem extends StatelessWidget {
                 fontFamily: kUiFont,
                 fontSize: small ? 10 : 11.5,
                 height: 1.1,
-                fontWeight: FontWeight.w700,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w700,
                 color: color),
             child: Text(item.$3, maxLines: 1, softWrap: false, textScaler: TextScaler.noScaling),
           ),

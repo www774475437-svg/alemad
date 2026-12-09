@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 
@@ -67,14 +69,16 @@ ThemeData buildTheme(Brightness brightness, [String fontFamily = '', String pale
     scaffoldBackgroundColor: surface,
     extensions: [BrandColors(brand: dark ? const Color(0xFF1E2329) : brand)],
     // Bars blend with the page: no coloured band, a bold title at the start.
+    // The way back: a round crystal button, the same on every page (as in «تبيان القرآن»).
+    actionIconTheme: ActionIconThemeData(backButtonIconBuilder: (c) => const CrystalBack()),
     appBarTheme: AppBarTheme(
-      centerTitle: false,
+      centerTitle: true,
       backgroundColor: surface,
       surfaceTintColor: Colors.transparent,
       foregroundColor: ink,
       elevation: 0,
       scrolledUnderElevation: 0,
-      titleTextStyle: ui.copyWith(fontSize: 21, fontWeight: FontWeight.w700),
+      titleTextStyle: ui.copyWith(fontSize: 19, fontWeight: FontWeight.w700),
       toolbarTextStyle: ui,
       iconTheme: IconThemeData(color: ink),
       actionsIconTheme: IconThemeData(color: ink.withValues(alpha: .86)),
@@ -86,20 +90,22 @@ ThemeData buildTheme(Brightness brightness, [String fontFamily = '', String pale
       surfaceTintColor: Colors.transparent,
       margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24), side: BorderSide(color: line)),
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(26), side: BorderSide(color: dark ? Colors.white10 : Colors.transparent)),
     ),
     popupMenuTheme: PopupMenuThemeData(
-      color: dark ? const Color(0xE0202328) : const Color(0xE6FFFFFF),
+      color: dark ? const Color(0xF21C1C1F) : const Color(0xF5FFFFFF),
       surfaceTintColor: Colors.transparent,
-      elevation: 10,
-      shadowColor: Colors.black.withValues(alpha: .25),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24), side: BorderSide(color: line)),
+      elevation: 14,
+      shadowColor: Colors.black38,
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24), side: BorderSide(color: Colors.white.withValues(alpha: dark ? 0.12 : 0.9))),
       textStyle: ui.copyWith(fontSize: 15.5, fontWeight: FontWeight.w500),
       menuPadding: const EdgeInsets.symmetric(vertical: 8),
     ),
     dialogTheme: DialogThemeData(
       surfaceTintColor: Colors.transparent,
-      backgroundColor: dark ? const Color(0xFF1C1F24) : surface,
+      backgroundColor: dark ? const Color(0xFF161618) : (paper ? surface : Colors.white),
       titleTextStyle: ui.copyWith(fontSize: 20, fontWeight: FontWeight.w700),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
     ),
@@ -139,10 +145,16 @@ ThemeData buildTheme(Brightness brightness, [String fontFamily = '', String pale
       labelStyle: ui.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
       unselectedLabelStyle: ui.copyWith(fontSize: 15, fontWeight: FontWeight.w500),
       labelColor: accent,
-      unselectedLabelColor: ink.withValues(alpha: .6),
-      indicatorColor: accent,
+      unselectedLabelColor: ink.withValues(alpha: .62),
       dividerColor: Colors.transparent,
-      indicatorSize: TabBarIndicatorSize.label,
+      indicatorSize: TabBarIndicatorSize.tab,
+      overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+      splashFactory: NoSplash.splashFactory,
+      indicator: ShapeDecoration(
+        color: dark ? Colors.white.withValues(alpha: .14) : Colors.white,
+        shape: StadiumBorder(side: BorderSide(color: Colors.white.withValues(alpha: dark ? .14 : 1))),
+        shadows: [BoxShadow(color: Colors.black.withValues(alpha: .08), blurRadius: 8, offset: const Offset(0, 3))],
+      ),
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: cardColor,
@@ -155,17 +167,20 @@ ThemeData buildTheme(Brightness brightness, [String fontFamily = '', String pale
         shape: const StadiumBorder(),
         minimumSize: const Size(64, 50),
         padding: const EdgeInsets.symmetric(horizontal: 22),
-        backgroundColor: dark ? kGold : accent,
+        backgroundColor: dark ? const Color(0xFFF2F2F2).withValues(alpha: .92) : const Color(0xFF1F1B14).withValues(alpha: .90),
         foregroundColor: dark ? Colors.black : Colors.white,
-        textStyle: const TextStyle(fontFamily: kUiFont, fontSize: 16, fontWeight: FontWeight.w700),
+        disabledBackgroundColor: dark ? const Color(0xFF1C1C1E) : const Color(0xFFE4E4EA),
+        elevation: 0,
+        textStyle: const TextStyle(fontFamily: kUiFont, fontSize: 15.5, fontWeight: FontWeight.w800),
       ),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
         shape: const StadiumBorder(),
         minimumSize: const Size(64, 50),
-        elevation: 0,
-        backgroundColor: Color.lerp(cardColor, accent, .14),
+        elevation: 1.5,
+        shadowColor: Colors.black.withValues(alpha: .22),
+        backgroundColor: dark ? Colors.white.withValues(alpha: .12) : Colors.white.withValues(alpha: .78),
         foregroundColor: accent,
         textStyle: const TextStyle(fontFamily: kUiFont, fontSize: 16, fontWeight: FontWeight.w700),
       ),
@@ -174,8 +189,9 @@ ThemeData buildTheme(Brightness brightness, [String fontFamily = '', String pale
       style: OutlinedButton.styleFrom(
         shape: const StadiumBorder(),
         minimumSize: const Size(64, 50),
-        foregroundColor: accent,
-        side: BorderSide(color: accent.withValues(alpha: .45), width: 1.4),
+        backgroundColor: dark ? Colors.white.withValues(alpha: .10) : Colors.white.withValues(alpha: .72),
+        foregroundColor: dark ? Colors.white : ink,
+        side: BorderSide(color: dark ? Colors.white12 : const Color(0x1F000000)),
         textStyle: const TextStyle(fontFamily: kUiFont, fontSize: 16, fontWeight: FontWeight.w700),
       ),
     ),
@@ -200,14 +216,26 @@ ThemeData buildTheme(Brightness brightness, [String fontFamily = '', String pale
       elevation: 4,
     ),
     switchTheme: SwitchThemeData(
-      thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.white : null),
-      trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? accent : null),
+      thumbColor: const WidgetStatePropertyAll(Colors.white),
+      thumbIcon: const WidgetStatePropertyAll(Icon(Icons.circle, color: Colors.transparent)),
+      trackColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? accent : (dark ? Colors.white24 : const Color(0xFFE3E3E8))),
+      trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+      trackOutlineWidth: const WidgetStatePropertyAll(0),
+      overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+    ),
+    sliderTheme: SliderThemeData(
+      activeTrackColor: accent,
+      inactiveTrackColor: dark ? Colors.white12 : const Color(0xFFE6E1D6),
+      thumbColor: accent,
+      trackHeight: 5,
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: dark ? const Color(0xFF2B3036) : const Color(0xFF22403F),
-      contentTextStyle: const TextStyle(fontFamily: kUiFont, color: Colors.white, fontSize: 15),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      backgroundColor: dark ? const Color(0xFF202022) : const Color(0xFF1F1B14),
+      contentTextStyle: const TextStyle(fontFamily: kUiFont, color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600),
+      elevation: 6,
+      shape: const StadiumBorder(),
     ),
     // Smooth side slide between pages, like «منتقيات الشعر» on every phone.
     pageTransitionsTheme: const PageTransitionsTheme(builders: {
@@ -233,3 +261,43 @@ Color brandColor(BuildContext context) => Theme.of(context).extension<BrandColor
 
 /// Kept for older call sites.
 Color headerColor(BuildContext context, String palette) => brandColor(context);
+
+
+/// The round way back: white and a little see-through, like the phone's own.
+class CrystalBack extends StatelessWidget {
+  const CrystalBack({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.3 : 0.10), blurRadius: 12, offset: const Offset(0, 3))],
+      ),
+      child: ClipOval(
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+          child: Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: dark
+                    ? [Colors.white.withValues(alpha: 0.18), Colors.white.withValues(alpha: 0.09)]
+                    : [Colors.white.withValues(alpha: 0.82), Colors.white.withValues(alpha: 0.60)],
+              ),
+              border: Border.all(color: Colors.white.withValues(alpha: dark ? 0.18 : 0.95), width: 1),
+            ),
+            child: Icon(rtl ? Icons.chevron_right_rounded : Icons.chevron_left_rounded,
+                size: 27, color: dark ? Colors.white : const Color(0xFF1F1B14)),
+          ),
+        ),
+      ),
+    );
+  }
+}
