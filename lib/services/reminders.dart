@@ -1,4 +1,5 @@
 import 'package:shared_preferences/shared_preferences.dart';
+import 'safe_prefs.dart';
 
 import '../data/hijri.dart';
 import 'cloud.dart';
@@ -21,7 +22,7 @@ class Reminders {
     return t.isNotEmpty ? t : kinds[k]!.$2;
   }
 
-  static Future<bool> userOn() async => (await SharedPreferences.getInstance()).getBool('sunanMine') ?? true;
+  static Future<bool> userOn() async => (await SharedPreferences.getInstance()).safeBool('sunanMine') ?? true;
   static Future<void> setUserOn(bool v) async {
     await (await SharedPreferences.getInstance()).setBool('sunanMine', v);
     await schedule();
@@ -52,11 +53,11 @@ class Reminders {
 
   // --------------------------------------------------- lesson reminders
   static Future<Set<String>> lessonsAsked() async =>
-      ((await SharedPreferences.getInstance()).getStringList('lessonRemind') ?? const []).toSet();
+      ((await SharedPreferences.getInstance()).safeStringList('lessonRemind') ?? const []).toSet();
 
   static Future<void> toggleLesson(String key) async {
     final p = await SharedPreferences.getInstance();
-    final s = (p.getStringList('lessonRemind') ?? const []).toSet();
+    final s = (p.safeStringList('lessonRemind') ?? const []).toSet();
     s.contains(key) ? s.remove(key) : s.add(key);
     await p.setStringList('lessonRemind', s.toList());
     await scheduleLessons();

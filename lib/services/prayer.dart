@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'safe_prefs.dart';
 
 import '../data/hijri.dart';
 
@@ -96,11 +97,11 @@ class Prayer extends ChangeNotifier {
   Future<void> load() async {
     if (loaded) return;
     final p = await SharedPreferences.getInstance();
-    lat = p.getDouble('prLat');
-    lng = p.getDouble('prLng');
-    place = p.getString('prPlace') ?? '';
-    method = p.getString('prMethod') ?? 'mwl';
-    hanafi = p.getBool('prHanafi') ?? false;
+    lat = p.safeDouble('prLat');
+    lng = p.safeDouble('prLng');
+    place = p.safeString('prPlace') ?? '';
+    method = p.safeString('prMethod') ?? 'mwl';
+    hanafi = p.safeBool('prHanafi') ?? false;
     loaded = true;
     notifyListeners();
   }
@@ -137,7 +138,7 @@ class Prayer extends ChangeNotifier {
     try {
       final p = await SharedPreferences.getInstance();
       // Checked once a week; a move inside the same town changes nothing.
-      final last = p.getInt('prGpsAt') ?? 0;
+      final last = p.safeInt('prGpsAt') ?? 0;
       if (!force && hasPlace && DateTime.now().millisecondsSinceEpoch - last < 7 * 86400000) return null;
       if (!await Geolocator.isLocationServiceEnabled()) return 'off';
       var perm = await Geolocator.checkPermission();

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'safe_prefs.dart';
 
 import '../data/repository.dart';
 import 'quiz.dart';
@@ -67,7 +68,7 @@ class HomeWidgets {
       data['dhikr_foot'] = h < 12 ? 'اضغط لأذكار الصباح' : 'اضغط لأذكار المساء';
       // قراءتي
       final p = await SharedPreferences.getInstance();
-      final goal = p.getInt('monthGoal') ?? 30;
+      final goal = p.safeInt('monthGoal') ?? 30;
       final n = repo.readThisMonth;
       data['read_title'] = '$n من $goal';
       data['read_body'] = n == 0

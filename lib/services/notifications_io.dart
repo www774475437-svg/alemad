@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'safe_prefs.dart';
 import 'package:workmanager/workmanager.dart';
 
 import '../config.dart';
@@ -220,7 +221,7 @@ class UpdateWatch {
       final latest = int.tryParse('${j['tag_name'] ?? ''}'.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
       if (latest <= AppConfig.buildNumber) return;
       final prefs = await SharedPreferences.getInstance();
-      if (prefs.getInt('updateNotified') == latest) return;
+      if (prefs.safeInt('updateNotified') == latest) return;
       final plugin = FlutterLocalNotificationsPlugin();
       await plugin.initialize(const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')));
       await plugin.show(

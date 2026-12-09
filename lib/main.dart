@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, Tar
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'services/safe_prefs.dart';
 
 import 'config.dart';
 import 'data/repository.dart';
@@ -39,7 +40,7 @@ Future<void> main() async {
   await AudioCenter.init();
   playerNavKey = appNavKey;
   final prefs = await SharedPreferences.getInstance();
-  appLogo.value = prefs.getInt('appLogoV2') ?? 0;
+  appLogo.value = prefs.safeInt('appLogoV2') ?? 0;
   // The site opens at once with the newest answers, then brings the rest
   // of the library in the background (unless a link to one answer was opened).
   final quick = kIsWeb && AppConfig.idFromRoute(Uri.base.fragment) == null;
@@ -124,9 +125,9 @@ Future<void> _askRating() async {
   if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
   final p = await SharedPreferences.getInstance();
   final now = DateTime.now().millisecondsSinceEpoch;
-  final first = p.getInt('firstUseAt') ?? now;
+  final first = p.safeInt('firstUseAt') ?? now;
   if (!p.containsKey('firstUseAt')) await p.setInt('firstUseAt', now);
-  final stage = p.getInt('rateStage') ?? 0;
+  final stage = p.safeInt('rateStage') ?? 0;
   const days = [7, 30, 60];
   if (stage >= days.length || now - first < days[stage] * 86400000) return;
   final ctx = appNavKey.currentContext;

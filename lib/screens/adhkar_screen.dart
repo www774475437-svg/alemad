@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../services/safe_prefs.dart';
 
 import '../data/repository.dart' show normalizeArabic;
 import '../services/notifications.dart';
@@ -55,7 +56,7 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
   }
 
   /// How many adhkar of a square were finished today.
-  int _doneToday(String key) => _prefs?.getInt('adhkar_${_today()}_$key') ?? 0;
+  int _doneToday(String key) => _prefs?.safeInt('adhkar_${_today()}_$key') ?? 0;
 
   @override
   Widget build(BuildContext context) {
@@ -293,7 +294,7 @@ class _CategoryScreenState extends State<_CategoryScreen> {
                         final done = _left.where((n) => n <= 0).length;
                         SharedPreferences.getInstance().then((p) {
                           final k = 'adhkar_${_today()}_$key';
-                          if (done > (p.getInt(k) ?? 0)) p.setInt(k, done);
+                          if (done > (p.safeInt(k) ?? 0)) p.setInt(k, done);
                         });
                       }
                     },
@@ -432,9 +433,9 @@ class _ReminderSheetState extends State<_ReminderSheet> {
 
   Widget _row(String key, int id, String title, IconData icon, int defHour) {
     final p = _p!;
-    final on = p.getBool('${key}On') ?? false;
-    final h = p.getInt('${key}H') ?? defHour;
-    final m = p.getInt('${key}M') ?? 0;
+    final on = p.safeBool('${key}On') ?? false;
+    final h = p.safeInt('${key}H') ?? defHour;
+    final m = p.safeInt('${key}M') ?? 0;
     final t = TimeOfDay(hour: h, minute: m);
     Future<void> apply(bool v, TimeOfDay time) async {
       await p.setBool('${key}On', v);

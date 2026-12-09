@@ -8,6 +8,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'safe_prefs.dart';
 
 import '../config.dart';
 import 'progress.dart';
@@ -99,7 +100,7 @@ class AudioCenter extends ChangeNotifier {
     notifyListeners();
     try {
       final prefs = await SharedPreferences.getInstance();
-      speed = prefs.getDouble('audio_speed') ?? 1.0;
+      speed = prefs.safeDouble('audio_speed') ?? 1.0;
       final local = await _localFile(it);
       final tag = MediaItem(
           id: it.url, title: it.title, artist: it.by.isEmpty ? 'الشيخ سلمان بن صالح العماد' : it.by, album: 'سلمان العماد');
@@ -120,7 +121,7 @@ class AudioCenter extends ChangeNotifier {
           await player.setAudioSource(AudioSource.uri(Uri.parse(copy), tag: tag));
         }
       }
-      final pos = prefs.getInt('audio_pos_${it.key}') ?? 0;
+      final pos = prefs.safeInt('audio_pos_${it.key}') ?? 0;
       if (pos > 3) await player.seek(Duration(seconds: pos - 2));
       await player.setSpeed(speed);
       loading = false;
@@ -254,7 +255,7 @@ class AudioCenter extends ChangeNotifier {
   static Future<(AudioItem, int, int)?> lastPlayed() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString('audio_last');
+      final raw = prefs.safeString('audio_last');
       if (raw == null) return null;
       final m = jsonDecode(raw) as Map;
       final pos = (m['pos'] as num? ?? 0).toInt(), dur = (m['dur'] as num? ?? 0).toInt();
@@ -272,7 +273,7 @@ class AudioCenter extends ChangeNotifier {
   Future<Set<String>> heard() async {
     if (_heard != null) return _heard!;
     final prefs = await SharedPreferences.getInstance();
-    return _heard = (prefs.getStringList('audio_heard') ?? const []).toSet();
+    return _heard = (prefs.safeStringList('audio_heard') ?? const []).toSet();
   }
 
   Future<void> setHeard(String key, bool on) async {
@@ -347,7 +348,7 @@ class AudioCenter extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     Map<String, dynamic> m = {};
     try {
-      m = jsonDecode(prefs.getString('audio_dl_names') ?? '{}') as Map<String, dynamic>;
+      m = jsonDecode(prefs.safeString('audio_dl_names') ?? '{}') as Map<String, dynamic>;
     } catch (_) {}
     if (change != null) {
       change(m);

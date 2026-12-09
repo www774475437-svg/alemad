@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../services/safe_prefs.dart';
 
 import '../data/models.dart';
 
@@ -58,7 +59,7 @@ class _AskScreenState extends State<AskScreen> {
     final prefs = await SharedPreferences.getInstance();
     final err = await Cloud.instance.ask(_text.text,
         chapter: _chapter,
-        name: prefs.getString('askName') ?? '',
+        name: prefs.safeString('askName') ?? '',
         about: _text.text.contains('بخصوص جواب «') ? widget.about?.id ?? '' : '');
     if (!mounted) return;
     setState(() => _sending = false);

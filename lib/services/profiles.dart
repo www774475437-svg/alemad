@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'safe_prefs.dart';
 
 import 'cloud.dart';
 import 'notifications.dart';
@@ -43,11 +44,11 @@ class Profiles extends ChangeNotifier {
     if (_loaded) return;
     final p = await SharedPreferences.getInstance();
     if (!_loaded) {
-      following = (p.getStringList('following') ?? const []).toSet();
-      friends = (p.getStringList('friends') ?? const []).toSet();
+      following = (p.safeStringList('following') ?? const []).toSet();
+      friends = (p.safeStringList('friends') ?? const []).toSet();
       try {
         quotes = [
-          for (final q in (jsonDecode(p.getString('myQuotes') ?? '[]') as List)) Map<String, dynamic>.from(q as Map)
+          for (final q in (jsonDecode(p.safeString('myQuotes') ?? '[]') as List)) Map<String, dynamic>.from(q as Map)
         ];
       } catch (_) {}
       _loaded = true;
@@ -74,7 +75,7 @@ class Profiles extends ChangeNotifier {
     final my = mine;
     if (my == null) return;
     final now = (my['fr'] as num?)?.toInt() ?? 0;
-    final before = p.getInt('followersSeen');
+    final before = p.safeInt('followersSeen');
     if (before == null) {
       await p.setInt('followersSeen', now);
       return;
@@ -148,8 +149,8 @@ class Profiles extends ChangeNotifier {
     final p = await SharedPreferences.getInstance();
     final d = DateTime.now();
     final today = '${d.year}-${d.month}-${d.day}';
-    if (p.getString('searchDay') != today) return searchesPerDay;
-    return (searchesPerDay - (p.getInt('searchCount') ?? 0)).clamp(0, searchesPerDay);
+    if (p.safeString('searchDay') != today) return searchesPerDay;
+    return (searchesPerDay - (p.safeInt('searchCount') ?? 0)).clamp(0, searchesPerDay);
   }
 
   Future<void> useSearch() async {
@@ -157,10 +158,10 @@ class Profiles extends ChangeNotifier {
     final p = await SharedPreferences.getInstance();
     final d = DateTime.now();
     final today = '${d.year}-${d.month}-${d.day}';
-    if (p.getString('searchDay') != today) {
+    if (p.safeString('searchDay') != today) {
       await p.setString('searchDay', today);
       await p.setInt('searchCount', 0);
     }
-    await p.setInt('searchCount', (p.getInt('searchCount') ?? 0) + 1);
+    await p.setInt('searchCount', (p.safeInt('searchCount') ?? 0) + 1);
   }
 }

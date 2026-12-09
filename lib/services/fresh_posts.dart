@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'safe_prefs.dart';
 
 import '../config.dart';
 import '../data/models.dart';
@@ -20,7 +21,7 @@ Future<void> loadFreshPosts() async {
   }
 
   // Show what was saved last time straight away, then refresh.
-  final saved = prefs.getString('freshPosts');
+  final saved = prefs.safeString('freshPosts');
   if (saved != null) {
     try {
       apply(saved);

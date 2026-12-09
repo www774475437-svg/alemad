@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'safe_prefs.dart';
 
 import '../data/repository.dart';
 import 'challenge.dart';
@@ -69,7 +70,7 @@ class Members extends ChangeNotifier {
     if (u == null || !Cloud.instance.ready) return;
     try {
       final p = await SharedPreferences.getInstance();
-      final last = p.getInt('cardAt') ?? 0;
+      final last = p.safeInt('cardAt') ?? 0;
       final now = DateTime.now().millisecondsSinceEpoch;
       if (now - last < _every.inMilliseconds) return;
       await p.setInt('cardAt', now);
@@ -108,7 +109,7 @@ class Members extends ChangeNotifier {
     final p = await SharedPreferences.getInstance();
     if (list.isEmpty) {
       try {
-        final raw = p.getString('membersCache');
+        final raw = p.safeString('membersCache');
         if (raw != null) {
           final m = jsonDecode(raw) as Map<String, dynamic>;
           at = DateTime.fromMillisecondsSinceEpoch((m['at'] as num).toInt());
@@ -117,7 +118,7 @@ class Members extends ChangeNotifier {
         }
       } catch (_) {}
     }
-    final checked = p.getInt('membersChecked') ?? 0;
+    final checked = p.safeInt('membersChecked') ?? 0;
     final now = DateTime.now().millisecondsSinceEpoch;
     // The server renews the list every six hours: read it again only then.
     if (!force && at != null && DateTime.now().difference(at!) < _every) return;

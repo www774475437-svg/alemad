@@ -41,6 +41,7 @@ import 'trusted_screens.dart';
 import 'quran_screen.dart';
 import 'adhkar_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../services/safe_prefs.dart';
 
 class HomeTab extends StatefulWidget {
   final VoidCallback onOpenSearch;
@@ -666,7 +667,7 @@ class _ResumeState extends State<_Resume> {
   void initState() {
     super.initState();
     SharedPreferences.getInstance().then((p) {
-      if (mounted) setState(() => _page = p.getInt('quranPage'));
+      if (mounted) setState(() => _page = p.safeInt('quranPage'));
     });
   }
 
@@ -1366,7 +1367,7 @@ class _QuranPromo extends StatelessWidget {
   Widget build(BuildContext context) => FutureBuilder<SharedPreferences>(
         future: SharedPreferences.getInstance(),
         builder: (context, snap) {
-          final page = snap.data?.getInt('quranPage');
+          final page = snap.data?.safeInt('quranPage');
           return Material(
             borderRadius: BorderRadius.circular(18),
             clipBehavior: Clip.antiAlias,

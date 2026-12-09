@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import '../services/safe_prefs.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
@@ -501,7 +502,7 @@ class _TrustedFatwaScreenState extends State<TrustedFatwaScreen> {
   Future<List<Map>> _history() async {
     final p = await SharedPreferences.getInstance();
     try {
-      return [for (final e in jsonDecode(p.getString(_historyKey) ?? '[]') as List) e as Map];
+      return [for (final e in jsonDecode(p.safeString(_historyKey) ?? '[]') as List) e as Map];
     } catch (_) {
       return [];
     }

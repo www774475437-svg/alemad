@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'safe_prefs.dart';
 
 import 'challenge.dart';
 import 'cloud.dart';
@@ -189,8 +190,8 @@ class Tour extends ChangeNotifier {
     final k = keyOf(next);
     final p = await SharedPreferences.getInstance();
     final day = Challenges.today();
-    if (p.getString('tourRemDay') == '$day|$k') {
-      needQuestions = p.getBool('tourRem') ?? false;
+    if (p.safeString('tourRemDay') == '$day|$k') {
+      needQuestions = p.safeBool('tourRem') ?? false;
     } else {
       try {
         _counts[k] = ((await _db.doc('tours/$k').get()).data()?['n'] as num?)?.toInt() ?? 0;
@@ -214,7 +215,7 @@ class Tour extends ChangeNotifier {
     if (joinedKey == key) return;
     try {
       final p = await SharedPreferences.getInstance();
-      final s = p.getString('tourJoin_$key');
+      final s = p.safeString('tourJoin_$key');
       if (s == null) return;
       final m = jsonDecode(s) as Map;
       joinedKey = key;
@@ -336,7 +337,7 @@ class Tour extends ChangeNotifier {
   Future<List<TourPlayer>> savedBoard(String key) async {
     try {
       final p = await SharedPreferences.getInstance();
-      final s = p.getString('tourBoard_$key');
+      final s = p.safeString('tourBoard_$key');
       if (s == null) return [];
       return [for (final m in (jsonDecode(s) as List)) TourPlayer.from('${(m as Map)['uid']}', m)];
     } catch (_) {
@@ -382,7 +383,7 @@ class Tour extends ChangeNotifier {
       final place = top.take(3).toList().indexWhere((x) => ((x as Map)['no'] as num?)?.toInt() == no && ((x['s'] as num?) ?? 0) > 0);
       if (place < 0) continue;
       final key = 'tourPrize_${h['d']}';
-      if (p.getBool(key) == true) continue;
+      if (p.safeBool(key) == true) continue;
       await p.setBool(key, true);
       try {
         await _db.doc('quizUsers/${u.uid}').set({'credits': FieldValue.increment(2)}, SetOptions(merge: true));

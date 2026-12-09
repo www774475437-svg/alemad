@@ -8,6 +8,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'safe_prefs.dart';
 
 import '../data/models.dart';
 import '../data/repository.dart';
@@ -154,7 +155,7 @@ class Cloud extends ChangeNotifier {
     _myQSub = _db.collection('questions').where('uid', isEqualTo: u.uid).snapshots().listen((q) async {
       _answeredCount = q.docs.where((d) => '${d.data()['reply'] ?? ''}'.isNotEmpty).length;
       final prefs = await SharedPreferences.getInstance();
-      final seen = prefs.getInt('seenReplies_${u.uid}') ?? 0;
+      final seen = prefs.safeInt('seenReplies_${u.uid}') ?? 0;
       final before = unseenReplies;
       unseenReplies = _answeredCount > seen ? _answeredCount - seen : 0;
       if (unseenReplies > before) {
@@ -453,7 +454,7 @@ class Cloud extends ChangeNotifier {
     try {
       // One view per answer per device, so the numbers are real readers.
       final prefs = await SharedPreferences.getInstance();
-      final seen = prefs.getStringList('viewedAnswers') ?? <String>[];
+      final seen = prefs.safeStringList('viewedAnswers') ?? <String>[];
       if (seen.contains(id)) return;
       await prefs.setStringList('viewedAnswers', [...seen, id]);
       DayLog.instance.view(id); // sent later, with everything else, in one write
@@ -586,7 +587,7 @@ class Cloud extends ChangeNotifier {
     try {
       _verNow ??= '${(await _db.doc('answers/_ver').get()).data()?['at']}';
       final p = await SharedPreferences.getInstance();
-      return p.getString('${what}Ver') == _verNow && p.getString('${what}Cache') != null;
+      return p.safeString('${what}Ver') == _verNow && p.safeString('${what}Cache') != null;
     } catch (_) {
       return false;
     }
@@ -600,7 +601,7 @@ class Cloud extends ChangeNotifier {
 
   Future<dynamic> _cached(String what) async {
     final p = await SharedPreferences.getInstance();
-    return _fromPlain(jsonDecode(p.getString('${what}Cache')!));
+    return _fromPlain(jsonDecode(p.safeString('${what}Cache')!));
   }
 
   static Object? _plain(Object? v) => v is Timestamp
@@ -776,7 +777,7 @@ class Cloud extends ChangeNotifier {
     final out = <String>{};
     for (final id in Repository.instance.favorites) {
       final now = editSigs[id] ?? '';
-      final seen = p.getString('editSeen_$id');
+      final seen = p.safeString('editSeen_$id');
       if (seen == null) {
         await p.setString('editSeen_$id', now);
       } else if (seen != now) {

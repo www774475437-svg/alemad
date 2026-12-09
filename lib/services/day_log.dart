@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'safe_prefs.dart';
 
 import 'cloud.dart';
 import 'members.dart';
@@ -42,22 +43,22 @@ class DayLog with WidgetsBindingObserver {
   Future<void> start() async {
     _p = await SharedPreferences.getInstance();
     final p = _p!;
-    _dev = p.getString('dayLogDev') ?? '';
+    _dev = p.safeString('dayLogDev') ?? '';
     if (_dev.isEmpty) {
       _dev = '${10000 + DateTime.now().microsecondsSinceEpoch % 90000}';
       await p.setString('dayLogDev', _dev);
     }
-    _day = p.getString('dayLogDay') ?? today;
-    _minutes = p.getInt('dayLogMin') ?? 0;
-    _sentMin = p.getInt('dayLogSentMin') ?? 0;
-    _hours = (p.getStringList('dayLogHours') ?? const []).toSet();
+    _day = p.safeString('dayLogDay') ?? today;
+    _minutes = p.safeInt('dayLogMin') ?? 0;
+    _sentMin = p.safeInt('dayLogSentMin') ?? 0;
+    _hours = (p.safeStringList('dayLogHours') ?? const []).toSet();
     try {
-      _pending = Map<String, dynamic>.from(jsonDecode(p.getString('dayLogPending') ?? '{}') as Map);
+      _pending = Map<String, dynamic>.from(jsonDecode(p.safeString('dayLogPending') ?? '{}') as Map);
     } catch (_) {
       _pending = {};
     }
-    final inv = p.getString('invitedBy');
-    if (inv != null && p.getBool('invitedSent') != true) _pending['ref'] = inv;
+    final inv = p.safeString('invitedBy');
+    if (inv != null && p.safeBool('invitedSent') != true) _pending['ref'] = inv;
     _dirty = _pending.isNotEmpty;
     WidgetsBinding.instance.addObserver(this);
     _hour();
@@ -129,7 +130,7 @@ class DayLog with WidgetsBindingObserver {
   /// Opened from a follower's invite link («#/i/12345»): counted once per phone.
   Future<void> invitedBy(String no) async {
     final p = await SharedPreferences.getInstance();
-    if (p.getString('invitedBy') != null || int.tryParse(no) == null) return;
+    if (p.safeString('invitedBy') != null || int.tryParse(no) == null) return;
     await p.setString('invitedBy', no);
     _roll();
     _pending['ref'] = no;

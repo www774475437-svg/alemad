@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:shared_preferences/shared_preferences.dart';
+import '../services/safe_prefs.dart';
 
 import '../services/challenge.dart';
 import 'models.dart';
@@ -45,7 +46,7 @@ class Repository extends ChangeNotifier {
   double fontScale = 1.0;
 
   /// «الوضع السهل»: larger letters and buttons with more room, for elders.
-  bool get easyMode => _prefs.getBool('easyMode') ?? false;
+  bool get easyMode => _prefs.safeBool('easyMode') ?? false;
   void setEasyMode(bool v) {
     _prefs.setBool('easyMode', v);
     notifyListeners();
@@ -159,15 +160,15 @@ class Repository extends ChangeNotifier {
     // If this build came without videos, keep showing the last list we had.
     if (videos.isEmpty) {
       try {
-        final vd = jsonDecode(prefs.getString('videosSaved') ?? '[]') as List;
+        final vd = jsonDecode(prefs.safeString('videosSaved') ?? '[]') as List;
         videos = vd.map((e) => Video.fromJson(e as Map<String, dynamic>)).toList();
         _fetchedVideos = videos;
       } catch (_) {}
     } else {
       prefs.setString('videosSaved', jsonEncode([for (final v in videos) v.toJson()]));
     }
-    lastBookId = prefs.getString('lastBookId') ?? '';
-    lastFatwaId = prefs.getString('lastFatwaId') ?? '';
+    lastBookId = prefs.safeString('lastBookId') ?? '';
+    lastFatwaId = prefs.safeString('lastFatwaId') ?? '';
 
     final ln = jsonDecode(await rootBundle.loadString('assets/data/links.json')) as Map<String, dynamic>;
     sheikhLinks = ((ln['sheikh'] ?? []) as List)
@@ -177,43 +178,43 @@ class Repository extends ChangeNotifier {
     developerName = (dev['name'] ?? '') as String;
     developerUrl = (dev['url'] ?? '') as String;
 
-    favorites = (prefs.getStringList('favorites') ?? []).toSet();
+    favorites = (prefs.safeStringList('favorites') ?? []).toSet();
     try {
-      final raw = jsonDecode(prefs.getString('notes') ?? '{}') as Map<String, dynamic>;
+      final raw = jsonDecode(prefs.safeString('notes') ?? '{}') as Map<String, dynamic>;
       notes = raw.map((k, v) => MapEntry(k, '$v'));
     } catch (_) {
       notes = {};
     }
     try {
-      final raw = jsonDecode(prefs.getString('dayLog') ?? '{}') as Map<String, dynamic>;
+      final raw = jsonDecode(prefs.safeString('dayLog') ?? '{}') as Map<String, dynamic>;
       dayLog = raw.map((k, v) => MapEntry(k, (v as List).map((e) => '$e').toSet()));
     } catch (_) {
       dayLog = {};
     }
-    wirdTarget = prefs.getInt('wirdTarget') ?? 0;
+    wirdTarget = prefs.safeInt('wirdTarget') ?? 0;
     try {
-      final raw = jsonDecode(prefs.getString('folders') ?? '{}') as Map<String, dynamic>;
+      final raw = jsonDecode(prefs.safeString('folders') ?? '{}') as Map<String, dynamic>;
       folders = raw.map((k, v) => MapEntry(k, (v as List).map((e) => '$e').toList()));
     } catch (_) {
       folders = {};
     }
-    themeMode = ThemeMode.values[prefs.getInt('themeMode') ?? ThemeMode.system.index];
-    autoNight = prefs.getBool('autoNight') ?? false;
-    fontScale = prefs.getDouble('fontScale') ?? 1.0;
-    dailyNotification = prefs.getBool('dailyNotification') ?? true;
-    notifyHour = prefs.getInt('notifyHour') ?? 8;
-    notifyMinute = prefs.getInt('notifyMinute') ?? 0;
-    fontFamily = prefs.getString('fontFamily') ?? 'Amiri';
-    readingScale = prefs.getDouble('readingScale') ?? 1.0;
-    readLater = (prefs.getStringList('readLater') ?? []).toSet();
-    palette = prefs.getString('palette') ?? 'teal';
+    themeMode = ThemeMode.values[prefs.safeInt('themeMode') ?? ThemeMode.system.index];
+    autoNight = prefs.safeBool('autoNight') ?? false;
+    fontScale = prefs.safeDouble('fontScale') ?? 1.0;
+    dailyNotification = prefs.safeBool('dailyNotification') ?? true;
+    notifyHour = prefs.safeInt('notifyHour') ?? 8;
+    notifyMinute = prefs.safeInt('notifyMinute') ?? 0;
+    fontFamily = prefs.safeString('fontFamily') ?? 'Amiri';
+    readingScale = prefs.safeDouble('readingScale') ?? 1.0;
+    readLater = (prefs.safeStringList('readLater') ?? []).toSet();
+    palette = prefs.safeString('palette') ?? 'teal';
     try {
-      final raw = jsonDecode(prefs.getString('readLog') ?? '{}') as Map<String, dynamic>;
+      final raw = jsonDecode(prefs.safeString('readLog') ?? '{}') as Map<String, dynamic>;
       readLog = raw.map((k, v) => MapEntry(k, (v as List).map((e) => '$e').toSet()));
     } catch (_) {
       readLog = {};
     }
-    recentSearches = prefs.getStringList('recentSearches') ?? [];
+    recentSearches = prefs.safeStringList('recentSearches') ?? [];
   }
 
   late List<Fatwa> _bundled;
@@ -793,7 +794,7 @@ class Repository extends ChangeNotifier {
   static void Function(List<Fatwa> fresh)? onFreshAnswers;
 
   /// Chapters the reader follows: a notification when a new answer comes in one.
-  Set<String> get followedChapters => (_prefs.getStringList('followChapters') ?? const []).toSet();
+  Set<String> get followedChapters => (_prefs.safeStringList('followChapters') ?? const []).toSet();
   bool follows(String chapter) => followedChapters.contains(chapter);
   void toggleFollowChapter(String chapter) {
     final s = followedChapters;
@@ -897,7 +898,7 @@ class Repository extends ChangeNotifier {
   // with the saved lists in the same account document — no extra reads).
   List<Map<String, dynamic>> _jsonList(String key) {
     try {
-      return [for (final e in jsonDecode(_prefs.getString(key) ?? '[]') as List) Map<String, dynamic>.from(e as Map)];
+      return [for (final e in jsonDecode(_prefs.safeString(key) ?? '[]') as List) Map<String, dynamic>.from(e as Map)];
     } catch (_) {
       return [];
     }
@@ -1048,7 +1049,7 @@ class Repository extends ChangeNotifier {
   }
 
   /// Where the reader stopped inside a long answer (scroll offset).
-  double readPosition(String id) => _prefs.getDouble('pos_$id') ?? 0;
+  double readPosition(String id) => _prefs.safeDouble('pos_$id') ?? 0;
 
   void saveReadPosition(String id, double offset) {
     if (offset < 400) {
@@ -1070,7 +1071,7 @@ class Repository extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool get onboarded => _prefs.getBool('onboarded') ?? false;
+  bool get onboarded => _prefs.safeBool('onboarded') ?? false;
 
   void setOnboarded() => _prefs.setBool('onboarded', true);
 }

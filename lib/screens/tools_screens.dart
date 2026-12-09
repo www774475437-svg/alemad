@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../services/safe_prefs.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 
@@ -47,8 +48,8 @@ class _ZakatScreenState extends State<ZakatScreen> {
   void initState() {
     super.initState();
     SharedPreferences.getInstance().then((p) {
-      _f['goldPrice']!.text = p.getString('zkGold') ?? '';
-      _f['silverPrice']!.text = p.getString('zkSilver') ?? '';
+      _f['goldPrice']!.text = p.safeString('zkGold') ?? '';
+      _f['silverPrice']!.text = p.safeString('zkSilver') ?? '';
       if (mounted) setState(() {});
     });
   }
@@ -632,10 +633,10 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
       _yt = YoutubePlayerController.fromVideoId(videoId: id, autoPlay: true, params: const YoutubePlayerParams(showFullscreenButton: true));
     }
     SharedPreferences.getInstance().then((p) {
-      final last = p.getInt('liveLast') ?? 0;
+      final last = p.safeInt('liveLast') ?? 0;
       final left = 60 - (DateTime.now().millisecondsSinceEpoch - last) ~/ 1000;
       if (left > 0) _countdown(left);
-      if (mounted) setState(() => _hideName = p.getBool('liveHideName') ?? false);
+      if (mounted) setState(() => _hideName = p.safeBool('liveHideName') ?? false);
     });
   }
 

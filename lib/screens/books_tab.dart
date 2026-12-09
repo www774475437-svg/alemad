@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import '../widgets/source_book.dart' show openBook;
 import 'package:shared_preferences/shared_preferences.dart';
+import '../services/safe_prefs.dart';
 
 import '../data/models.dart';
 import '../data/repository.dart';
@@ -191,8 +192,8 @@ class _BookProgress extends StatelessWidget {
         builder: (context, snap) {
           final p = snap.data;
           if (p == null) return const SizedBox(height: 4);
-          final pages = p.getInt('book_pages_$bookId') ?? 0;
-          final page = p.getInt('book_page_$bookId') ?? 0;
+          final pages = p.safeInt('book_pages_$bookId') ?? 0;
+          final page = p.safeInt('book_page_$bookId') ?? 0;
           if (pages <= 0 || page <= 1) return const SizedBox(height: 4);
           final pct = (page / pages).clamp(0.0, 1.0);
           final left = pages - page;

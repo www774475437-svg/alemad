@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../services/safe_prefs.dart';
 
 import '../config.dart';
 import '../data/models.dart';
@@ -209,7 +210,7 @@ class Recordings {
         await prefs.setString('recordingsList', body);
       }
     } catch (_) {}
-    body ??= prefs.getString('recordingsList');
+    body ??= prefs.safeString('recordingsList');
     final list = <Recording>[];
     if (body != null) {
       try {

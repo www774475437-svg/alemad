@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'tools_screens.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../services/safe_prefs.dart';
 
 import '../config.dart';
 import '../data/repository.dart';
@@ -419,7 +420,7 @@ class _AskNameState extends State<_AskName> {
     super.initState();
     SharedPreferences.getInstance().then((p) {
       if (!mounted) return;
-      _saved = p.getString('askName') ?? '';
+      _saved = p.safeString('askName') ?? '';
       _c.text = _saved;
     });
     _c.addListener(() {

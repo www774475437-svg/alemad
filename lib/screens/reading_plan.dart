@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../services/safe_prefs.dart';
 
 import '../data/models.dart';
 import '../data/repository.dart';
@@ -16,13 +17,13 @@ class ReadingPlanCard extends StatelessWidget {
 
   Future<Map<String, dynamic>?> _load() async {
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString('readingPlan');
+    final raw = prefs.safeString('readingPlan');
     if (raw == null) return null;
     try {
       final m = jsonDecode(raw) as Map<String, dynamic>;
       final id = '${m['bookId']}';
-      m['page'] = prefs.getInt('book_page_$id') ?? 1;
-      m['pages'] = prefs.getInt('book_pages_$id') ?? 0;
+      m['page'] = prefs.safeInt('book_page_$id') ?? 1;
+      m['pages'] = prefs.safeInt('book_pages_$id') ?? 0;
       return m;
     } catch (_) {
       return null;
@@ -82,7 +83,7 @@ class ReadingPlanCard extends StatelessWidget {
           'bookId': book.id,
           'perDay': perDay,
           'start': DateTime(now.year, now.month, now.day).millisecondsSinceEpoch,
-          'startPage': prefs.getInt('book_page_${book.id}') ?? 1,
+          'startPage': prefs.safeInt('book_page_${book.id}') ?? 1,
         }));
     onChanged();
   }

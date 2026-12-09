@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../services/safe_prefs.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../data/models.dart';
@@ -48,7 +49,7 @@ class ReaderStore {
     final p = await SharedPreferences.getInstance();
     try {
       return [
-        for (final m in jsonDecode(p.getString('reader_marks') ?? '[]') as List)
+        for (final m in jsonDecode(p.safeString('reader_marks') ?? '[]') as List)
           BookMark.fromJson(m as Map<String, dynamic>)
       ];
     } catch (_) {
@@ -69,41 +70,41 @@ class ReaderStore {
   static Future<void> addTime(String book, int seconds) async {
     if (seconds <= 0) return;
     final p = await SharedPreferences.getInstance();
-    await p.setInt('reader_time_$book', (p.getInt('reader_time_$book') ?? 0) + seconds);
-    await p.setInt('reader_time_all', (p.getInt('reader_time_all') ?? 0) + seconds);
+    await p.setInt('reader_time_$book', (p.safeInt('reader_time_$book') ?? 0) + seconds);
+    await p.setInt('reader_time_all', (p.safeInt('reader_time_all') ?? 0) + seconds);
   }
 
   static Future<void> pageSeen(String book, int page) async {
     final p = await SharedPreferences.getInstance();
     final key = 'reader_day_${today()}';
-    final seen = p.getStringList(key) ?? [];
+    final seen = p.safeStringList(key) ?? [];
     final id = '$book:$page';
     if (!seen.contains(id)) await p.setStringList(key, [...seen, id]);
   }
 
   static Future<void> opened(String book) async {
     final p = await SharedPreferences.getInstance();
-    final m = jsonDecode(p.getString('reader_history') ?? '{}') as Map<String, dynamic>;
+    final m = jsonDecode(p.safeString('reader_history') ?? '{}') as Map<String, dynamic>;
     m[book] = DateTime.now().millisecondsSinceEpoch;
     await p.setString('reader_history', jsonEncode(m));
   }
 
   static Future<Map<String, DateTime>> history() async {
     final p = await SharedPreferences.getInstance();
-    final m = jsonDecode(p.getString('reader_history') ?? '{}') as Map<String, dynamic>;
+    final m = jsonDecode(p.safeString('reader_history') ?? '{}') as Map<String, dynamic>;
     return {for (final e in m.entries) e.key: DateTime.fromMillisecondsSinceEpoch((e.value as num).toInt())};
   }
 
   static Future<(int, int, int)> stats() async {
     final p = await SharedPreferences.getInstance();
-    final todayPages = (p.getStringList('reader_day_${ReaderStore.today()}') ?? const []).length;
-    final all = p.getInt('reader_time_all') ?? 0;
+    final todayPages = (p.safeStringList('reader_day_${ReaderStore.today()}') ?? const []).length;
+    final all = p.safeInt('reader_time_all') ?? 0;
     // Days in a row with at least one page read.
     var streak = 0;
     var d = DateTime.now();
     while (true) {
       final k = 'reader_day_${d.year}-${d.month}-${d.day}';
-      if ((p.getStringList(k) ?? const []).isEmpty) break;
+      if ((p.safeStringList(k) ?? const []).isEmpty) break;
       streak++;
       d = d.subtract(const Duration(days: 1));
     }
@@ -184,11 +185,11 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
     setState(() => _error = null);
     try {
       final prefs = await SharedPreferences.getInstance();
-      _page = widget.startPage ?? prefs.getInt(_pageKey) ?? 1;
-      _paper = _Paper.values[(prefs.getInt('reader_paper') ?? 0).clamp(0, 2)];
-      _dim = prefs.getDouble('reader_dim') ?? 0;
-      _awake = prefs.getBool('reader_awake') ?? true;
-      _autoSeconds = prefs.getInt('reader_auto') ?? 30;
+      _page = widget.startPage ?? prefs.safeInt(_pageKey) ?? 1;
+      _paper = _Paper.values[(prefs.safeInt('reader_paper') ?? 0).clamp(0, 2)];
+      _dim = prefs.safeDouble('reader_dim') ?? 0;
+      _awake = prefs.safeBool('reader_awake') ?? true;
+      _autoSeconds = prefs.safeInt('reader_auto') ?? 30;
       _marks = await ReaderStore.marks();
       if (_awake) {
         try {

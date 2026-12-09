@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../services/safe_prefs.dart';
 
 import '../config.dart';
 import '../theme.dart';
@@ -81,7 +82,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
   /// After an update, show «ما الجديد» once.
   Future<void> _showWhatsNewOnce() async {
     final prefs = await SharedPreferences.getInstance();
-    final seen = prefs.getString('seenVersion');
+    final seen = prefs.safeString('seenVersion');
     await prefs.setString('seenVersion', AppConfig.version);
     if (seen == null || seen == AppConfig.version || !mounted) return;
     final items = whatsNew.first.$2;

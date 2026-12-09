@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../services/safe_prefs.dart';
 
 import '../services/audio_center.dart';
 import '../theme.dart';
@@ -166,7 +167,7 @@ class QuranMarks extends ChangeNotifier {
     _loaded = true;
     final p = await SharedPreferences.getInstance();
     try {
-      final raw = jsonDecode(p.getString('quranMarks') ?? '{}') as Map<String, dynamic>;
+      final raw = jsonDecode(p.safeString('quranMarks') ?? '{}') as Map<String, dynamic>;
       marks = {
         for (final e in raw.entries)
           int.parse(e.key): ('${(e.value as List)[0]}', ((e.value as List)[1] as num).toInt()),
@@ -221,11 +222,11 @@ class _QuranScreenState extends State<QuranScreen> {
       _q = q;
       _page = widget.openAt != null
           ? q.pageOf(widget.openAt!)
-          : (p.getInt('quranPage') ?? 1).clamp(1, QuranData.pages);
+          : (p.safeInt('quranPage') ?? 1).clamp(1, QuranData.pages);
       _pages = PageController(initialPage: _page - 1);
-      _night = p.getBool('quranNight') ?? false;
-      _khatmaStart = p.getInt('khatmaStart') ?? 0;
-      _khatmaDays = p.getInt('khatmaDays') ?? 30;
+      _night = p.safeBool('quranNight') ?? false;
+      _khatmaStart = p.safeInt('khatmaStart') ?? 0;
+      _khatmaDays = p.safeInt('khatmaDays') ?? 30;
     });
   }
 
@@ -868,7 +869,7 @@ class _ListenState extends State<_Listen> {
   void initState() {
     super.initState();
     SharedPreferences.getInstance().then((p) {
-      final r = p.getString('quran_reciter');
+      final r = p.safeString('quran_reciter');
       if (r != null && quranReciters.any((x) => x.$1 == r) && mounted) setState(() => _reciter = r);
     });
   }
@@ -1112,12 +1113,12 @@ class _HifzScreenState extends State<HifzScreen> {
   void initState() {
     super.initState();
     SharedPreferences.getInstance().then((p) {
-      final raw = p.getString('hifz') ?? '{}';
+      final raw = p.safeString('hifz') ?? '{}';
       final m = Map<String, dynamic>.from(jsonDecode(raw) as Map);
       if (!mounted) return;
       setState(() {
         _pages = {for (final e in m.entries) int.parse(e.key): (e.value as num).toInt()};
-        _perDay = p.getInt('hifzPerDay') ?? 5;
+        _perDay = p.safeInt('hifzPerDay') ?? 5;
       });
     });
   }

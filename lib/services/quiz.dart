@@ -6,6 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'safe_prefs.dart';
 
 import 'cloud.dart';
 import 'ai.dart';
@@ -454,7 +455,7 @@ class Quiz extends ChangeNotifier {
 
   Future<void> _loadLocal() async {
     final p = await SharedPreferences.getInstance();
-    final raw = p.getString('quizMarks');
+    final raw = p.safeString('quizMarks');
     if (raw != null) {
       try {
         (jsonDecode(raw) as Map<String, dynamic>)
@@ -463,14 +464,14 @@ class Quiz extends ChangeNotifier {
     }
     saved
       ..clear()
-      ..addAll(p.getStringList('quizSaved') ?? const []);
-    nick = p.getString('quizNick') ?? '';
-    nameChosen = p.getBool('quizNameChosen') ?? false;
-    showName = nameChosen ? (p.getBool('quizShowName') ?? true) : true;
-    timer = p.getBool('quizTimer') ?? false;
-    kidsMode = p.getBool('quizKids') ?? false;
-    streak = p.getInt('quizStreak') ?? 0;
-    lastDay = p.getString('quizLastDay') ?? '';
+      ..addAll(p.safeStringList('quizSaved') ?? const []);
+    nick = p.safeString('quizNick') ?? '';
+    nameChosen = p.safeBool('quizNameChosen') ?? false;
+    showName = nameChosen ? (p.safeBool('quizShowName') ?? true) : true;
+    timer = p.safeBool('quizTimer') ?? false;
+    kidsMode = p.safeBool('quizKids') ?? false;
+    streak = p.safeInt('quizStreak') ?? 0;
+    lastDay = p.safeString('quizLastDay') ?? '';
   }
 
   Future<void> _saveLocal() async {
@@ -493,7 +494,7 @@ class Quiz extends ChangeNotifier {
     if (u == null) return;
     final p = await SharedPreferences.getInstance();
     // Older versions kept one document per answer; read them once only.
-    if (p.getBool('quizMoved_${u.uid}') != true) {
+    if (p.safeBool('quizMoved_${u.uid}') != true) {
       try {
         final remote = await _db.collection('quizUsers').doc(u.uid).collection('a').get();
         for (final d in remote.docs) {
@@ -548,7 +549,7 @@ class Quiz extends ChangeNotifier {
 
   Future<void> _loadFixed() async {
     try {
-      fixed = ((await SharedPreferences.getInstance()).getStringList('quizFixed') ?? const []).toSet();
+      fixed = ((await SharedPreferences.getInstance()).safeStringList('quizFixed') ?? const []).toSet();
     } catch (_) {}
   }
 
@@ -715,7 +716,7 @@ class Quiz extends ChangeNotifier {
     // the reader made): points, badges, readings, following, quotes.
     final p = await SharedPreferences.getInstance();
     final now = DateTime.now().millisecondsSinceEpoch;
-    final last = p.getInt('profileAt') ?? 0;
+    final last = p.safeInt('profileAt') ?? 0;
     if (!_profileDirty && now - last < const Duration(hours: 6).inMilliseconds) return;
     if (Cloud.instance.user == null) return;
     _profileDirty = false;
@@ -811,7 +812,7 @@ class Quiz extends ChangeNotifier {
     final p = await SharedPreferences.getInstance();
     final now = DateTime.now();
     final today = '${now.year}-${now.month}-${now.day}';
-    final n = p.getString('quizSugDay') == today ? (p.getInt('quizSugN') ?? 0) : 0;
+    final n = p.safeString('quizSugDay') == today ? (p.safeInt('quizSugN') ?? 0) : 0;
     if (n >= 3) return 'تستطيع اقتراح 3 أسئلة في اليوم فقط. عُد غداً إن شاء الله.';
     try {
       await _db.collection('quizSuggest').add({

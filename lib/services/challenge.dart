@@ -8,6 +8,7 @@ import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'safe_prefs.dart';
 
 import 'cloud.dart';
 import 'quiz.dart';
@@ -143,7 +144,7 @@ class Challenges extends ChangeNotifier {
   Future<List<String>> wrongOf(String code) async {
     if (myWrong[code] != null) return myWrong[code]!;
     try {
-      return (await SharedPreferences.getInstance()).getStringList('chWrong_$code') ?? const [];
+      return (await SharedPreferences.getInstance()).safeStringList('chWrong_$code') ?? const [];
     } catch (_) {
       return const [];
     }
@@ -226,7 +227,7 @@ class Challenges extends ChangeNotifier {
     if (u == null || c.host != u.uid || !c.empty || c.status == 'cancelled') return;
     final p = await SharedPreferences.getInstance();
     final key = 'chRefund_${c.code}';
-    if (p.getBool(key) == true) return;
+    if (p.safeBool(key) == true) return;
     await p.setBool(key, true);
     try {
       if (c.rt) {
@@ -235,7 +236,7 @@ class Challenges extends ChangeNotifier {
       } else {
         await _db.doc('challenges/${c.code}').update({'status': 'cancelled'});
       }
-      final spent = p.getString('chSpend_${c.code}') ?? 'day';
+      final spent = p.safeString('chSpend_${c.code}') ?? 'day';
       final data = <String, dynamic>{'chPlayed': FieldValue.increment(-1)};
       if (spent == 'credit') {
         credits++;
@@ -346,9 +347,9 @@ class Challenges extends ChangeNotifier {
     try {
       final p = await SharedPreferences.getInstance();
       final now = DateTime.now().millisecondsSinceEpoch;
-      for (final code in p.getStringList('myChallenges') ?? const <String>[]) {
-        if (!isRtCode(code) || p.getBool('chHost_$code') != true || p.getBool('chGone_$code') == true) continue;
-        final at = p.getInt('chAt_$code') ?? 0;
+      for (final code in p.safeStringList('myChallenges') ?? const <String>[]) {
+        if (!isRtCode(code) || p.safeBool('chHost_$code') != true || p.safeBool('chGone_$code') == true) continue;
+        final at = p.safeInt('chAt_$code') ?? 0;
         if (now - at < 30 * 60000) continue;
         await _rt.ref('ch/$code').remove();
         await p.setBool('chGone_$code', true);
@@ -673,7 +674,7 @@ class Challenges extends ChangeNotifier {
     if (u == null || c.host != u.uid || c.cancelled) return;
     final p = await SharedPreferences.getInstance();
     final key = 'chEnded_${c.code}';
-    if (p.getBool(key) == true) return;
+    if (p.safeBool(key) == true) return;
     await p.setBool(key, true);
     if (c.rt) {
       _removeLater(c.code, const Duration(minutes: 3));
@@ -724,7 +725,7 @@ class Challenges extends ChangeNotifier {
     if (u == null || !c.over || c.players.length < 2 || c.partial) return;
     final prefs = await SharedPreferences.getInstance();
     final key = 'chCounted_${c.code}';
-    if (prefs.getBool(key) == true) return;
+    if (prefs.safeBool(key) == true) return;
     await prefs.setBool(key, true);
     final r = c.ranked;
     final top = r.first.score;
@@ -746,7 +747,7 @@ class Challenges extends ChangeNotifier {
 
   Future<void> _remember(String code, {bool host = false}) async {
     final p = await SharedPreferences.getInstance();
-    final l = p.getStringList('myChallenges') ?? [];
+    final l = p.safeStringList('myChallenges') ?? [];
     l.remove(code);
     l.insert(0, code);
     await p.setStringList('myChallenges', l.take(30).toList());
@@ -768,7 +769,7 @@ class Challenges extends ChangeNotifier {
   Future<Challenge?> _savedRoom(String code) async {
     try {
       final p = await SharedPreferences.getInstance();
-      final s = p.getString('chSaved_$code');
+      final s = p.safeString('chSaved_$code');
       if (s == null) return null;
       final m = Map<String, dynamic>.from(jsonDecode(s) as Map);
       return Challenge.from(code, m)..rt = m['rt'] == true;
@@ -781,7 +782,7 @@ class Challenges extends ChangeNotifier {
   Future<List<Challenge>> mine() async {
     final p = await SharedPreferences.getInstance();
     final out = <Challenge>[];
-    for (final code in p.getStringList('myChallenges') ?? const <String>[]) {
+    for (final code in p.safeStringList('myChallenges') ?? const <String>[]) {
       final saved = await _savedRoom(code);
       if (saved != null && saved.over) {
         out.add(saved);
@@ -791,7 +792,7 @@ class Challenges extends ChangeNotifier {
         Challenge? c;
         if (isRtCode(code) && _rtOnline) {
           c = _fromRt(code, (await _rt.ref('ch/$code').once().timeout(const Duration(seconds: 5))).snapshot.value);
-        } else if (!isRtCode(code) || p.getString('chSaved_$code') == null) {
+        } else if (!isRtCode(code) || p.safeString('chSaved_$code') == null) {
           final s = await _db.doc('challenges/$code').get();
           if (s.exists) c = Challenge.from(s.id, s.data()!);
         }
@@ -848,7 +849,7 @@ class Challenges extends ChangeNotifier {
   Future<void> loadMissed() async {
     try {
       final p = await SharedPreferences.getInstance();
-      final l = jsonDecode(p.getString('missedInv') ?? '[]') as List;
+      final l = jsonDecode(p.safeString('missedInv') ?? '[]') as List;
       missed = [for (final x in l) ('${x[0]}', (x[1] as num).toInt(), (x[2] as num).toInt())];
       notifyListeners();
     } catch (_) {}
@@ -992,7 +993,7 @@ class Challenges extends ChangeNotifier {
     if (u == null) return;
     final p = await SharedPreferences.getInstance();
     final k = 'readPts_${today()}';
-    final n = (p.getInt(k) ?? 0) + 1;
+    final n = (p.safeInt(k) ?? 0) + 1;
     await p.setInt(k, n);
     if (n % 10 == 0 && n <= 30) {
       try {
@@ -1007,9 +1008,9 @@ class Challenges extends ChangeNotifier {
   Future<List<Map<String, dynamic>>> staffStats({bool force = false}) async {
     final p = await SharedPreferences.getInstance();
     final day = today();
-    if (!force && p.getString('chStatsDay') == day) {
+    if (!force && p.safeString('chStatsDay') == day) {
       try {
-        return [for (final e in (await Future.value(p.getStringList('chStats') ?? const <String>[]))) _decode(e)];
+        return [for (final e in (await Future.value(p.safeStringList('chStats') ?? const <String>[]))) _decode(e)];
       } catch (_) {}
     }
     final q = await _db.collection('quizUsers').orderBy('chPlayed', descending: true).limit(200).get();

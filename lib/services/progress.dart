@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'safe_prefs.dart';
 
 import '../data/repository.dart';
 import 'challenge.dart';
@@ -19,22 +20,22 @@ class Progress {
 
   static Future<void> load() async {
     final p = await SharedPreferences.getInstance();
-    listens = p.getInt('listens') ?? 0;
-    listenSeconds = p.getInt('listenSeconds') ?? 0;
+    listens = p.safeInt('listens') ?? 0;
+    listenSeconds = p.safeInt('listenSeconds') ?? 0;
     // A book is finished when the reader reached its last pages.
     var done = 0;
     for (final k in p.getKeys().where((k) => k.startsWith('book_pages_'))) {
-      final pages = p.getInt(k) ?? 0;
-      final page = p.getInt('book_page_${k.substring(11)}') ?? 0;
+      final pages = p.safeInt(k) ?? 0;
+      final page = p.safeInt('book_page_${k.substring(11)}') ?? 0;
       if (pages > 5 && page >= pages - 1) done++;
     }
     finishedBooks = done;
     try {
-      final d = p.getString('dailyChallenge');
+      final d = p.safeString('dailyChallenge');
       daily = d == null ? null : Map<String, dynamic>.from(jsonDecode(d) as Map);
     } catch (_) {}
     try {
-      hifzPages = (jsonDecode(p.getString('hifz') ?? '{}') as Map).length;
+      hifzPages = (jsonDecode(p.safeString('hifz') ?? '{}') as Map).length;
     } catch (_) {
       hifzPages = 0;
     }
@@ -43,7 +44,7 @@ class Progress {
   /// Time spent listening (counted while a recording plays).
   static Future<void> addListen(int seconds) async {
     final p = await SharedPreferences.getInstance();
-    listenSeconds = (p.getInt('listenSeconds') ?? 0) + seconds;
+    listenSeconds = (p.safeInt('listenSeconds') ?? 0) + seconds;
     await p.setInt('listenSeconds', listenSeconds);
   }
 
@@ -61,7 +62,7 @@ class Progress {
   /// A recording started playing.
   static Future<void> listened() async {
     final p = await SharedPreferences.getInstance();
-    listens = (p.getInt('listens') ?? 0) + 1;
+    listens = (p.safeInt('listens') ?? 0) + 1;
     await p.setInt('listens', listens);
   }
 

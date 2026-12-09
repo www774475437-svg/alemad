@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../services/safe_prefs.dart';
 import 'package:flutter/services.dart';
 
 import '../config.dart';
@@ -684,7 +685,7 @@ class _ReaderStatsState extends State<ReaderStats> {
   void initState() {
     super.initState();
     SharedPreferences.getInstance().then((p) {
-      if (mounted) setState(() => _goal = p.getInt('monthGoal') ?? 30);
+      if (mounted) setState(() => _goal = p.safeInt('monthGoal') ?? 30);
     });
   }
 

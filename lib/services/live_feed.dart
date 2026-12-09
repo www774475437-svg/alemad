@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'safe_prefs.dart';
 
 import 'telegram_out.dart';
 
@@ -27,7 +28,7 @@ class LiveFeed {
       _restore(prefs);
       final now = DateTime.now().millisecondsSinceEpoch;
       // The channel itself: at most every 5 minutes.
-      if (!kIsWeb && (force || now - (prefs.getInt('liveTgAt') ?? 0) > 5 * 60 * 1000)) {
+      if (!kIsWeb && (force || now - (prefs.safeInt('liveTgAt') ?? 0) > 5 * 60 * 1000)) {
         if (await _fromTelegram(prefs)) await prefs.setInt('liveTgAt', now);
       }
     } catch (e) {
@@ -39,8 +40,8 @@ class LiveFeed {
   /// What came before (kept on the phone).
   static void _restore(SharedPreferences prefs) {
     try {
-      final f = jsonDecode(prefs.getString('liveFatwas') ?? '[]') as List;
-      final c = jsonDecode(prefs.getString('liveChannel') ?? '[]') as List;
+      final f = jsonDecode(prefs.safeString('liveFatwas') ?? '[]') as List;
+      final c = jsonDecode(prefs.safeString('liveChannel') ?? '[]') as List;
       Repository.instance.addLive(
         [for (final e in f) Fatwa.fromJson(e as Map<String, dynamic>)],
         [for (final e in c) ChannelPost.fromJson(e as Map<String, dynamic>)],
@@ -51,7 +52,7 @@ class LiveFeed {
   static Future<void> _keep(SharedPreferences prefs, List<Map<String, dynamic>> f, List<Map<String, dynamic>> c) async {
     List old(String k) {
       try {
-        return jsonDecode(prefs.getString(k) ?? '[]') as List;
+        return jsonDecode(prefs.safeString(k) ?? '[]') as List;
       } catch (_) {
         return [];
       }

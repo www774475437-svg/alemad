@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'safe_prefs.dart';
 
 import '../data/models.dart';
 import '../data/repository.dart';
@@ -89,7 +90,7 @@ class SiteData extends ChangeNotifier {
     _started = true;
     final prefs = await SharedPreferences.getInstance();
     try {
-      final saved = prefs.getString('site_index');
+      final saved = prefs.safeString('site_index');
       _apply(jsonDecode(saved ?? await rootBundle.loadString('assets/data/site.json')) as Map);
       notifyListeners();
     } catch (e) {
@@ -182,11 +183,11 @@ class SiteData extends ChangeNotifier {
     final mem = _lists[key];
     if (mem != null) return mem;
     final prefs = await SharedPreferences.getInstance();
-    final saved = prefs.getString('site_list_$key');
+    final saved = prefs.safeString('site_list_$key');
     if (saved != null) {
       try {
         final list = _lists[key] = _parse(saved);
-        final at = prefs.getInt('site_list_at_$key') ?? 0;
+        final at = prefs.safeInt('site_list_at_$key') ?? 0;
         if (DateTime.now().millisecondsSinceEpoch - at > 24 * 3600 * 1000) unawaited(_fetchList(key, prefs));
         return list;
       } catch (_) {}

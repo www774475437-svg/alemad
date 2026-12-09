@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'safe_prefs.dart';
 
 import '../config.dart';
 
@@ -28,7 +29,7 @@ class SiteFiles {
       }
     } catch (_) {}
     try {
-      final s = p.getString('site_$name');
+      final s = p.safeString('site_$name');
       if (s != null) return _mem[name] = jsonDecode(s) as Map<String, dynamic>;
     } catch (_) {}
     return null;
