@@ -188,11 +188,7 @@ async function onText(env, chat, text) {
     return [{ text: `[${i + 1}] ${ICON[h.kind]} ${cut(bare(h.title), 50 - tail.length)}${tail}`, callback_data: `o|${h.n}|${h.at}` }];
   });
   // A whole series whose name has the words asked about.
-  const tokens = tokensOf(text).filter(t => !/^(ال)?(رد|ردود|درس|دروس|شرح)$/.test(t));
-  const whole = tokens.length ? (await series(env)).filter(s => {
-    const name = norm(s.sec);
-    return tokens.every(t => name.includes(t));
-  }).slice(0, 3) : [];
+  const whole = await seriesFor(env, text);
   for (const s of whole.reverse()) {
     rows.unshift([{ text: `📂 سلسلة: ${cut(bare(s.sec), 44)} (${s.c})`, callback_data: `S|${s.j}|0` }]);
   }
@@ -373,6 +369,16 @@ const MENU_TEXT = 'السلام عليكم ورحمة الله وبركاته\n\
   'ثم الدروس التي تكلّم فيها مع الدقيقة.\n\n' +
   'التفريغ آلي وقد يقع فيه خطأ، والمرجع هو التسجيل الصوتي.';
 
+// The series whose names hold the words asked about (e.g. «الردود على الصوفية»).
+async function seriesFor(env, text) {
+  const tokens = tokensOf(text).filter(t => !/^(ال)?(رد|ردود|درس|دروس|شرح)$/.test(t));
+  if (!tokens.length) return [];
+  return (await series(env)).filter(s => {
+    const name = norm(s.sec);
+    return tokens.every(t => name.includes(t));
+  }).slice(0, 3);
+}
+
 async function menuKeys(env) {
   const all = await series(env);
   const count = new Map();
@@ -461,8 +467,39 @@ const json = (obj, status = 200) => new Response(JSON.stringify(obj), {
   status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=300', ...CORS },
 });
 
+// Passages inside one series where the words are said (or its first lessons).
+async function searchIn(env, text, sec, limit) {
+  const tokens = tokensOf(text);
+  const found = new Map();
+  for (const m of matches(tokens)) {
+    let rows = [];
+    try {
+      rows = (await env.DB.prepare(
+        'SELECT ft.rowid AS id, c.item AS n, c.at AS at FROM ft JOIN chunk c ON c.id = ft.rowid JOIN item i ON i.n = c.item ' +
+        'WHERE ft MATCH ?1 AND i.sec = ?2 AND c.at >= 0 ORDER BY bm25(ft, 12.0, 1.0) LIMIT 40').bind(m, sec).all()).results;
+    } catch (e) { console.log('in', String(e)); }
+    for (const r of rows) if (!found.has(r.n) && found.size < limit) found.set(r.n, r);
+    if (found.size >= limit) break;
+  }
+  if (!found.size) {
+    const rows = (await env.DB.prepare(
+      'SELECT c.id AS id, c.item AS n, c.at AS at FROM chunk c JOIN item i ON i.n = c.item ' +
+      'WHERE i.sec = ?1 AND c.at >= 0 AND c.id % 2000 = 1 ORDER BY c.item LIMIT ?2').bind(sec, limit).all()).results;
+    for (const r of rows) found.set(r.n, r);
+  }
+  if (!found.size) return [];
+  const ns = [...found.keys()];
+  const items = (await env.DB.prepare(
+    `SELECT n, id, kind, title, sec, dur, url, date FROM item WHERE n IN (${ns.map(() => '?').join(',')})`).bind(...ns).all()).results;
+  const by = new Map(items.map(i => [i.n, i]));
+  return ns.filter(n => by.has(n)).map(n => { const f = found.get(n), b = by.get(n); return { ...b, ...f, ref: b.id, id: f.id }; });
+}
+
 async function collect(env, q, alts = []) {
   const found = new Map();
+  for (const s of await seriesFor(env, q)) {
+    for (const h of await searchIn(env, q, s.sec, 4)) if (!found.has(h.n)) found.set(h.n, { h, text: q });
+  }
   for (const text of [q, ...alts]) {
     for (const h of await search(env, text, 10)) if (!found.has(h.n)) found.set(h.n, { h, text });
     if (found.size >= 14) break;
@@ -518,9 +555,10 @@ async function gather(env, q, hits) {
     'أنت تجمع كلام الشيخ سلمان بن صالح العماد في مسألة، لطالب علم سأل عنها.\n' +
     'القواعد، ولا تخالف شيئًا منها:\n' +
     '1) اكتب الجواب من المقاطع التالية وحدها، وبألفاظ الشيخ فيها ما أمكن. لا تضف حكمًا ولا دليلًا ولا آية ولا حديثًا ولا قولًا ليس في المقاطع، ولا رأيًا من عندك.\n' +
+    '1ب) استعمل المقاطع التي يتكلم فيها الشيخ عن هذه المسألة نفسها فقط، وأهمل كل مقطع في موضوع آخر ولو ورد فيه لفظ من السؤال. إن كان كلامه فيها قليلًا فاكتب ما فيه فقط ولو سطرين، ولا تُطِل بما ليس فيها.\n' +
     '2) اذكر بعد كل جملة رقم المقطع الذي أخذتها منه بين قوسين مثل [2].\n' +
     '3) إن لم يكن في المقاطع كلام للشيخ في هذه المسألة فاكتب: لا جواب\n' +
-    '4) اكتب جوابًا مفصلًا مرتبًا بالعربية الفصحى: فقرات قصيرة، من ثمانية أسطر إلى خمسة عشر، بلا مقدمة ولا خاتمة، ولا تذكر كلمة «المقاطع».\n' +
+    '4) اكتب جوابًا مفصلًا مرتبًا بالعربية الفصحى، فقرات قصيرة، إلى خمسة عشر سطرًا على الأكثر، تبدأ الجمل بمثل: «بيّن الشيخ أن…» أو «قال الشيخ:»، بلا مقدمة ولا خاتمة، ولا تذكر كلمة «المقاطع»، ولا تكرر المعنى نفسه.\n' +
     '5) المقاطع من تفريغ آلي قد يقع فيه خطأ في بعض الكلمات: لا تنقل كلمة لا معنى لها.\n' +
     'السؤال: ' + q + '\nالمقاطع:\n' +
     top.map((h, i) => `[${i + 1}] ${h.title}${h.at >= 0 ? ' (الدقيقة ' + clock(h.at) + ')' : ''}:\n${texts[i]}`).join('\n\n'), 1400);
