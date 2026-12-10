@@ -159,30 +159,60 @@ function spot(raw, tokens) {
 }
 
 async function onText(env, chat, text) {
-  if (norm(text).length < 2) return say(env, chat, 'اكتب ما تبحث عنه، مثل: حكم الأضحية، أو: الرد على الرافضة.');
+  if (norm(text).length < 2) return say(env, chat, 'اكتب ما تبحث عنه، مثل: حكم الأضحية، أو: الرد على الصوفية.');
   await tg(env, 'sendChatAction', { chat_id: chat, action: 'typing' });
-  const hits = await search(env, text);
+  const hits = await collect(env, text);
   if (!hits.length) {
-    return say(env, chat, `لم أجد شيئًا عن «${cut(text, 80)}».\nجرّب كلمات أقل أو لفظًا آخر.`);
+    return say(env, chat, `لم أجد شيئًا في دروس الشيخ عن «${cut(text, 80)}».\nجرّب كلمات أقل أو لفظًا آخر، أو اختر من الأبواب.`,
+      [[{ text: '🏠 الأبواب', callback_data: 'M|0' }]]);
   }
-  const tokens = tokensOf(text);
-  const rows = [];
-  for (const h of hits) {
-    let at = -1;
-    if (h.kind === 'a' && h.at >= 0) {
-      const c = await env.DB.prepare('SELECT raw FROM chunk WHERE id = ?1').bind(h.id).first();
-      const s = c && spot(c.raw, tokens);
-      at = s ? s.at : h.at;
-    }
-    const tail = at >= 0 ? ` ⏱ ${clock(at)}` : '';
-    rows.push([{ text: `${ICON[h.kind]} ${cut(bare(h.title), 54 - tail.length)}${tail}`, callback_data: `o|${h.n}|${at}` }]);
+  let g = { answer: '', used: [] };
+  if (env.GEMINI_KEY || env.AI) {
+    await tg(env, 'sendChatAction', { chat_id: chat, action: 'typing' });
+    g = await gather(env, text, hits);
   }
-  if (env.GEMINI_KEY || env.AI) rows.push([{ text: '💡 اجمع لي ما قاله الشيخ', callback_data: 'g|0' }]);
-  return say(env, chat,
-    `نتائج البحث عن «${cut(text, 80)}»:\n🎧 صوتية   📝 مقالة   ⏱ الدقيقة التي ورد فيها الكلام\nاضغط على ما تريد.`, rows);
+  // The lessons the answer rests on come first.
+  const order = [...g.used, ...hits.map((_, i) => i).filter(i => !g.used.includes(i))].slice(0, 8);
+  if (g.answer) {
+    const quotes = g.used.slice(0, 3).map(i => hits[i]).filter(h => h.text)
+      .map(h => `• «${cut(h.text.replace(/\*/g, ''), 260)}»\n   — ${cut(bare(h.title), 70)}${h.at > 0 ? ' ⏱ ' + clock(h.at) : ''}`);
+    let msg = `💡 من كلام الشيخ في «${cut(text, 80)}»:\n\n${g.answer}`;
+    if (quotes.length) msg += `\n\n📌 من لفظ الشيخ:\n${quotes.join('\n\n')}`;
+    msg += '\n\nالأرقام [1] [2] هي ترتيب الدروس في الأزرار أدناه. هذا جمع آلي من كلام الشيخ، والمرجع التسجيل نفسه.';
+    // The numbers in the answer follow the order of the found passages.
+    await say(env, chat, cut(msg, 4090));
+  }
+  const rows = order.map(i => {
+    const h = hits[i];
+    const tail = h.at > 0 ? ` ⏱ ${clock(h.at)}` : '';
+    return [{ text: `[${i + 1}] ${ICON[h.kind]} ${cut(bare(h.title), 50 - tail.length)}${tail}`, callback_data: `o|${h.n}|${h.at}` }];
+  });
+  // A whole series whose name has the words asked about.
+  const tokens = tokensOf(text).filter(t => !/^(ال)?(رد|ردود|درس|دروس|شرح)$/.test(t));
+  const whole = tokens.length ? (await series(env)).filter(s => {
+    const name = norm(s.sec);
+    return tokens.every(t => name.includes(t));
+  }).slice(0, 3) : [];
+  for (const s of whole.reverse()) {
+    rows.unshift([{ text: `📂 سلسلة: ${cut(bare(s.sec), 44)} (${s.c})`, callback_data: `S|${s.j}|0` }]);
+  }
+  rows.push([{ text: '🏠 الأبواب', callback_data: 'M|0' }]);
+  return say(env, chat, g.answer
+    ? 'هل تريد أحد هذه الدروس؟ اضغط عليه، ثم اختر: الصوتية، أو التفريغ، أو كليهما.'
+    : `نتائج البحث عن «${cut(text, 80)}»:\n🎧 صوتية   📝 مقالة   ⏱ الدقيقة التي ورد فيها الكلام\nاضغط على ما تريد.`, rows);
 }
 
 // ---- one item -------------------------------------------------------------
+
+// A video of the same lesson on the sheikh's YouTube channel, when there is one.
+async function videoOf(env, title) {
+  let rows = [];
+  try { rows = (await env.DB.prepare('SELECT k, url FROM vid').all()).results; } catch (e) { return null; }
+  const k = norm(title);
+  if (k.length < 6) return null;
+  const hit = rows.find(r => r.k === k) || rows.find(r => r.k.length >= 12 && (k.includes(r.k) || r.k.includes(k)));
+  return hit ? hit.url : null;
+}
 
 const getItem = (env, n) => env.DB.prepare('SELECT * FROM item WHERE n = ?1').bind(n).first();
 
@@ -204,8 +234,11 @@ async function open(env, chat, n, at) {
   }
   keys.push([{ text: '🎧 الصوتية', callback_data: `a|${n}` },
     ...(it.pieces ? [{ text: '📄 التفريغ', callback_data: `t|${n}` }] : [])]);
-  if (it.pieces) keys.push([{ text: '🎧📄 الصوتية مع التفريغ', callback_data: `b|${n}` }]);
+  if (it.pieces) keys.push([{ text: '🎧📄 كلاهما: الصوتية والتفريغ', callback_data: `b|${n}` }]);
   if (it.pieces && at < 0) keys.push([{ text: '📖 قراءة التفريغ هنا', callback_data: `r|${n}|0` }]);
+  const v = await videoOf(env, it.title);
+  if (v) keys.push([{ text: '🎬 الفيديو في يوتيوب', url: v }]);
+  if (!it.pieces) text += '\n\nهذه الصوتية لم تُفرَّغ بعد.';
   return say(env, chat, text, keys);
 }
 
@@ -302,6 +335,122 @@ async function article(env, chat, it) {
 }
 
 
+// ---- the topics menu (/start) --------------------------------------------
+
+// Each series (list) of the sheikh's recordings belongs to one topic.
+const TOPICS = [
+  ['العقيدة والتوحيد', /توحيد|الإيمان|اعتقاد|إعتقاد|عقيد|السنه|السنة|الجاهليه|الجاهلية|صريح|أصول|اصول|القواعد الأربع|اللامية|الفتن/],
+  ['الردود', /الردود|الرد على|ردود/],
+  ['الفقه وأحكامه', /الفقه|الفقهي|صلاة|الصلاة|الوضوء|الصيام|الصائمين|الزكاة|الحج|الجنائز|احكام|أحكام/],
+  ['التفسير وعلوم القرآن', /تفسير|القرآن|الآيات|تلاوة|الجزري|المصحف|تحفة الأطفال/],
+  ['الحديث وشروحه', /الأربعين|الأربيعن|النووية|بلوغ المرام|الحديث/],
+  ['الآداب والرقائق', /أدب|ادب|الآداب|الاداب|الأخلاق|الداء والدواء|الوابل|الكبائر|روضة|تائية|غرر/],
+  ['السيرة والتاريخ', /سيره|سيرة|الخلفاء|البريه|البرية|أعلام النبلاء/],
+  ['اللغة العربية', /الأجرومي|الاجرومي|الآجرومي|بلاغة|بلاغه|النحو|متممة|التصريف/],
+  ['الخطب', /^الخطب/],
+  ['المحاضرات والكلمات', /المحاضرات|الكلمات|النصائح|كلمة/],
+];
+const OTHER = 'دروس أخرى';
+const WRITTEN = 'المقالات والفتاوى';
+function topicOf(sec, kind) {
+  if (kind !== 'a') return WRITTEN;
+  for (const [name, re] of TOPICS) if (re.test(sec)) return name;
+  return OTHER;
+}
+const TOPIC_NAMES = [...TOPICS.map(t => t[0]), WRITTEN, OTHER];
+const TOPIC_ICON = ['📘', '🛡', '⚖️', '📖', '📜', '🌿', '🕌', '✍️', '🎙', '💬', '📝', '📚'];
+
+async function series(env) {
+  const rows = (await env.DB.prepare(
+    "SELECT sec, kind, count(*) AS c FROM item WHERE sec != '' GROUP BY sec, kind ORDER BY sec").all()).results;
+  return rows.map((r, j) => ({ j, sec: r.sec, kind: r.kind, c: r.c, topic: topicOf(r.sec, r.kind) }));
+}
+
+const MENU_TEXT = 'السلام عليكم ورحمة الله وبركاته\n\n' +
+  'هذا بوت دروس الشيخ سلمان بن صالح العماد حفظه الله وصوتياته ومقالاته.\n\n' +
+  '• اختر بابًا من الأبواب لتصل إلى دروسه.\n' +
+  '• أو اكتب سؤالك أو ما تبحث عنه، مثل: «الرد على الصوفية» أو «حكم الأضحية»، فيأتيك الجواب من كلام الشيخ، ' +
+  'ثم الدروس التي تكلّم فيها مع الدقيقة.\n\n' +
+  'التفريغ آلي وقد يقع فيه خطأ، والمرجع هو التسجيل الصوتي.';
+
+async function menuKeys(env) {
+  const all = await series(env);
+  const count = new Map();
+  for (const s of all) count.set(s.topic, (count.get(s.topic) || 0) + s.c);
+  const names = TOPIC_NAMES.filter(n => count.get(n));
+  const keys = [];
+  for (let i = 0; i < names.length; i += 2) {
+    keys.push(names.slice(i, i + 2).map(n =>
+      ({ text: `${TOPIC_ICON[TOPIC_NAMES.indexOf(n)]} ${n}`, callback_data: `T|${TOPIC_NAMES.indexOf(n)}` })));
+  }
+  return keys;
+}
+
+// Shows a page in the same message when it came from a button.
+async function show(env, chat, msg, text, keys) {
+  if (msg) {
+    const ok = await tg(env, 'editMessageText', {
+      chat_id: chat, message_id: msg, text, disable_web_page_preview: true,
+      reply_markup: { inline_keyboard: keys },
+    });
+    if (ok) return ok;
+  }
+  return say(env, chat, text, keys);
+}
+
+async function menu(env, chat, msg) {
+  return show(env, chat, msg, MENU_TEXT, await menuKeys(env));
+}
+
+async function topic(env, chat, msg, t) {
+  const name = TOPIC_NAMES[t];
+  if (!name) return menu(env, chat, msg);
+  const list = (await series(env)).filter(s => s.topic === name);
+  if (list.length === 1) return lessons(env, chat, msg, list[0].j, 0);
+  const keys = list.map(s => [{ text: `${cut(bare(s.sec), 50)} (${s.c})`, callback_data: `S|${s.j}|0` }]);
+  keys.push([{ text: '🏠 الأبواب', callback_data: 'M|0' }]);
+  return show(env, chat, msg, `${TOPIC_ICON[t]} ${name}\n\nاختر السلسلة:`, keys);
+}
+
+// The number of a lesson in its title, to keep a series in order.
+function lessonNo(title) {
+  const m = (title || '').replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x660)).match(/\d+/);
+  return m ? parseInt(m[0], 10) : 1e9;
+}
+
+// A lesson's title without the series name it repeats («الدرس ( 3 ) من شرح …»).
+function shortTitle(title, sec) {
+  const t = bare(title).trim();
+  const i = t.lastIndexOf(' من ');
+  if (i < 6) return t;
+  const rest = norm(t.slice(i + 4)).split(' ').filter(w => w.length > 2);
+  const own = new Set(norm(sec).split(' '));
+  const shared = rest.filter(w => own.has(w)).length;
+  return rest.length >= 2 && shared / rest.length >= 0.6 ? t.slice(0, i).replace(/[\s(]+$/, '') : t;
+}
+
+const PAGE = 8;
+async function lessons(env, chat, msg, j, page) {
+  const s = (await series(env)).find(x => x.j === j);
+  if (!s) return menu(env, chat, msg);
+  let rows = (await env.DB.prepare('SELECT n, kind, title FROM item WHERE sec = ?1 AND kind = ?2')
+    .bind(s.sec, s.kind).all()).results;
+  const numbered = rows.filter(r => lessonNo(r.title) < 1e9).length > rows.length / 2;
+  rows.sort(numbered ? (a, b) => lessonNo(a.title) - lessonNo(b.title) || a.n - b.n : (a, b) => b.n - a.n);
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE));
+  page = Math.min(Math.max(0, page), pages - 1);
+  const keys = rows.slice(page * PAGE, page * PAGE + PAGE)
+    .map(r => [{ text: `${ICON[r.kind]} ${cut(shortTitle(r.title, s.sec), 56)}`, callback_data: `o|${r.n}|-1` }]);
+  const nav = [];
+  if (page < pages - 1) nav.push({ text: 'التالي ◀', callback_data: `S|${j}|${page + 1}` });
+  if (page > 0) nav.push({ text: '▶ السابق', callback_data: `S|${j}|${page - 1}` });
+  if (nav.length) keys.push(nav);
+  const t = TOPIC_NAMES.indexOf(s.topic);
+  keys.push([{ text: `↩ ${s.topic}`, callback_data: `T|${t}` }, { text: '🏠 الأبواب', callback_data: 'M|0' }]);
+  return show(env, chat, msg,
+    `📂 ${s.sec}\n${rows.length} ${s.kind === 'a' ? 'درسًا' : 'مقالة'} · الصفحة ${page + 1} من ${pages}\n\nاختر الدرس:`, keys);
+}
+
 // ---- the app's search (JSON) ------------------------------------------------
 const CORS = {
   'access-control-allow-origin': '*',
@@ -333,7 +482,7 @@ async function collect(env, q, alts = []) {
       const c = await env.DB.prepare('SELECT raw FROM chunk WHERE item = ?1 AND at >= 0 ORDER BY id LIMIT 1').bind(h.n).first();
       if (c) snippet = c.raw;
     }
-    out.push({ n: h.n, ref: h.ref, kind: h.kind, title: h.title, sec: h.sec, dur: h.dur, url: h.url, at, text: cut(snippet, 420) });
+    out.push({ n: h.n, cid: h.id, ref: h.ref, kind: h.kind, title: h.title, sec: h.sec, dur: h.dur, url: h.url, at, text: cut(snippet, 420) });
   }
   return out;
 }
@@ -345,27 +494,49 @@ async function apiSearch(env, url) {
   return json({ results: await collect(env, q, alts) });
 }
 
-// A short answer written only from what was found; each sentence points to
-// the number of its passage.
+// The answer: written only from the passages found in the sheikh's lessons
+// and articles. Each sentence points to the number of its passage; the
+// passages it rests on are then quoted word for word with their minute.
+async function fuller(env, h) {
+  // A wider piece of the lesson around the found words, for a fuller answer.
+  if (h.cid === undefined) return h.text;
+  const c = await env.DB.prepare('SELECT raw FROM chunk WHERE id = ?1').bind(h.cid).first();
+  if (!c || !c.raw) return h.text;
+  if (h.kind !== 'a') return cut(c.raw, 1500);
+  let segs = [];
+  try { segs = JSON.parse(c.raw); } catch (e) { return h.text; }
+  const i = Math.max(0, segs.findIndex(x => x[0] >= h.at) - 3);
+  return cut(segs.slice(i, i + 22).map(x => x[1]).join(' '), 1500);
+}
+
 async function gather(env, q, hits) {
   const top = hits.slice(0, 8);
-  if (!top.length) return '';
+  if (!top.length) return { answer: '', used: [] };
+  const texts = [];
+  for (const h of top) texts.push(await fuller(env, h));
   const t = await llm(env,
-    'أنت تساعد طالب علم. أجب عن السؤال بما ورد في المقاطع التالية من كلام الشيخ سلمان العماد فقط، دون إضافة حكم أو معلومة من عندك.\n' +
-    '- إن لم تجب المقاطع عن السؤال فاكتب: لا جواب.\n' +
-    '- اذكر بعد كل جملة رقم المقطع الذي أخذتها منه بين قوسين مثل [2].\n' +
-    '- اكتب بالعربية الفصحى بإيجاز، من ثلاثة أسطر إلى ستة، بلا مقدمة ولا خاتمة.\n' +
+    'أنت تجمع كلام الشيخ سلمان بن صالح العماد في مسألة، لطالب علم سأل عنها.\n' +
+    'القواعد، ولا تخالف شيئًا منها:\n' +
+    '1) اكتب الجواب من المقاطع التالية وحدها، وبألفاظ الشيخ فيها ما أمكن. لا تضف حكمًا ولا دليلًا ولا آية ولا حديثًا ولا قولًا ليس في المقاطع، ولا رأيًا من عندك.\n' +
+    '2) اذكر بعد كل جملة رقم المقطع الذي أخذتها منه بين قوسين مثل [2].\n' +
+    '3) إن لم يكن في المقاطع كلام للشيخ في هذه المسألة فاكتب: لا جواب\n' +
+    '4) اكتب جوابًا مفصلًا مرتبًا بالعربية الفصحى: فقرات قصيرة، من ثمانية أسطر إلى خمسة عشر، بلا مقدمة ولا خاتمة، ولا تذكر كلمة «المقاطع».\n' +
+    '5) المقاطع من تفريغ آلي قد يقع فيه خطأ في بعض الكلمات: لا تنقل كلمة لا معنى لها.\n' +
     'السؤال: ' + q + '\nالمقاطع:\n' +
-    top.map((h, i) => `[${i + 1}] ${h.title}${h.at >= 0 ? ' (الدقيقة ' + clock(h.at) + ')' : ''}: ${h.text}`).join('\n\n'), 700);
-  const a = t.trim();
-  return !a || /^لا جواب/.test(a) ? '' : a;
+    top.map((h, i) => `[${i + 1}] ${h.title}${h.at >= 0 ? ' (الدقيقة ' + clock(h.at) + ')' : ''}:\n${texts[i]}`).join('\n\n'), 1400);
+  const answer = t.trim().replace(/\*\*/g, '');
+  if (!answer || /^لا جواب/.test(answer)) return { answer: '', used: [] };
+  const used = [...new Set((answer.match(/\[(\d+)\]/g) || []).map(x => parseInt(x.slice(1), 10) - 1))]
+    .filter(i => i >= 0 && i < top.length);
+  return { answer, used };
 }
 
 async function apiAnswer(env, url) {
   const q = (url.searchParams.get('q') || '').trim().slice(0, 200);
   if (norm(q).length < 2) return json({ answer: '', results: [] });
   const hits = await collect(env, q);
-  return json({ answer: await gather(env, q, hits), results: hits });
+  const g = await gather(env, q, hits);
+  return json({ answer: g.answer, used: g.used, results: hits });
 }
 
 // ---- telegram -------------------------------------------------------------
@@ -374,6 +545,7 @@ const HELLO = 'السلام عليكم ورحمة الله وبركاته\n\n' +
   'هذا بوت البحث في صوتيات ومقالات الشيخ سلمان بن صالح العماد حفظه الله.\n\n' +
   'اكتب ما تبحث عنه بكلمات قليلة، مثل:\n• الرد على الرافضة\n• حكم الأضحية\n• صلاة العيد\n\n' +
   'فتظهر لك النتائج أزرارًا، ومع كل صوتية الدقيقة التي ورد فيها الكلام. اضغط على النتيجة ثم اختر: الصوتية، أو التفريغ، أو الاثنين معًا.\n\n' +
+  'وللأبواب والسلاسل اكتب /start\n\n' +
   'تنبيه: التفريغ آلي وقد يقع فيه خطأ، والمرجع هو التسجيل الصوتي.';
 
 async function update(env, u) {
@@ -381,7 +553,8 @@ async function update(env, u) {
   if (m && m.chat && m.chat.type === 'private') {
     const text = (m.text || '').trim();
     if (!text) return say(env, m.chat.id, 'اكتب ما تبحث عنه كتابةً.');
-    if (/^\/(start|help)/.test(text)) return say(env, m.chat.id, HELLO);
+    if (/^\/(start|menu)/.test(text)) return menu(env, m.chat.id, 0);
+    if (/^\/help/.test(text)) return say(env, m.chat.id, HELLO);
     return onText(env, m.chat.id, text.replace(/^\/\S+\s*/, '') || text);
   }
   const c = u.callback_query;
@@ -391,16 +564,13 @@ async function update(env, u) {
     const [op, a, b] = String(c.data || '').split('|');
     const n = parseInt(a, 10), at = parseInt(b, 10);
     if (!Number.isFinite(n)) return;
+    const msg = c.message.message_id;
+    if (op === 'M') return menu(env, chat, msg);
+    if (op === 'T') return topic(env, chat, msg, n);
+    if (op === 'S') return lessons(env, chat, msg, n, Number.isFinite(at) ? at : 0);
     if (op === 'g') {
       const m = (c.message.text || '').match(/«([^»]+)»/);
-      if (!m) return;
-      await tg(env, 'sendChatAction', { chat_id: chat, action: 'typing' });
-      const hits = await collect(env, m[1].replace(/…$/, ''));
-      const a = await gather(env, m[1], hits);
-      if (!a) return say(env, chat, 'لم أجد في المقاطع جوابًا واضحًا. افتح النتائج واقرأها بنفسك.');
-      const refs = hits.slice(0, 8).map((h, i) => `[${i + 1}] ${cut(bare(h.title), 60)}${h.at >= 0 ? ' ⏱ ' + clock(h.at) : ''}`).join('\n');
-      return say(env, chat, cut(`💡 من كلام الشيخ عن «${m[1]}»:\n\n${a}\n\n${refs}\n\nهذا جمع آلي، والمرجع كلام الشيخ نفسه.`, 4000),
-        hits.slice(0, 8).map((h, i) => [{ text: `[${i + 1}] ${ICON[h.kind]} ${cut(bare(h.title), 44)}`, callback_data: `o|${h.n}|${h.at}` }]));
+      return m ? onText(env, chat, m[1].replace(/…$/, '')) : null;
     }
     if (op === 'o') return open(env, chat, n, Number.isFinite(at) ? at : -1);
     if (op === 'r') return read(env, chat, n, Number.isFinite(at) ? at : 0);

@@ -2,7 +2,7 @@
 """Builds the search bot's index: every recording of the sheikh with its
 written-out text by the minute, and his articles (channel and site).
 
-  python3 bot_index.py <site dir> <tr dir> <tg dir> <fatwas.json> <have.json> <out.sql>
+  python3 bot_index.py <site dir> <tr dir> <tg dir> <fatwas.json> <have.json> <out.sql> [videos.json]
 
 `have.json` is what the database already holds ([{id, n, h}, ...]); only what
 is new or changed is written to `out.sql`, so each run adds little.
@@ -179,6 +179,17 @@ def main():
             out += ['DELETE FROM ft WHERE rowid BETWEEN %d AND %d;' % (n * SPAN, n * SPAN + SPAN - 1),
                     'DELETE FROM chunk WHERE id BETWEEN %d AND %d;' % (n * SPAN, n * SPAN + SPAN - 1),
                     'DELETE FROM item WHERE n=%d;' % n]
+    # Videos of the sheikh's YouTube channel, to offer the video of a lesson.
+    vids = sys.argv[7] if len(sys.argv) > 7 else ''
+    if vids and os.path.exists(vids):
+        with open(vids, encoding='utf-8') as f:
+            vs = json.load(f) or []
+        if vs:
+            out.append('DELETE FROM vid;')
+            for v in vs:
+                if v.get('id') and v.get('title'):
+                    out.append('INSERT INTO vid(k,url,title) VALUES(%s,%s,%s);' % (
+                        q(words(v['title'])), q('https://youtu.be/' + v['id']), q(v['title'])))
     if chat:
         out.append("INSERT OR REPLACE INTO meta(k,v) VALUES('chat',%s);" % q(str(chat)))
     with open(out_path, 'w', encoding='utf-8') as f:

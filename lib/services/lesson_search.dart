@@ -11,7 +11,11 @@ class LessonHit {
   final String title, section, url, text;
   final int at; // second of the recording where the words are said, or -1
   final int duration;
-  const LessonHit(this.ref, this.audio, this.title, this.section, this.url, this.text, this.at, this.duration);
+  final int no; // its number in the answer's [1] [2], or 0
+  const LessonHit(this.ref, this.audio, this.title, this.section, this.url, this.text, this.at, this.duration,
+      [this.no = 0]);
+
+  LessonHit numbered(int n) => LessonHit(ref, audio, title, section, url, text, at, duration, n);
 
   /// «list key/id», the form the player and the transcript page use.
   String get audioRef {
@@ -49,6 +53,9 @@ class LessonSearch {
 
   /// What the sheikh said about [q], gathered by the server's own AI from the
   /// passages it found (used where the app's AI does not run, as on the web).
+  /// The hits come back with the ones the answer rests on first; their
+  /// numbers [1] [2] in the answer stay those of the server's order, kept in
+  /// [LessonHit.no].
   static Future<(String, List<LessonHit>)?> answer(String q) async {
     final b = await base();
     if (b == null) return null;
@@ -58,7 +65,13 @@ class LessonSearch {
           .timeout(const Duration(seconds: 60));
       if (r.statusCode != 200) return null;
       final m = jsonDecode(utf8.decode(r.bodyBytes)) as Map;
-      return ('${m['answer'] ?? ''}'.trim(), _hits(m['results'] as List? ?? const []));
+      final hits = _hits(m['results'] as List? ?? const []);
+      final used = [for (final u in (m['used'] as List? ?? const [])) if (u is num) u.toInt()];
+      final order = [
+        ...used.where((i) => i >= 0 && i < hits.length),
+        for (var i = 0; i < hits.length; i++) if (!used.contains(i)) i,
+      ];
+      return ('${m['answer'] ?? ''}'.trim(), [for (final i in order) hits[i].numbered(i + 1)]);
     } catch (_) {
       return null;
     }

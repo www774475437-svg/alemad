@@ -47,6 +47,9 @@ jobs:
           for b in site tr tg; do git clone -q --depth 1 --branch $b "$REMOTE" $b; done
       - name: The channel's articles
         run: python3 code/tool/fetch_telegram.py || true
+      - name: The sheikh's YouTube videos
+        working-directory: code
+        run: python3 tool/fetch_youtube.py || true
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -65,7 +68,7 @@ jobs:
           jq length ../../have.json
       - name: What is new
         run: |
-          python3 code/tool/bot_index.py site tr tg code/assets/data/fatwas.json have.json out.sql
+          python3 code/tool/bot_index.py site tr tg code/assets/data/fatwas.json have.json out.sql code/assets/data/videos.json
           wc -c out.sql
       - name: Into the index
         working-directory: code/bot
@@ -91,7 +94,7 @@ jobs:
           api="https://api.telegram.org/bot$BOT_TOKEN"
           curl -sS "$api/setWebhook" --form-string "url=$url" --form-string "secret_token=$hook" \
             --form-string 'allowed_updates=["message","callback_query"]' | jq -c '{ok, description}'
-          curl -sS "$api/setMyCommands" --form-string 'commands=[{"command":"start","description":"طريقة البحث"}]' | jq -c '{ok}'
+          curl -sS "$api/setMyCommands" --form-string 'commands=[{"command":"start","description":"الأبواب والدروس"},{"command":"help","description":"طريقة البحث"}]' | jq -c '{ok}'
           curl -sS "$api/getMe" | jq -r '"bot: @" + .result.username'
           # The app finds the bot's server here.
           git -C ../../site config user.name "www774475437-svg"

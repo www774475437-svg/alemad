@@ -22,7 +22,7 @@ class LessonsSearchScreen extends StatefulWidget {
 class _LessonsSearchScreenState extends State<LessonsSearchScreen> {
   late final TextEditingController _c = TextEditingController(text: widget.initial);
   List<LessonHit>? _hits;
-  bool _busy = false, _offline = false, _ai = true, _summing = false;
+  bool _busy = false, _offline = false, _ai = true;
   String? _answer;
   String _asked = '';
 
@@ -55,42 +55,25 @@ class _LessonsSearchScreenState extends State<LessonsSearchScreen> {
       _answer = null;
       _asked = q;
     });
+    // The answer from the sheikh's own words, with the lessons it rests on.
+    final r = await LessonSearch.answer(q);
+    if (!mounted || _asked != q) return;
+    if (r != null && r.$2.isNotEmpty) {
+      setState(() {
+        _busy = false;
+        _hits = r.$2;
+        _answer = r.$1;
+      });
+      return;
+    }
     final alt = (_ai && Ai.supported) ? await Ai.searchPhrases(q) : const <String>[];
     final hits = await LessonSearch.search(q, alt);
-    if (!mounted) return;
+    if (!mounted || _asked != q) return;
     setState(() {
       _busy = false;
       _hits = hits ?? const [];
       _offline = hits == null;
-    });
-  }
-
-  Future<void> _sum() async {
-    final hits = _hits;
-    if (hits == null || hits.isEmpty || _summing) return;
-    setState(() => _summing = true);
-    String? a;
-    List<LessonHit>? used;
-    if (Ai.supported) {
-      a = await Ai.answerFromPassages(_asked, [
-        for (final h in hits.take(8)) '${h.title}${h.at >= 0 ? ' (الدقيقة ${_time(h.at)})' : ''}: ${h.text}'
-      ]);
-    }
-    if (a == null || a.isEmpty) {
-      // The server's own AI (the web, or when the app's AI did not answer).
-      final r = await LessonSearch.answer(_asked);
-      if (r != null && r.$1.isNotEmpty) {
-        a = r.$1;
-        used = r.$2;
-      }
-    }
-    if (!mounted) return;
-    final text = a ?? '';
-    final list = used ?? const <LessonHit>[];
-    setState(() {
-      _summing = false;
-      if (list.isNotEmpty) _hits = list;
-      _answer = text.isEmpty ? 'لم أجد في هذه المقاطع جواباً واضحاً عن سؤالك، اقرأ المقاطع بنفسك.' : text;
+      _answer = '';
     });
   }
 
@@ -121,7 +104,15 @@ class _LessonsSearchScreenState extends State<LessonsSearchScreen> {
             onChanged: (v) => setState(() => _ai = v),
           ),
         const SizedBox(height: 6),
-        if (_busy) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+        if (_busy)
+          Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(children: [
+              const CircularProgressIndicator(),
+              const SizedBox(height: 14),
+              Text('يبحث في دروس الشيخ ويجمع كلامه…', style: TextStyle(color: Pal.muted(context))),
+            ]),
+          ),
         if (!_busy && hits == null)
           const EmptyState(
               icon: Icons.search_rounded,
@@ -133,36 +124,36 @@ class _LessonsSearchScreenState extends State<LessonsSearchScreen> {
         if (!_busy && hits != null && hits.isEmpty && !_offline)
           const EmptyState(icon: Icons.search_off_rounded, text: 'لم أجد شيئاً.\nجرّب كلمات أقل أو لفظاً آخر.'),
         if (hits != null && hits.isNotEmpty) ...[
-          Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: _answer == null
-                  ? FilledButton.icon(
-                      onPressed: _summing ? null : _sum,
-                      icon: _summing
-                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                          : const Icon(Icons.lightbulb_outline_rounded),
-                      label: const Text('اجمع لي ما قاله الشيخ'),
-                    )
-                  : Card(
-                      margin: EdgeInsets.zero,
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Row(children: [
-                            Icon(Icons.lightbulb_outline_rounded, color: Pal.accent(context), size: 20),
-                            const SizedBox(width: 6),
-                            const Text('من كلام الشيخ', style: TextStyle(fontFamily: kUiFont, fontWeight: FontWeight.bold)),
-                          ]),
-                          const SizedBox(height: 8),
-                          SelectableText(_answer!, style: const TextStyle(height: 1.9, fontSize: 15.5)),
-                          const SizedBox(height: 6),
-                          Text('الأرقام [1] [2] هي ترتيب المقاطع أدناه. هذا تلخيص آلي، والمرجع كلام الشيخ نفسه.',
-                              style: TextStyle(color: Pal.muted(context), fontSize: 12.5, height: 1.6)),
-                        ]),
-                      ),
+          if ((_answer ?? '').isNotEmpty)
+            Card(
+              margin: const EdgeInsets.only(bottom: 12),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Icon(Icons.lightbulb_outline_rounded, color: Pal.accent(context), size: 20),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text('من كلام الشيخ في «$_asked»',
+                          style: const TextStyle(fontFamily: kUiFont, fontWeight: FontWeight.bold)),
                     ),
+                  ]),
+                  const SizedBox(height: 10),
+                  SelectableText(_answer!, style: const TextStyle(height: 1.95, fontSize: 15.5)),
+                  const SizedBox(height: 8),
+                  Text('الأرقام [1] [2] تشير إلى الدروس أدناه. هذا جمع آلي من كلام الشيخ، والمرجع التسجيل نفسه.',
+                      style: TextStyle(color: Pal.muted(context), fontSize: 12.5, height: 1.6)),
+                ]),
+              ),
             ),
-          for (var i = 0; i < hits.length; i++) _card(context, i + 1, hits[i]),
+          if (_answer != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
+              child: Text(
+                  (_answer ?? '').isNotEmpty ? 'الدروس التي تكلّم فيها الشيخ عن هذا' : 'المواضع التي ورد فيها الكلام',
+                  style: const TextStyle(fontFamily: kUiFont, fontWeight: FontWeight.bold, fontSize: 15.5)),
+            ),
+          for (var i = 0; i < hits.length; i++) _card(context, hits[i].no > 0 ? hits[i].no : i + 1, hits[i]),
         ],
       ]),
     );
