@@ -59,30 +59,41 @@ function matches(tokens) {
 
 // The model that words things: Gemini when its key is added, otherwise the
 // model that runs on Cloudflare itself (no key needed).
+// The strongest Gemini first; when its daily share runs out, the lighter
+// ones; then Cloudflare's model; and with none, the bot gives plain results.
+const GEMINI_MODELS = ['gemini-3.5-pro', 'gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+
 async function llm(env, prompt, max = 700) {
-  try {
-    if (env.GEMINI_KEY) {
-      const model = env.GEMINI_MODEL || 'gemini-2.5-flash';
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY },
-        signal: AbortSignal.timeout(25000),
-        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2 } }),
-      });
-      const j = await r.json();
-      const t = j.candidates && j.candidates[0].content.parts.map(x => x.text || '').join('');
-      if (t) return t;
-      console.log('gemini', JSON.stringify(j).slice(0, 300));
+  if (env.GEMINI_KEY) {
+    const models = env.GEMINI_MODEL ? [env.GEMINI_MODEL] : GEMINI_MODELS;
+    for (const model of models) {
+      try {
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY },
+          signal: AbortSignal.timeout(30000),
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2 } }),
+        });
+        const j = await r.json();
+        const c = j.candidates && j.candidates[0];
+        const t = c && c.content && c.content.parts ? c.content.parts.map(x => x.text || '').join('') : '';
+        if (t) return t;
+        console.log('gemini', model, JSON.stringify(j).slice(0, 200));
+      } catch (e) {
+        console.log('gemini', model, String(e));
+      }
     }
-    if (env.AI) {
+  }
+  if (env.AI) {
+    try {
       const r = await env.AI.run(env.AI_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
         messages: [{ role: 'user', content: prompt }], max_tokens: max, temperature: 0.2,
       });
       const t = r && (r.response || (r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content));
       if (t) return typeof t === 'string' ? t : JSON.stringify(t);
+    } catch (e) {
+      console.log('cf', String(e));
     }
-  } catch (e) {
-    console.log('llm', String(e));
   }
   return '';
 }
@@ -573,6 +584,13 @@ async function apiAnswer(env, url) {
   const q = (url.searchParams.get('q') || '').trim().slice(0, 200);
   if (norm(q).length < 2) return json({ answer: '', results: [] });
   const hits = await collect(env, q);
+  // ai=0: the app writes the answer itself with Gemini; send it the
+  // fuller passages instead.
+  if (url.searchParams.get('ai') === '0') {
+    const passages = [];
+    for (const h of hits.slice(0, 8)) passages.push(await fuller(env, h));
+    return json({ passages, results: hits });
+  }
   const g = await gather(env, q, hits);
   return json({ answer: g.answer, used: g.used, results: hits });
 }

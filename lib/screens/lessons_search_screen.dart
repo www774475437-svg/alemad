@@ -55,7 +55,26 @@ class _LessonsSearchScreenState extends State<LessonsSearchScreen> {
       _answer = null;
       _asked = q;
     });
-    // The answer from the sheikh's own words, with the lessons it rests on.
+    // The answer from the sheikh's own words, with the lessons it rests on:
+    // first Gemini in the app (strongest model first, then the lighter ones),
+    // then the server's AI, then plain results.
+    if (Ai.supported) {
+      final p = await LessonSearch.passages(q);
+      if (!mounted || _asked != q) return;
+      if (p != null && p.$2.isNotEmpty) {
+        final a = await Ai.answerFromPassages(q, p.$1);
+        if (!mounted || _asked != q) return;
+        if (a != null) {
+          final o = LessonSearch.order(const {}, answer: a, found: p.$2);
+          setState(() {
+            _busy = false;
+            _hits = o.$2;
+            _answer = o.$1;
+          });
+          return;
+        }
+      }
+    }
     final r = await LessonSearch.answer(q);
     if (!mounted || _asked != q) return;
     if (r != null && r.$2.isNotEmpty) {

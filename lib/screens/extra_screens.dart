@@ -262,6 +262,12 @@ class PrivacyScreen extends StatelessWidget {
 /// «ما الجديد»: what each version added, newest first.
 const whatsNew = <(String, List<String>)>[
   (
+    '1.7.2',
+    [
+      '«اسأل الدروس» يكتب الجواب بأقوى نموذج من Gemini، ويتحول إلى غيره تلقائياً إذا انتهت حصته اليومية',
+    ],
+  ),
+  (
     '1.7.1',
     [
       '«اسأل الدروس»: اكتب سؤالك فيأتيك الجواب مفصلاً من كلام الشيخ وحده، ثم الدروس التي تكلّم فيها مع الدقيقة',

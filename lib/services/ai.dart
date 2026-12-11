@@ -24,6 +24,9 @@ class AiSummary {
 class Ai {
   // Tried in order, so the feature keeps working when a model is retired.
   static const _models = ['gemini-3.5-flash', 'gemini-2.5-flash'];
+  // For the answers from the lessons: the strongest first, then the lighter
+  // ones when its daily share runs out.
+  static const _answerModels = ['gemini-3.5-pro', 'gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
   static bool _prepared = false;
 
   /// App Check is registered for the Android and iPhone apps, not the site.
@@ -38,10 +41,11 @@ class Ai {
     } catch (_) {}
   }
 
-  static Future<dynamic> _json(String prompt, {double temperature = 0, int seconds = 45}) async {
+  static Future<dynamic> _json(String prompt,
+      {double temperature = 0, int seconds = 45, List<String> models = _models}) async {
     if (!supported) return null;
     await _prepare();
-    for (final name in _models) {
+    for (final name in models) {
       try {
         final model = FirebaseAI.googleAI(appCheck: FirebaseAppCheck.instance).generativeModel(
           model: name,
@@ -138,14 +142,18 @@ ${posts.map((p) => '[${p.$1}] ${p.$2}').join('\n\n')}''', seconds: 120);
   static Future<String?> answerFromPassages(String question, List<String> passages) async {
     if (passages.isEmpty) return null;
     final j = await _json('''
-أنت تساعد طالب علم. أجب عن السؤال بما ورد في المقاطع التالية من كلام الشيخ سلمان العماد فقط، دون إضافة حكم أو معلومة من عندك.
-- إن لم تجب المقاطع عن السؤال فأعد {"answer": ""}.
-- اذكر بعد كل جملة رقم المقطع الذي أخذتها منه بين قوسين مثل [2].
-- اكتب بإيجاز، من ثلاثة أسطر إلى ستة.
+أنت تجمع كلام الشيخ سلمان بن صالح العماد في مسألة، لطالب علم سأل عنها.
+القواعد، ولا تخالف شيئًا منها:
+1) اكتب الجواب من المقاطع التالية وحدها، وبألفاظ الشيخ فيها ما أمكن. لا تضف حكمًا ولا دليلًا ولا آية ولا حديثًا ولا قولًا ليس في المقاطع، ولا رأيًا من عندك.
+2) استعمل المقاطع التي يتكلم فيها الشيخ عن هذه المسألة نفسها فقط، وأهمل كل مقطع في موضوع آخر ولو ورد فيه لفظ من السؤال.
+3) اذكر بعد كل جملة رقم المقطع الذي أخذتها منه بين قوسين مثل [2].
+4) المقاطع من تفريغ آلي قد يقع فيه خطأ في بعض الكلمات: صحّح الخطأ الظاهر في الآيات والأحاديث بلفظها المعروف، ولا تنقل كلمة لا معنى لها.
+5) اكتب جوابًا مفصلًا مرتبًا بالعربية الفصحى، فقرات قصيرة، إلى خمسة عشر سطرًا على الأكثر، بمثل: «بيّن الشيخ أن…» أو «قال الشيخ:»، بلا مقدمة ولا خاتمة، ولا تذكر كلمة «المقاطع»، ولا تكرر المعنى.
+6) إن لم يكن في المقاطع كلام للشيخ في هذه المسألة فأعد {"answer": ""}.
 أعد JSON فقط: {"answer": "..."}
 السؤال: $question
 المقاطع:
-${[for (var i = 0; i < passages.length; i++) '[${i + 1}] ${passages[i]}'].join('\n\n')}''', seconds: 60);
+${[for (var i = 0; i < passages.length; i++) '[${i + 1}] ${passages[i]}'].join('\n\n')}''', seconds: 60, models: _answerModels);
     if (j is! Map) return null;
     final a = '${j['answer'] ?? ''}'.trim();
     return a.isEmpty ? null : a;

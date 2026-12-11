@@ -64,17 +64,47 @@ class LessonSearch {
           .get(Uri.parse('$b/api/answer').replace(queryParameters: {'q': q}))
           .timeout(const Duration(seconds: 60));
       if (r.statusCode != 200) return null;
-      final m = jsonDecode(utf8.decode(r.bodyBytes)) as Map;
-      final hits = _hits(m['results'] as List? ?? const []);
-      final used = [for (final u in (m['used'] as List? ?? const [])) if (u is num) u.toInt()];
-      final order = [
-        ...used.where((i) => i >= 0 && i < hits.length),
-        for (var i = 0; i < hits.length; i++) if (!used.contains(i)) i,
-      ];
-      return ('${m['answer'] ?? ''}'.trim(), [for (final i in order) hits[i].numbered(i + 1)]);
+      return order(jsonDecode(utf8.decode(r.bodyBytes)) as Map);
     } catch (_) {
       return null;
     }
+  }
+
+  /// The lessons found, with the fuller words around each place, for the
+  /// app to write the answer itself with Gemini. Null when not reached.
+  static Future<(List<String>, List<LessonHit>)?> passages(String q) async {
+    final b = await base();
+    if (b == null) return null;
+    try {
+      final r = await http
+          .get(Uri.parse('$b/api/answer').replace(queryParameters: {'q': q, 'ai': '0'}))
+          .timeout(const Duration(seconds: 30));
+      if (r.statusCode != 200) return null;
+      final m = jsonDecode(utf8.decode(r.bodyBytes)) as Map;
+      final hits = _hits(m['results'] as List? ?? const []);
+      final texts = [for (final p in (m['passages'] as List? ?? const [])) '$p'];
+      return (
+        [for (var i = 0; i < texts.length && i < hits.length; i++)
+          '${hits[i].title}${hits[i].at >= 0 ? ' (الدقيقة ${hits[i].at ~/ 60})' : ''}:\n${texts[i]}'],
+        hits,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Puts the lessons the answer rests on first, keeping their numbers.
+  static (String, List<LessonHit>) order(Map m, {String? answer, List<LessonHit>? found}) {
+    final hits = found ?? _hits(m['results'] as List? ?? const []);
+    final text = answer ?? '${m['answer'] ?? ''}'.trim();
+    final used = answer != null
+        ? [for (final x in RegExp(r'\[(\d+)\]').allMatches(answer)) int.parse(x.group(1)!) - 1].toSet().toList()
+        : [for (final u in (m['used'] as List? ?? const [])) if (u is num) u.toInt()];
+    final ord = [
+      ...used.where((i) => i >= 0 && i < hits.length),
+      for (var i = 0; i < hits.length; i++) if (!used.contains(i)) i,
+    ];
+    return (text, [for (final i in ord) hits[i].numbered(i + 1)]);
   }
 
   /// Null when the server cannot be reached (not started yet, or no internet).
