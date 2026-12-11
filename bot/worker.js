@@ -715,6 +715,7 @@ async function gather(env, q, hits) {
     'السؤال: ' + q + '\nالمقاطع:\n' +
     top.map((h, i) => `[${i + 1}] ${h.title}${h.at >= 0 ? ' (الدقيقة ' + clock(h.at) + ')' : ''}:\n${texts[i]}`).join('\n\n'), 1400);
   const answer = t.trim();
+  if (env.OUT) env.OUT.push({ method: 'raw', text: answer.slice(0, 1500), keys: [] });
   // «لا جواب», even after «الخلاصة:», or an answer that points to no passage: no answer.
   const head = answer.replace(/[*#\s]/g, '').replace(/^الخلاصة:?/, '').slice(0, 20);
   if (!answer || /^لاجواب/.test(head) || /لا جواب/.test(answer.slice(0, 60)) || !/\[\d+\]/.test(answer) || answer.length < 60) {
