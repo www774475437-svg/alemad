@@ -95,10 +95,9 @@ jobs:
           curl -sS "$api/setWebhook" --form-string "url=$url" --form-string "secret_token=$hook" \
             --form-string 'allowed_updates=["message","callback_query"]' | jq -c '{ok, description}'
           curl -sS "$api/setMyCommands" --form-string 'commands=[{"command":"start","description":"الأبواب والدروس"},{"command":"help","description":"طريقة البحث"}]' | jq -c '{ok}'
-          curl -sS "$api/setMyDescription" --form-string 'description=بوت دروس الشيخ سلمان بن صالح العماد حفظه الله: صوتياته وتفريغاتها ومقالاته، مرتبة على الأبواب، مع البحث في كلامه بالذكاء الاصطناعي.
-
-قناة الشيخ في تيليجرام: https://t.me/salmansalehalemad' | jq -c '{ok}'
-          curl -sS "$api/setMyShortDescription" --form-string 'short_description=دروس الشيخ سلمان العماد وصوتياته ومقالاته، مع البحث في كلامه. قناة الشيخ: t.me/salmansalehalemad' | jq -c '{ok}'
+          desc=$(printf 'بوت دروس الشيخ سلمان بن صالح العماد حفظه الله: صوتياته وتفريغاتها ومقالاته، مرتبة على الأبواب والسلاسل، مع البحث في كلامه.\n\nقناة الشيخ في تيليجرام: https://t.me/salmansalehalemad')
+          curl -sS "$api/setMyDescription" --form-string "description=$desc" | jq -c '{ok}'
+          curl -sS "$api/setMyShortDescription" --form-string 'short_description=دروس الشيخ سلمان العماد وصوتياته ومقالاته. قناة الشيخ: t.me/salmansalehalemad' | jq -c '{ok}'
           curl -sS "$api/getMe" | jq -r '"bot: @" + .result.username'
           # The app finds the bot's server here.
           git -C ../../site config user.name "www774475437-svg"

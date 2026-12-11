@@ -395,12 +395,29 @@ async function menuKeys(env) {
   const count = new Map();
   for (const s of all) count.set(s.topic, (count.get(s.topic) || 0) + s.c);
   const names = TOPIC_NAMES.filter(n => count.get(n));
-  const keys = [[{ text: '📣 قناة الشيخ في تيليجرام', url: 'https://t.me/salmansalehalemad' }]];
+  const keys = [[{ text: '📚 السلاسل العلمية والدورات', callback_data: 'A|0' }]];
   for (let i = 0; i < names.length; i += 2) {
     keys.push(names.slice(i, i + 2).map(n =>
       ({ text: `${TOPIC_ICON[TOPIC_NAMES.indexOf(n)]} ${n}`, callback_data: `T|${TOPIC_NAMES.indexOf(n)}` })));
   }
+  keys.push([{ text: '📣 قناة الشيخ في تيليجرام', url: 'https://t.me/salmansalehalemad' }]);
   return keys;
+}
+
+// All the sheikh's series of lessons (his courses), the longest first.
+async function allSeries(env, chat, msg, page) {
+  const list = (await series(env)).filter(s => s.kind === 'a' && s.c >= 3 && !/^(الخطب|المحاضرات|الكلمات)/.test(s.sec))
+    .sort((a, b) => b.c - a.c);
+  const per = 10, pages = Math.max(1, Math.ceil(list.length / per));
+  page = Math.min(Math.max(0, page), pages - 1);
+  const keys = list.slice(page * per, page * per + per)
+    .map(s => [{ text: `${cut(bare(s.sec), 48)} (${s.c})`, callback_data: `S|${s.j}|0` }]);
+  const nav = [];
+  if (page < pages - 1) nav.push({ text: 'التالي ◀', callback_data: `A|${page + 1}` });
+  if (page > 0) nav.push({ text: '▶ السابق', callback_data: `A|${page - 1}` });
+  if (nav.length) keys.push(nav);
+  keys.push([{ text: '🏠 الأبواب', callback_data: 'M|0' }]);
+  return show(env, chat, msg, `📚 السلاسل العلمية والدورات (${list.length})\nالصفحة ${page + 1} من ${pages} · بين القوسين عدد الدروس\n\nاختر السلسلة:`, keys);
 }
 
 // Shows a page in the same message when it came from a button.
@@ -624,6 +641,7 @@ async function update(env, u) {
     if (!Number.isFinite(n)) return;
     const msg = c.message.message_id;
     if (op === 'M') return menu(env, chat, msg);
+    if (op === 'A') return allSeries(env, chat, msg, n);
     if (op === 'T') return topic(env, chat, msg, n);
     if (op === 'S') return lessons(env, chat, msg, n, Number.isFinite(at) ? at : 0);
     if (op === 'g') {
