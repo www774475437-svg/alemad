@@ -62,7 +62,7 @@ function matches(tokens) {
 // model that runs on Cloudflare itself (no key needed).
 // The strongest Gemini first; when its daily share runs out, the lighter
 // ones; then Cloudflare's model; and with none, the bot gives plain results.
-const GEMINI_MODELS = ['gemini-3.5-pro', 'gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+const GEMINI_MODELS = ['gemini-3.5-pro', 'gemini-2.5-pro', 'gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'];
 
 async function llm(env, prompt, max = 700) {
   if (env.GEMINI_KEY) {
