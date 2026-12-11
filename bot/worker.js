@@ -62,26 +62,35 @@ function matches(tokens) {
 // model that runs on Cloudflare itself (no key needed).
 // The strongest Gemini first; when its daily share runs out, the lighter
 // ones; then Cloudflare's model; and with none, the bot gives plain results.
-const GEMINI_MODELS = ['gemini-3.5-pro', 'gemini-2.5-pro', 'gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'];
+// Strongest first; the names Google offers this key (checked through /api/models).
+const GEMINI_MODELS = ['gemini-pro-latest', 'gemini-3.1-pro-preview', 'gemini-3.8-flash', 'gemini-3.7-flash',
+  'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest'];
+const LIGHT_MODELS = ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.1-flash-lite'];
+// A model that refused (no quota, or not offered) is skipped for a while.
+const DOWN = new Map();
 
-async function llm(env, prompt, max = 700) {
+async function llm(env, prompt, max = 700, light = false) {
   if (env.GEMINI_KEY) {
-    const models = env.GEMINI_MODEL ? [env.GEMINI_MODEL] : GEMINI_MODELS;
+    const models = env.GEMINI_MODEL ? [env.GEMINI_MODEL] : light ? LIGHT_MODELS : GEMINI_MODELS;
     for (const model of models) {
+      if ((DOWN.get(model) || 0) > Date.now()) continue;
       try {
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
           method: 'POST',
           headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY },
-          signal: AbortSignal.timeout(30000),
+          signal: AbortSignal.timeout(light ? 15000 : 40000),
           body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2 } }),
         });
         const j = await r.json();
         const c = j.candidates && j.candidates[0];
-        const t = c && c.content && c.content.parts ? c.content.parts.map(x => x.text || '').join('') : '';
+        const t = c && c.content && c.content.parts ? c.content.parts.filter(x => !x.thought).map(x => x.text || '').join('') : '';
         if (t) { if (env.OUT) env.OUT.push({ method: 'model', text: model, keys: [] }); return t; }
+        const code = j.error && j.error.code;
+        DOWN.set(model, Date.now() + (code === 404 || code === 400 ? 86400000 : code === 429 ? 120000 : 30000));
         console.log('gemini', model, JSON.stringify(j).slice(0, 200));
         if (env.OUT) env.OUT.push({ method: 'model-error', text: model + ': ' + JSON.stringify(j).slice(0, 160), keys: [] });
       } catch (e) {
+        DOWN.set(model, Date.now() + 30000);
         console.log('gemini', model, String(e));
       }
     }
@@ -106,7 +115,7 @@ async function ask(env, text) {
   const t = await llm(env,
     'شخص يبحث في دروس وخطب ومقالات شيخ سلفي يمني. حوّل طلبه إلى عبارات بحث قصيرة (كلمتان إلى أربع) ' +
     'يُحتمل أن ترد بلفظها في كلام الشيخ، بمرادفات وصيغ مختلفة. أعد مصفوفة JSON فيها أربع عبارات على الأكثر ولا شيء غيرها.\n' +
-    'الطلب: ' + text, 200);
+    'الطلب: ' + text, 200, true);
   try {
     const m = t.match(/\[[\s\S]*\]/);
     const out = JSON.parse(m ? m[0] : t);
@@ -222,7 +231,7 @@ async function intent(env, text) {
     'unclear: رسالة لا يتبيّن مقصودها.\n' +
     'وأعطِ أيضاً حتى أربع عبارات بحث قصيرة (كلمتان إلى أربع) بمرادفات يُحتمل أن ترد في كلام الشيخ، إن كان النوع question أو search.\n' +
     'أعد JSON فقط بهذا الشكل: {"kind":"...","words":["..."]}\n' +
-    'الرسالة: ' + text, 200);
+    'الرسالة: ' + text, 200, true);
   try {
     const m = (t || '').match(/\{[\s\S]*\}/);
     const j = JSON.parse(m ? m[0] : t);

@@ -26,7 +26,7 @@ class Ai {
   static const _models = ['gemini-3.5-flash', 'gemini-2.5-flash'];
   // For the answers from the lessons: the strongest first, then the lighter
   // ones when its daily share runs out.
-  static const _answerModels = ['gemini-3.5-pro', 'gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+  static const _answerModels = ['gemini-pro-latest', 'gemini-3.1-pro-preview', 'gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite'];
   static bool _prepared = false;
 
   /// App Check is registered for the Android and iPhone apps, not the site.
