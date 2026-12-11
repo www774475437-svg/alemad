@@ -169,44 +169,72 @@ function spot(raw, tokens) {
   return best ? { at: best[0], text: segs.slice(segs.indexOf(best), segs.indexOf(best) + 3).map(s => s[1]).join(' ') } : null;
 }
 
+// ---- greetings and small talk, answered without searching ----------------------
+const SMALL = [
+  [/^(ال)?سلام عليكم|^السلام$/, 'وعليكم السلام ورحمة الله وبركاته 🌿\nأهلًا بك. اكتب سؤالك أو ما تبحث عنه في كلام الشيخ، أو اختر من القائمة.'],
+  [/^(هلا|اهلا|أهلا|مرحبا|مرحبًا|هاي|صباح|مساء)/, 'أهلًا وسهلًا بك 🌿\nاكتب سؤالك أو ما تبحث عنه في كلام الشيخ، أو اختر من القائمة.'],
+  [/^(كيف حالك|كيف الحال|كيفك|شلونك|كيف انت|كيف أنت|كيف حالكم)/, 'الحمد لله بخير، وأسأل الله أن تكون بخير 🌿\nبماذا أخدمك؟ اكتب سؤالك أو ما تبحث عنه في كلام الشيخ.'],
+  [/^(شكرا|شكرًا|جزاك الله|جزاكم الله|بارك الله|الله يجزاك|يعطيك العافيه|يعطيك العافية)/, 'وإياك، بارك الله فيك 🌿\nإن احتجت شيئًا آخر فاكتبه.'],
+  [/^(من انت|من أنت|ما انت|ما أنت|وش انت|ايش انت)/, 'أنا بوت البحث في دروس الشيخ سلمان بن صالح العماد حفظه الله وصوتياته ومقالاته.\nأبحث لك في كلامه، وأجمع لك ما قاله بالذكاء الاصطناعي مع الصوتية والدقيقة.'],
+];
+function smallTalk(text) {
+  const t = text.replace(/[؟?!.،,]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (t.split(' ').length > 6) return null;
+  for (const [re, reply] of SMALL) if (re.test(t)) return reply;
+  return null;
+}
+
+const ABOUT_RE = /(من هو|نبذة|ترجمة|تعريف|عرفني|عرّفني).{0,25}(الشيخ|سلمان|العماد)/;
+const ABOUT = 'الشيخ سلمان بن صالح العماد حفظه الله.\n\n' +
+  'تجد في هذا البوت دروسه وشروحه وخطبه ومقالاته، مرتبة على الأبواب والسلاسل.\n\n' +
+  '🌐 موقعه: https://sh-salman.com\n📣 قناته في تيليجرام: https://t.me/salmansalehalemad';
+
+const isQuestion = t => /[؟?]/.test(t) || /^(ما|ماذا|هل|كيف|لماذا|متى|أين|اين|حكم|من)\s/.test(t.trim());
+const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+// The model's **bold** and *italic* marks become Telegram's own bold and italic.
+const html = t => esc(t)
+  .replace(/^#+\s*/gm, '')
+  .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
+  .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<i>$2</i>')
+  .replace(/^\s*[-*]\s+/gm, '• ')
+  .replace(/^الخلاصة:/m, '<b>الخلاصة:</b>');
+
 async function onText(env, chat, text) {
+  const reply = smallTalk(text);
+  if (reply) return say(env, chat, reply, [[{ text: '🏠 القائمة والأبواب', callback_data: 'M|0' }]]);
+  if (ABOUT_RE.test(text.replace(/[ًٌٍَُِّْـ]/g, ''))) {
+    return say(env, chat, ABOUT, [[{ text: '🏠 القائمة والأبواب', callback_data: 'M|0' }]]);
+  }
   if (norm(text).length < 2) return say(env, chat, 'اكتب ما تبحث عنه، مثل: حكم الأضحية، أو: الرد على الصوفية.');
   await tg(env, 'sendChatAction', { chat_id: chat, action: 'typing' });
   const hits = await collect(env, text);
+  const whole = await seriesFor(env, text);
+  const seriesRows = whole.map(s => [{ text: `📂 سلسلة: ${cut(bare(s.sec), 44)} (${s.c})`, callback_data: `S|${s.j}|0` }]);
   if (!hits.length) {
-    return say(env, chat, `لم أجد شيئًا في دروس الشيخ عن «${cut(text, 80)}».\nجرّب كلمات أقل أو لفظًا آخر، أو اختر من الأبواب.`,
-      [[{ text: '🏠 الأبواب', callback_data: 'M|0' }]]);
+    return say(env, chat, `لم أجد شيئًا في دروس الشيخ عن «${cut(text, 80)}».\nجرّب كلمات أقل أو لفظًا آخر، أو اختر من القائمة.`,
+      [...seriesRows, [{ text: '🏠 القائمة والأبواب', callback_data: 'M|0' }]]);
   }
+  // The AI answer only for a real question (two words or more, or a question).
   let g = { answer: '', used: [] };
-  if (env.GEMINI_KEY || env.AI) {
+  if ((env.GEMINI_KEY || env.AI) && (isQuestion(text) || norm(text).split(' ').length >= 2)) {
     await tg(env, 'sendChatAction', { chat_id: chat, action: 'typing' });
     g = await gather(env, text, hits);
   }
-  // The lessons the answer rests on come first.
-  const order = [...g.used, ...hits.map((_, i) => i).filter(i => !g.used.includes(i))].slice(0, 8);
-  if (g.answer) {
-    const quotes = g.used.slice(0, 3).map(i => hits[i]).filter(h => h.text)
-      .map(h => `• «${cut(h.text.replace(/\*/g, ''), 260)}»\n   — ${cut(bare(h.title), 70)}${h.at > 0 ? ' ⏱ ' + clock(h.at) : ''}`);
-    let msg = `💡 من كلام الشيخ في «${cut(text, 80)}»:\n\n${g.answer}`;
-    if (quotes.length) msg += `\n\n📌 من لفظ الشيخ:\n${quotes.join('\n\n')}`;
-    msg += '\n\nالأرقام [1] [2] هي ترتيب الدروس في الأزرار أدناه. هذا جمع آلي من كلام الشيخ، والمرجع التسجيل نفسه.';
-    // The numbers in the answer follow the order of the found passages.
-    await say(env, chat, cut(msg, 4090));
-  }
-  const rows = order.map(i => {
-    const h = hits[i];
+  const top = hits.slice(0, 8);
+  const rows = [...seriesRows, ...top.map((h, i) => {
     const tail = h.at > 0 ? ` ⏱ ${clock(h.at)}` : '';
-    return [{ text: `[${i + 1}] ${ICON[h.kind]} ${cut(bare(h.title), 50 - tail.length)}${tail}`, callback_data: `o|${h.n}|${h.at}` }];
-  });
-  // A whole series whose name has the words asked about.
-  const whole = await seriesFor(env, text);
-  for (const s of whole.reverse()) {
-    rows.unshift([{ text: `📂 سلسلة: ${cut(bare(s.sec), 44)} (${s.c})`, callback_data: `S|${s.j}|0` }]);
+    return [{ text: `[${i + 1}] ${ICON[h.kind]} ${cut(bare(h.title), 48 - tail.length)}${tail}`, callback_data: `o|${h.n}|${h.at}` }];
+  }), [{ text: '🏠 القائمة والأبواب', callback_data: 'M|0' }]];
+  if (!g.answer) {
+    return say(env, chat,
+      `نتائج البحث عن «${cut(text, 80)}» في دروس الشيخ:\n🎧 صوتية   📝 مقالة   ⏱ الدقيقة التي ورد فيها الكلام\nاضغط على ما تريد، ثم اختر: الصوتية، أو التفريغ، أو كليهما.`, rows);
   }
-  rows.push([{ text: '🏠 الأبواب', callback_data: 'M|0' }]);
-  return say(env, chat, g.answer
-    ? 'هل تريد أحد هذه الدروس؟ اضغط عليه، ثم اختر: الصوتية، أو التفريغ، أو كليهما.'
-    : `نتائج البحث عن «${cut(text, 80)}»:\n🎧 صوتية   📝 مقالة   ⏱ الدقيقة التي ورد فيها الكلام\nاضغط على ما تريد.`, rows);
+  const warn = '<b>⚠️ تنبيه: هذا جمعٌ آليّ بالذكاء الاصطناعي من كلام الشيخ، وقد يخطئ؛ والمرجع كلام الشيخ نفسه في الدروس أدناه.</b>';
+  const refs = top.map((h, i) => `[${i + 1}] ${cut(bare(h.title), 60)}${h.at > 0 ? ' ⏱ ' + clock(h.at) : ''}`).join('\n');
+  const body = `💡 <b>من كلام الشيخ عن «${esc(cut(text, 80))}»:</b>\n\n${html(cut(g.answer, 2600))}\n\n${esc(refs)}\n\n${warn}\n\nهل تريد أحد هذه الدروس؟ اضغط عليه، ثم اختر: الصوتية، أو التفريغ، أو كليهما.`;
+  const ok = await tg(env, 'sendMessage', { chat_id: chat, text: body, parse_mode: 'HTML', disable_web_page_preview: true,
+    reply_markup: { inline_keyboard: rows } });
+  if (!ok) return say(env, chat, cut(`💡 من كلام الشيخ عن «${cut(text, 80)}»:\n\n${g.answer}\n\n${refs}\n\n⚠️ تنبيه: هذا جمع آلي بالذكاء الاصطناعي، وقد يخطئ.`, 4000), rows);
 }
 
 // ---- one item -------------------------------------------------------------
@@ -580,20 +608,22 @@ async function gather(env, q, hits) {
   const texts = [];
   for (const h of top) texts.push(await fuller(env, h));
   const t = await llm(env,
-    'أنت تجمع كلام الشيخ سلمان بن صالح العماد في مسألة، لطالب علم سأل عنها.\n' +
-    'القواعد، ولا تخالف شيئًا منها:\n' +
-    '1) اكتب الجواب من المقاطع التالية وحدها، وبألفاظ الشيخ فيها ما أمكن. لا تضف حكمًا ولا دليلًا ولا آية ولا حديثًا ولا قولًا ليس في المقاطع، ولا رأيًا من عندك.\n' +
-    '1ب) استعمل المقاطع التي يتكلم فيها الشيخ عن هذه المسألة نفسها فقط، وأهمل كل مقطع في موضوع آخر ولو ورد فيه لفظ من السؤال. إن كان كلامه فيها قليلًا فاكتب ما فيه فقط ولو سطرين، ولا تُطِل بما ليس فيها.\n' +
-    '2) اذكر بعد كل جملة رقم المقطع الذي أخذتها منه بين قوسين مثل [2].\n' +
-    '3) إن لم يكن في المقاطع كلام للشيخ في هذه المسألة فاكتب: لا جواب\n' +
-    '4) اكتب جوابًا مفصلًا مرتبًا بالعربية الفصحى، فقرات قصيرة، إلى خمسة عشر سطرًا على الأكثر، تبدأ الجمل بمثل: «بيّن الشيخ أن…» أو «قال الشيخ:»، بلا مقدمة ولا خاتمة، ولا تذكر كلمة «المقاطع»، ولا تكرر المعنى نفسه.\n' +
-    '5) المقاطع من تفريغ آلي قد يقع فيه خطأ في بعض الكلمات: صحّح الخطأ الظاهر في الآيات والأحاديث بلفظها المعروف، ولا تنقل كلمة لا معنى لها.\n' +
-    '6) ابدأ بسطر واحد: «الخلاصة: …» فيه جواب السؤال باختصار من كلام الشيخ نفسه، ثم التفصيل بعده. وإن كان السؤال مباشرًا مثل «ما حكم كذا» فاجعل الخلاصة هي الحكم كما قاله الشيخ.\n' +
-    '7) إن كان كلام الشيخ في المقاطع لا يكفي لجواب تام، فاكتب ما فيه باختصار، واختم بسطر: «وللتفصيل استمع إلى الدروس أدناه».\n' +
+    'أنت باحث شرعي متقن، تكتب لطالب علم خلاصة ما قرره الشيخ سلمان بن صالح العماد في السؤال، من المقاطع التالية فقط. افهم السؤال جيداً قبل أن تجيب.\n' +
+    'تنبيه: المقاطع الصوتية تفريغ آلي لكلام مسموع، فيها كلام السائل وكلام الشيخ معاً، وفيها أخطاء في الألفاظ.\n' +
+    '- إن لم يكن السؤال سؤالاً عن مسألة علمية أو دينية (مثل التحية أو الكلام العادي)، أو لم يتبيّن من المقاطع قول الشيخ فيه، فاكتب: لا جواب\n' +
+    '- افهم مراد الشيخ نفسه، وفرّق بين ما يحكيه السائل أو ما ينقله الشيخ عن غيره ليردّ عليه، وبين القول الذي يقرره الشيخ. لا تنسب إلى الشيخ قولاً حكاه ليردّه.\n' +
+    '- ابدأ بسطر «الخلاصة:» فيه قول الشيخ في جملة واضحة (وبالحكم إن كان السؤال عن حكم)، ثم أدلته وتعليله وتفصيله كما ذكرها.\n' +
+    '- استعمل المقاطع التي يتكلم فيها الشيخ عن هذه المسألة نفسها فقط، وأهمل كل مقطع في موضوع آخر ولو ورد فيه لفظ من السؤال.\n' +
+    '- اكتب بالعربية الفصحى فقرات متصلة مفهومة من فقرتين إلى ست فقرات، ولا تنسخ أسطر التفريغ كما هي، ولا تجعل كل جملة في سطر.\n' +
+    '- اترك كل عبارة مضطربة أو غير مفهومة من التفريغ، ولا تذكرها.\n' +
+    '- لا تضف حكماً أو معلومة أو دليلاً من عندك. انقل الآيات والأحاديث بلفظها الصحيح المعروف إن ذكرها الشيخ.\n' +
+    '- ضع في آخر كل فقرة رقم المقطع الذي أخذتها منه بين قوسين مثل [2].\n' +
+    '- لا تنسب كلام الشيخ إلى النبي ﷺ، ولا تنسب إلى النبي ﷺ إلا حديثاً نقله الشيخ.\n' +
+    '- إن كان كلام الشيخ في المقاطع لا يكفي لجواب تام فاكتب ما فيه باختصار، واختم بسطر: «وللتفصيل استمع إلى الدروس أدناه».\n' +
     'السؤال: ' + q + '\nالمقاطع:\n' +
     top.map((h, i) => `[${i + 1}] ${h.title}${h.at >= 0 ? ' (الدقيقة ' + clock(h.at) + ')' : ''}:\n${texts[i]}`).join('\n\n'), 1400);
-  const answer = t.trim().replace(/\*\*/g, '');
-  if (!answer || /^لا جواب/.test(answer)) return { answer: '', used: [] };
+  const answer = t.trim();
+  if (!answer || /^\**لا جواب/.test(answer)) return { answer: '', used: [] };
   const used = [...new Set((answer.match(/\[(\d+)\]/g) || []).map(x => parseInt(x.slice(1), 10) - 1))]
     .filter(i => i >= 0 && i < top.length);
   return { answer, used };

@@ -4,6 +4,11 @@ name: Search bot (Telegram)
 # to it. This puts what is new into its index and publishes the bot itself.
 on:
   workflow_dispatch:
+    inputs:
+      pic:
+        description: set the bot's picture (bot/pic.jpg)
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -98,7 +103,11 @@ jobs:
           desc=$(printf 'بوت دروس الشيخ سلمان بن صالح العماد حفظه الله: صوتياته وتفريغاتها ومقالاته، مرتبة على الأبواب والسلاسل، مع البحث في كلامه.\n\nقناة الشيخ في تيليجرام: https://t.me/salmansalehalemad')
           curl -sS "$api/setMyDescription" --form-string "description=$desc" | jq -c '{ok}'
           curl -sS "$api/setMyShortDescription" --form-string 'short_description=دروس الشيخ سلمان العماد وصوتياته ومقالاته. قناة الشيخ: t.me/salmansalehalemad' | jq -c '{ok}'
+          curl -sS "$api/setMyName" --form-string 'name=بحث دروس الشيخ سلمان العماد Ai' | jq -c '{ok, description}'
           curl -sS "$api/getMe" | jq -r '"bot: @" + .result.username'
+          if [ "${{ inputs.pic }}" = "true" ]; then
+            curl -sS "$api/setMyProfilePhoto" -F 'photo={"type":"static","photo":"attach://p"}' -F "p=@pic.jpg" | jq -c '{ok, description}'
+          fi
           # The app finds the bot's server here.
           git -C ../../site config user.name "www774475437-svg"
           git -C ../../site config user.email "338496743+www774475437-svg@users.noreply.github.com"
