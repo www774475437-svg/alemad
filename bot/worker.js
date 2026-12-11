@@ -395,7 +395,7 @@ async function menuKeys(env) {
   const count = new Map();
   for (const s of all) count.set(s.topic, (count.get(s.topic) || 0) + s.c);
   const names = TOPIC_NAMES.filter(n => count.get(n));
-  const keys = [];
+  const keys = [[{ text: '📣 قناة الشيخ في تيليجرام', url: 'https://t.me/salmansalehalemad' }]];
   for (let i = 0; i < names.length; i += 2) {
     keys.push(names.slice(i, i + 2).map(n =>
       ({ text: `${TOPIC_ICON[TOPIC_NAMES.indexOf(n)]} ${n}`, callback_data: `T|${TOPIC_NAMES.indexOf(n)}` })));
