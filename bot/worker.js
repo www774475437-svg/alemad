@@ -78,8 +78,9 @@ async function llm(env, prompt, max = 700) {
         const j = await r.json();
         const c = j.candidates && j.candidates[0];
         const t = c && c.content && c.content.parts ? c.content.parts.map(x => x.text || '').join('') : '';
-        if (t) return t;
+        if (t) { if (env.OUT) env.OUT.push({ method: 'model', text: model, keys: [] }); return t; }
         console.log('gemini', model, JSON.stringify(j).slice(0, 200));
+        if (env.OUT) env.OUT.push({ method: 'model-error', text: model + ': ' + JSON.stringify(j).slice(0, 160), keys: [] });
       } catch (e) {
         console.log('gemini', model, String(e));
       }
