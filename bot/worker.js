@@ -69,34 +69,40 @@ const LIGHT_MODELS = ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemi
 // A model that refused (no quota, or not offered) is skipped for a while.
 const DOWN = new Map();
 
-async function llm(env, prompt, max = 700, light = false) {
-  if (env.GEMINI_KEY) {
+async function llm(env, prompt, max = 700, light = false, cfOnly = false) {
+  // Every reply must be sent within about 25 seconds; leave time for Cloudflare.
+  const left = () => (env.END || Date.now() + 60000) - Date.now();
+  env.LAST = '';
+  if (env.GEMINI_KEY && !cfOnly) {
     const models = env.GEMINI_MODEL ? [env.GEMINI_MODEL] : light ? LIGHT_MODELS : GEMINI_MODELS;
     for (const model of models) {
       if ((DOWN.get(model) || 0) > Date.now()) continue;
+      if (left() < (light ? 6000 : 11000)) break;
       try {
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
           method: 'POST',
           headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY },
-          signal: AbortSignal.timeout(light ? 15000 : 40000),
+          signal: AbortSignal.timeout(Math.max(3000, Math.min(light ? 8000 : 20000, left() - (light ? 3000 : 8000)))),
           body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2 } }),
         });
         const j = await r.json();
         const c = j.candidates && j.candidates[0];
         const t = c && c.content && c.content.parts ? c.content.parts.filter(x => !x.thought).map(x => x.text || '').join('') : '';
-        if (t) { if (env.OUT) env.OUT.push({ method: 'model', text: model, keys: [] }); return t; }
+        if (t) { env.LAST = model; if (env.OUT) env.OUT.push({ method: 'model', text: model, keys: [] }); return t; }
         const code = j.error && j.error.code;
-        DOWN.set(model, Date.now() + (code === 404 || code === 400 ? 86400000 : code === 429 ? 120000 : 30000));
+        DOWN.set(model, Date.now() + (code === 404 ? 86400000 : code === 429 ? 300000 : 60000));
         console.log('gemini', model, JSON.stringify(j).slice(0, 200));
         if (env.OUT) env.OUT.push({ method: 'model-error', text: model + ': ' + JSON.stringify(j).slice(0, 160), keys: [] });
       } catch (e) {
-        DOWN.set(model, Date.now() + 30000);
+        DOWN.set(model, Date.now() + 120000);
         console.log('gemini', model, String(e));
       }
     }
   }
-  if (env.AI) {
+  if (env.AI && left() > 3000) {
     try {
+      env.LAST = 'cloudflare';
+      if (env.OUT) env.OUT.push({ method: 'model', text: 'cloudflare', keys: [] });
       const r = await env.AI.run(env.AI_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
         messages: [{ role: 'user', content: prompt }], max_tokens: max, temperature: 0.2,
       });
@@ -697,7 +703,7 @@ async function gather(env, q, hits) {
   if (!top.length) return { answer: '', used: [] };
   const texts = [];
   for (const h of top) texts.push(await fuller(env, h));
-  const t = await llm(env,
+  const prompt = (
     'أنت باحث شرعي متقن، تكتب لطالب علم خلاصة ما قرره الشيخ سلمان بن صالح العماد في السؤال، من المقاطع التالية فقط. افهم السؤال جيداً قبل أن تجيب.\n' +
     'تنبيه: المقاطع الصوتية تفريغ آلي لكلام مسموع، فيها كلام السائل وكلام الشيخ معاً، وفيها أخطاء في الألفاظ.\n' +
     '- إن لم يكن السؤال سؤالاً عن مسألة علمية أو دينية (مثل التحية أو الكلام العادي)، أو لم يتبيّن من المقاطع قول الشيخ فيه، فاكتب: لا جواب\n' +
@@ -713,8 +719,11 @@ async function gather(env, q, hits) {
     '- الخطأ في نسبة قول إلى الشيخ أسوأ من ترك الجواب؛ فإن شككت فاكتب: لا جواب\n' +
     '- إن كان في كلامه ما يكفي لبعض الجواب فاكتبه، واختم بسطر: «وللتفصيل استمع إلى الدروس أدناه».\n' +
     'السؤال: ' + q + '\nالمقاطع:\n' +
-    top.map((h, i) => `[${i + 1}] ${h.title}${h.at >= 0 ? ' (الدقيقة ' + clock(h.at) + ')' : ''}:\n${texts[i]}`).join('\n\n'), 1400);
-  const answer = t.trim();
+    top.map((h, i) => `[${i + 1}] ${h.title}${h.at >= 0 ? ' (الدقيقة ' + clock(h.at) + ')' : ''}:\n${texts[i]}`).join('\n\n'));
+  let t = await llm(env, prompt, 1400);
+  // A light model often gives up; then the bigger Cloudflare model tries once.
+  if (/لا جواب/.test((t || '').slice(0, 60)) && /lite/.test(env.LAST || '')) t = (await llm(env, prompt, 1400, false, true)) || t;
+  const answer = (t || '').trim();
   if (env.OUT) env.OUT.push({ method: 'raw', text: answer.slice(0, 1500), keys: [] });
   // «لا جواب», even after «الخلاصة:», or an answer that points to no passage: no answer.
   const head = answer.replace(/[*#\s]/g, '').replace(/^الخلاصة:?/, '').slice(0, 20);
@@ -757,14 +766,14 @@ async function update(env, u) {
     if (!text) return say(env, m.chat.id, 'اكتب ما تبحث عنه كتابةً.');
     if (/^\/(start|menu)/.test(text)) return menu(env, m.chat.id, 0);
     if (/^\/help/.test(text)) return say(env, m.chat.id, HELLO);
-    return onText(env, m.chat.id, text.replace(/^\/\S+\s*/, '') || text);
+    return onText({ ...env, END: Date.now() + 26000 }, m.chat.id, text.replace(/^\/\S+\s*/, '') || text);
   }
   const c = u.callback_query;
   if (c && c.message) {
     await tg(env, 'answerCallbackQuery', { callback_query_id: c.id });
     const chat = c.message.chat.id;
     const [op, a, b] = String(c.data || '').split('|');
-    if (op === 'q') return onText(env, chat, String(c.data).slice(2), 'search');
+    if (op === 'q') return onText({ ...env, END: Date.now() + 26000 }, chat, String(c.data).slice(2), 'search');
     const n = parseInt(a, 10), at = parseInt(b, 10);
     if (!Number.isFinite(n)) return;
     const msg = c.message.message_id;
@@ -776,7 +785,7 @@ async function update(env, u) {
     if (op === 'g') {
       const m = (c.message.text || '').match(/«([^»]+)»/);
       const q = m ? m[1].replace(/…$/, '') : '';
-      return q ? onText(env, chat, q, 'search') : null;
+      return q ? onText({ ...env, END: Date.now() + 26000 }, chat, q, 'search') : null;
     }
     if (op === 'o') return open(env, chat, n, Number.isFinite(at) ? at : -1);
     if (op === 'r') return read(env, chat, n, Number.isFinite(at) ? at : 0);
@@ -805,7 +814,7 @@ export default {
     }
     if (request.method === 'GET' && u.pathname === '/api/try') {
       const out = [];
-      await onText({ ...env, OUT: out }, 0, (u.searchParams.get('q') || '').slice(0, 200));
+      await onText({ ...env, OUT: out, END: Date.now() + 26000 }, 0, (u.searchParams.get('q') || '').slice(0, 200));
       return json({ out });
     }
     if (request.method !== 'POST') return new Response('ok');
