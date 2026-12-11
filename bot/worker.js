@@ -788,6 +788,11 @@ export default {
       try { return await apiAnswer(env, u); } catch (e) { return json({ answer: '', results: [], error: String(e) }, 500); }
     }
     // A dry run of the bot's reply (no message is sent), for testing.
+    if (request.method === 'GET' && u.pathname === '/api/models' && env.GEMINI_KEY) {
+      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': env.GEMINI_KEY } });
+      const j = await r.json().catch(() => ({}));
+      return json({ models: (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name) });
+    }
     if (request.method === 'GET' && u.pathname === '/api/try') {
       const out = [];
       await onText({ ...env, OUT: out }, 0, (u.searchParams.get('q') || '').slice(0, 200));
