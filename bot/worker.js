@@ -326,7 +326,7 @@ async function transcript(env, chat, it) {
   }
   const form = new FormData();
   form.append('chat_id', String(chat));
-  form.append('caption', cut('📄 ' + it.title, 1000));
+  form.append('caption', cut('📄 ' + it.title, 900) + '\n\n⚠️ هذا تفريغ آلي قد يخطئ، والمرجع صوت الشيخ في الصوتية.');
   form.append('document', new Blob([await fileText(env, it)], { type: 'text/plain' }),
     cut(it.title.replace(/[\\/:*?"<>|\n]+/g, ' '), 60) + '.txt');
   await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendDocument`, { method: 'POST', body: form });
@@ -347,8 +347,15 @@ async function read(env, chat, n, at) {
   if (prev) nav.push({ text: '▶ السابق', callback_data: `r|${n}|${prev.at}` });
   const keys = [];
   if (nav.length) keys.push(nav);
-  keys.push([{ text: '🎧 الصوتية', callback_data: `a|${n}` }, { text: '📄 التفريغ كاملًا', callback_data: `t|${n}` }]);
-  return say(env, chat, cut(`📖 ${it.title}\n\n${lined(c.raw).join('\n')}`, 4000), keys);
+  keys.push([{ text: '🎧 اضغط هنا لاستماع الصوتية', callback_data: `a|${n}` }]);
+  keys.push([{ text: '📄 التفريغ كاملًا', callback_data: `t|${n}` }, { text: '🏠 القائمة', callback_data: 'M|0' }]);
+  const listen = it.url ? `\n\n🔵 <a href="${esc(it.url)}">اضغط هنا لاستماع الصوتية</a> (من الدقيقة ${clock(c.at)})` : '';
+  const text = `📖 <b>${esc(it.title)}</b>\n\n${esc(cut(lined(c.raw).join('\n'), 3300))}${listen}\n\n` +
+    '<b>⚠️ هذا تفريغ آلي قد يخطئ، والمرجع صوت الشيخ في الصوتية.</b>';
+  const ok = await tg(env, 'sendMessage', { chat_id: chat, text, parse_mode: 'HTML', disable_web_page_preview: true,
+    reply_markup: { inline_keyboard: keys } });
+  if (ok) return ok;
+  return say(env, chat, cut(`📖 ${it.title}\n\n${lined(c.raw).join('\n')}`, 3800) + '\n\n⚠️ هذا تفريغ آلي قد يخطئ، والمرجع صوت الشيخ في الصوتية.', keys);
 }
 
 async function article(env, chat, it) {
