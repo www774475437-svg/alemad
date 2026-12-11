@@ -31,6 +31,7 @@ const bare = t => t.replace(/[\u064b-\u065f\u0670\u0640]/g, '');
 const ICON = { a: '🎧', p: '📝', s: '📝' };
 
 async function tg(env, method, body) {
+  if (env.OUT) { env.OUT.push({ method, text: body.text || '', keys: ((body.reply_markup || {}).inline_keyboard || []).map(r => r.map(b => b.text)) }); return { message_id: 1 }; }
   const r = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`, {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
   });
@@ -189,6 +190,63 @@ const ABOUT = 'الشيخ سلمان بن صالح العماد حفظه الل�
   'تجد في هذا البوت دروسه وشروحه وخطبه ومقالاته، مرتبة على الأبواب والسلاسل.\n\n' +
   '🌐 موقعه: https://sh-salman.com\n📣 قناته في تيليجرام: https://t.me/salmansalehalemad';
 
+// The sheikh's own biography, as he wrote it on sh-salman.com («الترجمة»).
+const BIO = "بسم الله الرحمن الرحيم\n الحمد لله، وأشهد ألا إله إلا الله وحده لا شريك له، وأشهد أن محمداً عبده ورسوله صلى الله عليه وسلم.\nأما بعد:\n فقد تكرَّر الطلب من بعض المحبِّين - حفظهم الله - أن أُعرِّف باسمي وبلدتي وطلبي للعلم وما يتَّصل بذلك، وقد اعتذرتُ مراراً\nفاستجابةً لطلب الإخوة، ورغبةً في بيان نعمة الله عليَّ في طلب العلم، أذكر هذا باختصار لما سبق، ومن باب التحدّث بنعمة الله، والله المستعان.\nفأقول وبالله التوفيق:\nأنا الفقير إلى الله: سلمان بن صالح بن حسين بن أحمد العماد - غفر الله له ولوالديه ولجميع المسلمين -، من محافظة ذمار - وصاب العالي - مخلاف جعفر - قرية (دِي شُراحة).\nانتقل جدي حسين بن أحمد العماد - رحمه الله - إلى بني حفص قرية (القُوبل)، وفيها وُلدتُ عام 1408هـ الموافق 1988م،\nوتلقَّيت الدراسة في مرحلة الابتدائي والمتوسط،\nثم شاء الله بفضله أن ألتحق بطلب العلم، ولم أكمل الدراسة النظامية،\nفرحلت بإذن وتشجيع من والدي - رحمه الله رحمة واسعة وأسكنه الفردوس الأعلى من الجنة -، وبرفقة أخي الأكبر فؤاد - حفظه الله ورعاه -، وقد كان السبب بعد الله في طلبي للعلم، وشجَّعني برأيه وماله،\nفأخذني إلى معبر عام 1423هـ – زمن العافية –، نسأل الله أن يردَّهم إلى الحق والسُّنة ردًّا جميلاً.\n وفيها حفظتُ القرآن، وأخذتُ بعض الدروس، وتعلَّمتُ الخِطابة،\nثم انتقلتُ بعد موت الإمام المصلح الكبير مقبل بن هادي الوادعي - رحمه الله - إلى دار الحديث بدماج برفقة أخي الأكبر أيضاً حفظه الله.\n حضرتُ دروس شيخنا العلامة المحدث يحيى بن علي الحجوري - حفظه الله - العامة والخاصَّة، وأكملنا معه عدداً من الكتب بحمد الله، وكان بي ودوداً رحيماً، جزاه الله عني خير الجزاء.\n إضافةً إلى ما نتلقّاه في الدار من الدروس الخاصة عن المشايخ الأجلاء جزاهم الله خيراً، وعامة مشايخنا الذين لديهم الآن دور حديث عامرة هم ممن استفدتُ منهم، حفظهم الله تعالى.\n يسر الله وله الحمد والمنة في تلك الدار المباركة (دار الحديث بدماج )حفظ بعض المتون الحديثية والعلميةنسأل الله القبول والمزيد من فضله .\n فبقيتُ في دار الحديث بدماج إلى بعد الحصار الأول عام 1433هـ.\n ثم يسَّر الله لي الدخول إلى المملكة العربية السعودية عام 1439هـ، فالتحقت بدروس بعض المشايخ والعلماء في الحرم المكي، ومن أشهرهم وأجلهم فضيلة شيخنا العلامة المتفنِّن محمد بن علي آدم الإتيوبي – رحمه الله –، وهو أكثر من حضرتُ له، وأجازني بثبته المسمى: \"مواهب الصمد لعبده محمد في أسانيد كتب العلم الممَجَّد\"، عليها ختمه وتوقيعه في (١٤٤٠/٢/٧هـ).\n وفضيلة الشيخ العلامة سعد بن ناصر الشثري – حفظه الله –، وفضيلة الشيخ عبد الرحمن العجلان – رحمه الله –، وسماحة الشيخ صالح بن عبد الله بن حميد إمام وخطيب المسجد الحرام - حفظه الله -، كانت له دروس في مؤخرة صحن المطاف بعد صلاة الفجر، وغيرهم.\n وهكذا يسَّر الله بحضور عدد من الدروس للعلامة الإمام (المفتي حاليا)صالح بن فوزان الفوزان - حفظه الله - في مسجد سماحة الشيخ عبد العزيز بن باز رحمه الله بالعزيزة، والتقيت به في الرياض أيضاً في زيارة مع بعض طلبة العلم.\n وفي المدينة النبوية بقيتُ فترة، وحضرتُ لعدد من العلماء والمشايخ، أجلُّهم محدث المدينة وعالمها العلامة عبد المحسن العباد البدر – حفظه الله –، وشيخنا المقرئ علي بن عبد الرحمن الحذيفي - حفظه الله -، وشيخنا العلامة عبد العزيز الراجحي – حفظه الله –، حضرتُ له درس فتح المجيد شرح كتاب التوحيد، وحضرتُ لغيرهم.\n والتحقتُ بحلقات المتون العلمية في المسجد النبوي الشريف، فحفظتها وأُجِزت فيها بحمد الله.\n وفي هذه الفترة، لما فتح شيخنا العلامة يحيى بن علي الحجوري - حفظه الله - دروساً في مسجد التقوى ببطحاء قريش، حضرتُ كثيراً منها، في شرح المنتقى لابن الجارود، وتفسير ابن كثير - رحمه الله -،\nوقرأتُ عليه في هذه الفترة منظومتي \"الألفية المكيَّة في المهمات الفقهية\" كاملة إلا ما زدتُه فيها بعد ذلك، وبعض المنظومات الأخرى، وقد أفادني كثيراً وأكرمني بوقته، حفظه الله تعالى.\n ومن مشايخي الأجلاء الذين التقيتُ بهم واستفدتُ منهم كثيراً ولا زلتُ، فضيلة الشيخ العلامة المحدث سليم بن عيد الهلالي - حفظه الله ورعاه -.\n والتقيتُ وحضرتُ لفضيلة الشيخ إبراهيم بن أحمد بن عبد الله ظفراني - حفظه الله - في مسجده وبيته في جازان عام (1446هـ)، وكتب لي إجازة عليها ختمه بأسانيد الكتب الستة إلى مصنفيها، عن شيخه العلامة أحمد بن يحيى النجمي - رحمه الله -.\n هذا مجمل ما يتعلق باسمي ونسبي وطلبي للعلم، ولا زلتُ في الطلب وبحاجة ماسَّة إليه.\n نسأل الله أن يكرمني بالعلم النافع والعمل الصالح، وأن يغفر لي ولوالدي ولمشايخي، ويجزيهم جميعاً عني خير الجزاء،\nوأسأل الله الثبات على الإسلام والسُّنة حتى الممات، وأن يجعل ما مضى خالصًا لوجهه الكريم، وأن يعفو عن التقصير والزلل، وصلى الله على نبينا محمد وعلى آله وصحبه أجمعين، والحمد لله رب العالمين.\nوكتبه/\nأبو سليمان سلمان بن صالح العماد\nالخميس (24 / ربيع الآخر / 1447هـ)";
+
+// Questions about the sheikh himself are answered only from his biography.
+async function aboutAnswer(env, q) {
+  if (!env.GEMINI_KEY && !env.AI) return '';
+  const t = await llm(env,
+    'هذه ترجمة الشيخ سلمان بن صالح العماد كتبها بنفسه. أجب عن سؤال السائل منها فقط، بالعربية الفصحى، بجواب قصير واضح (من سطر إلى ستة أسطر).\n' +
+    '- لا تضف أي معلومة ليست في الترجمة، ولا تخمّن.\n' +
+    '- إن لم يكن الجواب في الترجمة فاكتب فقط: لا جواب\n' +
+    '- اذكر المشايخ بأسمائهم كما في الترجمة، مع الدعاء لهم كما فيها (حفظه الله / رحمه الله).\n' +
+    'الترجمة:\n' + BIO + '\n\nالسؤال: ' + q, 600);
+  const a = (t || '').trim();
+  return !a || /لا جواب/.test(a.slice(0, 30)) ? '' : a;
+}
+
+// What the person wants, before any search: a greeting, something about the
+// sheikh, something about the bot, a question, a word to search for, or not clear.
+async function intent(env, text) {
+  if (!env.GEMINI_KEY && !env.AI) return { kind: 'search', words: [] };
+  const t = await llm(env,
+    'أنت تفهم رسائل المستخدمين لبوت يبحث في دروس الشيخ سلمان بن صالح العماد (شيخ سلفي يمني) وصوتياته ومقالاته.\n' +
+    'صنّف الرسالة إلى نوع واحد:\n' +
+    'greet: تحية أو شكر أو كلام عادي لا يُبحث عنه (مثل: كيف حالك، السلام عليكم، جزاك الله خيرا، تمام).\n' +
+    'sheikh: سؤال عن الشيخ نفسه: من هو، اسمه، نسبه، بلده، مولده، مشايخه ومن درس عندهم، طلبه للعلم، رحلاته، إجازاته (مثل: من الشيخ، من هو الشيخ، من مشايخه، هل درس عند الحجوري).\n' +
+    'bot: سؤال عن البوت وكيف يُستعمل.\n' +
+    'question: سؤال علمي أو شرعي يريد جوابه من كلام الشيخ (مثل: ما حكم الأضحية، كيف يرد على الصوفية).\n' +
+    'search: كلمة أو عبارة يريد البحث عنها في الدروس (مثل: الرد على الرافضة، صلاة العيد، شرح الأربعين).\n' +
+    'unclear: رسالة لا يتبيّن مقصودها.\n' +
+    'وأعطِ أيضاً حتى أربع عبارات بحث قصيرة (كلمتان إلى أربع) بمرادفات يُحتمل أن ترد في كلام الشيخ، إن كان النوع question أو search.\n' +
+    'أعد JSON فقط بهذا الشكل: {"kind":"...","words":["..."]}\n' +
+    'الرسالة: ' + text, 200);
+  try {
+    const m = (t || '').match(/\{[\s\S]*\}/);
+    const j = JSON.parse(m ? m[0] : t);
+    const kinds = ['greet', 'sheikh', 'bot', 'question', 'search', 'unclear'];
+    return { kind: kinds.includes(j.kind) ? j.kind : 'search',
+      words: Array.isArray(j.words) ? j.words.filter(x => typeof x === 'string' && x.trim()).slice(0, 4) : [] };
+  } catch (e) {
+    return { kind: 'search', words: [] };
+  }
+}
+
+// A button that searches the lessons for the person's own words.
+function findKey(text) {
+  let q = text.replace(/\|/g, ' ').trim();
+  while (new TextEncoder().encode('q|' + q).length > 64) q = q.slice(0, -1);
+  return 'q|' + q;
+}
+
+const HOME = [{ text: '🏠 القائمة والأبواب', callback_data: 'M|0' }];
+const WHO = [{ text: '👤 التعريف بالشيخ', callback_data: 'W|0' }];
+const SHORT_BIO = 'الشيخ أبو سليمان سلمان بن صالح بن حسين العماد حفظه الله، من محافظة ذمار في اليمن، وُلد عام 1408هـ (1988م).\n\n' +
+  'حفظ القرآن في معبر، ثم انتقل إلى دار الحديث بدماج فحضر دروس شيخه العلامة يحيى بن علي الحجوري حفظه الله العامة والخاصة، وبقي فيها إلى عام 1433هـ.\n\n' +
+  'ثم حضر في الحرمين لعدد من العلماء، أكثرهم العلامة محمد بن علي آدم الإتيوبي رحمه الله وأجازه بثبته، ومنهم العلامة صالح الفوزان، والعلامة عبد المحسن العباد، والشيخ سعد الشثري، والشيخ عبد العزيز الراجحي، وغيرهم. ومن مشايخه أيضاً الشيخ سليم بن عيد الهلالي حفظهم الله.\n\n' +
+  '🌐 ترجمته كاملة في موقعه: https://sh-salman.com\n📣 قناته في تيليجرام: https://t.me/salmansalehalemad';
+
 const isQuestion = t => /[؟?]/.test(t) || /^(ما|ماذا|هل|كيف|لماذا|متى|أين|اين|حكم|من)\s/.test(t.trim());
 const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 // The model's **bold** and *italic* marks become Telegram's own bold and italic.
@@ -199,15 +257,28 @@ const html = t => esc(t)
   .replace(/^\s*[-*]\s+/gm, '• ')
   .replace(/^الخلاصة:/m, '<b>الخلاصة:</b>');
 
-async function onText(env, chat, text) {
+async function onText(env, chat, text, forced) {
   const reply = smallTalk(text);
-  if (reply) return say(env, chat, reply, [[{ text: '🏠 القائمة والأبواب', callback_data: 'M|0' }]]);
-  if (ABOUT_RE.test(text.replace(/[ًٌٍَُِّْـ]/g, ''))) {
-    return say(env, chat, ABOUT, [[{ text: '🏠 القائمة والأبواب', callback_data: 'M|0' }]]);
-  }
+  if (reply && !forced) return say(env, chat, reply, [HOME]);
   if (norm(text).length < 2) return say(env, chat, 'اكتب ما تبحث عنه، مثل: حكم الأضحية، أو: الرد على الصوفية.');
   await tg(env, 'sendChatAction', { chat_id: chat, action: 'typing' });
-  const hits = await collect(env, text);
+  const plain = text.replace(/[ًٌٍَُِّْـ]/g, '');
+  let it = forced ? { kind: forced, words: [] } : ABOUT_RE.test(plain) ? { kind: 'sheikh', words: [] } : await intent(env, text);
+  if (it.kind === 'greet') {
+    return say(env, chat, 'أهلًا بك 🌿\nاكتب سؤالك أو ما تبحث عنه في كلام الشيخ، أو اختر من القائمة.', [HOME]);
+  }
+  if (it.kind === 'bot') return say(env, chat, HELLO, [HOME]);
+  if (it.kind === 'sheikh') {
+    const a = await aboutAnswer(env, text);
+    const body = a ? `👤 ${a}\n\n🌐 ترجمة الشيخ كاملة في موقعه: https://sh-salman.com` : SHORT_BIO;
+    return say(env, chat, body, [[{ text: `🔎 ابحث عن «${cut(text, 24)}» في الدروس`, callback_data: findKey(text) }], HOME]);
+  }
+  if (it.kind === 'unclear') {
+    return say(env, chat, `لم يتبيّن لي مقصودك من «${cut(text, 80)}».\nماذا تريد؟`, [
+      [{ text: '🔎 أبحث عن هذا في كلام الشيخ', callback_data: findKey(text) }], WHO, HOME]);
+  }
+  await tg(env, 'sendChatAction', { chat_id: chat, action: 'typing' });
+  const hits = await collect(env, text, it.words);
   const whole = await seriesFor(env, text);
   const seriesRows = whole.map(s => [{ text: `📂 سلسلة: ${cut(bare(s.sec), 44)} (${s.c})`, callback_data: `S|${s.j}|0` }]);
   if (!hits.length) {
@@ -216,7 +287,7 @@ async function onText(env, chat, text) {
   }
   // The AI answer only for a real question (two words or more, or a question).
   let g = { answer: '', used: [] };
-  if ((env.GEMINI_KEY || env.AI) && (isQuestion(text) || norm(text).split(' ').length >= 2)) {
+  if ((env.GEMINI_KEY || env.AI) && (it.kind === 'question' || isQuestion(text))) {
     await tg(env, 'sendChatAction', { chat_id: chat, action: 'typing' });
     g = await gather(env, text, hits);
   }
@@ -626,11 +697,17 @@ async function gather(env, q, hits) {
     '- لا تضف حكماً أو معلومة أو دليلاً من عندك. انقل الآيات والأحاديث بلفظها الصحيح المعروف إن ذكرها الشيخ.\n' +
     '- ضع في آخر كل فقرة رقم المقطع الذي أخذتها منه بين قوسين مثل [2].\n' +
     '- لا تنسب كلام الشيخ إلى النبي ﷺ، ولا تنسب إلى النبي ﷺ إلا حديثاً نقله الشيخ.\n' +
-    '- إن كان كلام الشيخ في المقاطع لا يكفي لجواب تام فاكتب ما فيه باختصار، واختم بسطر: «وللتفصيل استمع إلى الدروس أدناه».\n' +
+    '- إن لم تجد في المقاطع كلاماً صريحاً واضحاً للشيخ في هذه المسألة نفسها، أو كانت المقاطع مضطربة لا يُفهم منها قوله، فلا تلخّص ولا تجمع أجزاء متفرقة، واكتب فقط: لا جواب\n' +
+    '- الخطأ في نسبة قول إلى الشيخ أسوأ من ترك الجواب؛ فإن شككت فاكتب: لا جواب\n' +
+    '- إن كان في كلامه ما يكفي لبعض الجواب فاكتبه، واختم بسطر: «وللتفصيل استمع إلى الدروس أدناه».\n' +
     'السؤال: ' + q + '\nالمقاطع:\n' +
     top.map((h, i) => `[${i + 1}] ${h.title}${h.at >= 0 ? ' (الدقيقة ' + clock(h.at) + ')' : ''}:\n${texts[i]}`).join('\n\n'), 1400);
   const answer = t.trim();
-  if (!answer || /^\**لا جواب/.test(answer)) return { answer: '', used: [] };
+  // «لا جواب», even after «الخلاصة:», or an answer that points to no passage: no answer.
+  const head = answer.replace(/[*#\s]/g, '').replace(/^الخلاصة:?/, '').slice(0, 20);
+  if (!answer || /^لاجواب/.test(head) || /لا جواب/.test(answer.slice(0, 60)) || !/\[\d+\]/.test(answer) || answer.length < 60) {
+    return { answer: '', used: [] };
+  }
   const used = [...new Set((answer.match(/\[(\d+)\]/g) || []).map(x => parseInt(x.slice(1), 10) - 1))]
     .filter(i => i >= 0 && i < top.length);
   return { answer, used };
@@ -674,6 +751,7 @@ async function update(env, u) {
     await tg(env, 'answerCallbackQuery', { callback_query_id: c.id });
     const chat = c.message.chat.id;
     const [op, a, b] = String(c.data || '').split('|');
+    if (op === 'q') return onText(env, chat, String(c.data).slice(2), 'search');
     const n = parseInt(a, 10), at = parseInt(b, 10);
     if (!Number.isFinite(n)) return;
     const msg = c.message.message_id;
@@ -681,9 +759,11 @@ async function update(env, u) {
     if (op === 'A') return allSeries(env, chat, msg, n);
     if (op === 'T') return topic(env, chat, msg, n);
     if (op === 'S') return lessons(env, chat, msg, n, Number.isFinite(at) ? at : 0);
+    if (op === 'W') return say(env, chat, SHORT_BIO, [HOME]);
     if (op === 'g') {
       const m = (c.message.text || '').match(/«([^»]+)»/);
-      return m ? onText(env, chat, m[1].replace(/…$/, '')) : null;
+      const q = m ? m[1].replace(/…$/, '') : '';
+      return q ? onText(env, chat, q, 'search') : null;
     }
     if (op === 'o') return open(env, chat, n, Number.isFinite(at) ? at : -1);
     if (op === 'r') return read(env, chat, n, Number.isFinite(at) ? at : 0);
@@ -703,6 +783,12 @@ export default {
     }
     if (request.method === 'GET' && u.pathname === '/api/answer') {
       try { return await apiAnswer(env, u); } catch (e) { return json({ answer: '', results: [], error: String(e) }, 500); }
+    }
+    // A dry run of the bot's reply (no message is sent), for testing.
+    if (request.method === 'GET' && u.pathname === '/api/try') {
+      const out = [];
+      await onText({ ...env, OUT: out }, 0, (u.searchParams.get('q') || '').slice(0, 200));
+      return json({ out });
     }
     if (request.method !== 'POST') return new Response('ok');
     if (!env.HOOK || request.headers.get('x-telegram-bot-api-secret-token') !== env.HOOK) {
