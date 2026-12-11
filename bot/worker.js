@@ -197,7 +197,7 @@ const BIO = "بسم الله الرحمن الرحيم\n الحمد لله، و�
 async function aboutAnswer(env, q) {
   if (!env.GEMINI_KEY && !env.AI) return '';
   const t = await llm(env,
-    'هذه ترجمة الشيخ سلمان بن صالح العماد كتبها بنفسه. أجب عن سؤال السائل منها فقط، بالعربية الفصحى، بجواب قصير واضح (من سطر إلى ستة أسطر).\n' +
+    'هذه ترجمة الشيخ سلمان بن صالح العماد كتبها بنفسه. كلمة «الشيخ» في السؤال يُقصد بها الشيخ سلمان العماد نفسه، لا أحد مشايخه. أجب عن سؤال السائل منها فقط، بالعربية الفصحى، بجواب قصير واضح (من سطر إلى ستة أسطر).\n' +
     '- لا تضف أي معلومة ليست في الترجمة، ولا تخمّن.\n' +
     '- إن لم يكن الجواب في الترجمة فاكتب فقط: لا جواب\n' +
     '- اذكر المشايخ بأسمائهم كما في الترجمة، مع الدعاء لهم كما فيها (حفظه الله / رحمه الله).\n' +
@@ -269,7 +269,9 @@ async function onText(env, chat, text, forced) {
   }
   if (it.kind === 'bot') return say(env, chat, HELLO, [HOME]);
   if (it.kind === 'sheikh') {
-    const a = await aboutAnswer(env, text);
+    // «من الشيخ؟» and the like: the fixed introduction, never a guess.
+    const general = /^(من|مين|منو|وش|ايش)?\s*(هو)?\s*(الشيخ|سلمان|العماد|عرف(ني)?\s*بالشيخ|التعريف بالشيخ|نبذة عن الشيخ|ترجمة الشيخ)\s*(سلمان)?\s*(العماد)?$/.test(plain.replace(/[؟?!.،]/g, '').trim());
+    const a = general ? '' : await aboutAnswer(env, text);
     const body = a ? `👤 ${a}\n\n🌐 ترجمة الشيخ كاملة في موقعه: https://sh-salman.com` : SHORT_BIO;
     return say(env, chat, body, [[{ text: `🔎 ابحث عن «${cut(text, 24)}» في الدروس`, callback_data: findKey(text) }], HOME]);
   }
