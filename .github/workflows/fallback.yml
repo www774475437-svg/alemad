@@ -1,0 +1,33 @@
+name: Server watch (GitHub takes over only if the server stops)
+# The bots normally run on the Hetzner server. Every two hours this looks
+# whether their jobs are stuck waiting for the server. If they are, it
+# cancels the stuck ones and runs them here on GitHub instead, until the
+# server is back. While the server works, this does nothing.
+on:
+  schedule:
+    - cron: '37 */2 * * *'
+  workflow_dispatch:
+permissions:
+  actions: write
+concurrency:
+  group: server-watch
+  cancel-in-progress: false
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Look for jobs stuck waiting for the server
+        run: |
+          now=$(date -u +%s)
+          for wf in site.yml publish.yml stats.yml telegram.yml; do
+            stuck=$(gh api "repos/$REPO/actions/workflows/$wf/runs?status=queued&per_page=20" \
+              --jq "[.workflow_runs[] | select(($now - (.created_at|fromdateiso8601)) > 1200) | .id] | join(\" \")")
+            [ -z "$stuck" ] && { echo "$wf: fine"; continue; }
+            echo "$wf: waiting too long for the server -> runs on GitHub this time"
+            for id in $stuck; do gh api -X POST "repos/$REPO/actions/runs/$id/cancel" || true; done
+            gh api -X POST "repos/$REPO/actions/workflows/$wf/dispatches" -f ref=main -f "inputs[runner]=ubuntu-latest" || true
+          done

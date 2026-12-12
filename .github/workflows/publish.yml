@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: '*/30 * * * *'
   workflow_dispatch:
+    inputs:
+      runner:
+        description: where to run (empty = the Hetzner server)
+        type: string
+        default: ''
 concurrency:
   group: media-branch-publish
   cancel-in-progress: false
@@ -10,7 +15,7 @@ permissions:
   contents: write
 jobs:
   publish:
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner || 'self-hosted' }}
     steps:
       - name: Get the media branch (nothing to do while it does not exist)
         id: media

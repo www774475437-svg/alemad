@@ -8,6 +8,11 @@ on:
     - cron: '23 17 * * 5'
     - cron: '41 18 * * 5'
   workflow_dispatch:
+    inputs:
+      runner:
+        description: where to run (empty = the Hetzner server)
+        type: string
+        default: ''
 concurrency:
   group: media-branch-stats
   cancel-in-progress: false
@@ -15,7 +20,7 @@ permissions:
   contents: write
 jobs:
   stats:
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner || 'self-hosted' }}
     steps:
       - name: Get the media branch
         run: git clone --depth 1 --branch media "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" media

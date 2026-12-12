@@ -10,6 +10,11 @@ on:
     branches: [main]
     paths: ['tool/fetch_site.py', 'tool/fetch_posts.py', '.github/workflows/site.yml']
   workflow_dispatch:
+    inputs:
+      runner:
+        description: where to run (empty = the Hetzner server)
+        type: string
+        default: ''
 concurrency:
   group: site
   cancel-in-progress: false
@@ -18,7 +23,7 @@ permissions:
   actions: write
 jobs:
   site:
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner || 'self-hosted' }}
     timeout-minutes: 90
     env:
       REMOTE: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}
@@ -80,10 +85,10 @@ jobs:
             gh api -X POST "repos/$REPO/actions/workflows/bot.yml/dispatches" -f ref=main || true
           fi
           if [ "$UNSENT" != "0" ] && [ "$(busy telegram.yml)" = "0" ]; then
-            gh api -X POST "repos/$REPO/actions/workflows/telegram.yml/dispatches" -f ref=main
+            gh api -X POST "repos/$REPO/actions/workflows/telegram.yml/dispatches" -f ref=main -f "inputs[runner]=${{ inputs.runner }}"
           fi
       - name: Wait for the hour, then start the next check
         if: always()
         run: |
           sleep 3300
-          gh api -X POST "repos/$REPO/actions/workflows/site.yml/dispatches" -f ref=main
+          gh api -X POST "repos/$REPO/actions/workflows/site.yml/dispatches" -f ref=main -f "inputs[runner]=${{ inputs.runner }}"

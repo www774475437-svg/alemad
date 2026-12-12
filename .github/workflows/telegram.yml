@@ -1,6 +1,11 @@
 name: Send recordings and their texts to Telegram
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: where to run (empty = the Hetzner server)
+        type: string
+        default: ''
   push:
     branches: [main]
     paths:
@@ -14,7 +19,7 @@ permissions:
   actions: write
 jobs:
   send:
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner || 'self-hosted' }}
     timeout-minutes: 58
     steps:
       - uses: actions/checkout@v4
@@ -65,7 +70,7 @@ jobs:
         run: |
           BUSY=$(gh api "repos/${{ github.repository }}/actions/workflows/transcribe.yml/runs?per_page=5" --jq '[.workflow_runs[]|select(.status!="completed")]|length')
           if [ "$BUSY" != "0" ]; then
-            gh api -X POST "repos/${{ github.repository }}/actions/workflows/telegram.yml/dispatches" -f ref=main
+            gh api -X POST "repos/${{ github.repository }}/actions/workflows/telegram.yml/dispatches" -f ref=main -f "inputs[runner]=${{ inputs.runner }}"
           else
             # All is sent: the search bot learns the new recordings.
             gh api -X POST "repos/${{ github.repository }}/actions/workflows/bot.yml/dispatches" -f ref=main || true
