@@ -217,7 +217,7 @@ class _HomeTabState extends State<HomeTab> {
                 icon: Icons.android,
                 title: 'حمّل تطبيق «سلمان العماد»',
                 color: Color(0xFFB3261E),
-                subtitle: 'لأجهزة أندرويد — يعمل دون إنترنت',
+                subtitle: 'من جوجل بلاي — يعمل دون إنترنت',
                 url: AppConfig.apkUrl,
               ),
             ),

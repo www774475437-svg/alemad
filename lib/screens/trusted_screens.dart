@@ -802,7 +802,7 @@ class _TrustedFatwaScreenState extends State<TrustedFatwaScreen> {
                 style: TextButton.styleFrom(
                     foregroundColor: const Color(0xFFB3261E), visualDensity: VisualDensity.compact),
                 icon: const Icon(Icons.android, size: 18),
-                label: const Text('حمّل تطبيق أندرويد (APK) لاستعمال هذا البحث',
+                label: const Text('حمّل التطبيق من جوجل بلاي لاستعمال هذا البحث',
                     style: TextStyle(fontSize: 13, decoration: TextDecoration.underline)),
                 onPressed: () => openTurath(context, AppConfig.apkUrl),
               ),

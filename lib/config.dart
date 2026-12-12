@@ -6,11 +6,11 @@ class AppConfig {
   /// The website (GitHub Pages).
   static const siteUrl = 'https://www774475437-svg.github.io/alemad/';
 
-  /// Always points to the newest APK.
-  static const apkUrl = 'https://www774475437-svg.github.io/alemad/alemad.apk';
+  /// Store links.
+  static const playStoreUrl = 'https://play.google.com/store/apps/details?id=com.alemad.alemad';
 
-  /// Store links — fill in once the app is published there.
-  static const playStoreUrl = '';
+  /// التطبيق منشور في جوجل بلاي، فكل أزرار «تحميل التطبيق» تفتح صفحته هناك (لا ملف APK).
+  static const apkUrl = playStoreUrl;
   static const appStoreUrl = '';
 
   static const latestReleaseApi = 'https://api.github.com/repos/$owner/$repo/releases/latest';

@@ -494,12 +494,6 @@ class MoreTab extends StatelessWidget {
                 onTap: () => Navigator.of(context)
                     .push(MaterialPageRoute(builder: (_) => const BackupScreen())),
               ),
-              ListTile(
-                leading: const _IconBox(Icons.android),
-                title: const Text('تحميل التطبيق لأندرويد'),
-                trailing: const Icon(Icons.download),
-                onTap: () => openUrl(context, AppConfig.apkUrl),
-              ),
               if (AppConfig.playStoreUrl.isNotEmpty)
                 ListTile(
                   leading: const _IconBox(Icons.shop),

@@ -121,7 +121,7 @@ class QrScreen extends StatelessWidget {
 String shareAppText() => '📚 تطبيق «سلمان العماد»\n'
     'أجوبة ومقالات وكتب الشيخ سلمان بن صالح العماد حفظه الله\n\n'
     '🌐 الموقع:\n${AppConfig.siteUrl}\n\n'
-    '📱 تحميل التطبيق لأندرويد:\n${AppConfig.apkUrl}';
+    '📱 التطبيق في جوجل بلاي:\n${AppConfig.playStoreUrl}';
 
 /// Backup: export saved items/settings as text, import by pasting.
 class BackupScreen extends StatelessWidget {

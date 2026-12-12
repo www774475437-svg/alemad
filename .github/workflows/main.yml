@@ -185,11 +185,6 @@ jobs:
       - name: Privacy and account deletion pages (for Google Play)
         run: cp -r tool/web_pages/. build/web/
 
-      - name: The APK on our own domain (www774475437-svg.github.io/alemad/alemad.apk)
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release download --repo ${{ github.repository }} --pattern alemad.apk --dir build/web || echo "no release yet"
-
       - name: Publish website (gh-pages branch)
         uses: peaceiris/actions-gh-pages@v4
         with:
