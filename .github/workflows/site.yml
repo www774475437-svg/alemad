@@ -87,8 +87,11 @@ jobs:
           if [ "$UNSENT" != "0" ] && [ "$(busy telegram.yml)" = "0" ]; then
             gh api -X POST "repos/$REPO/actions/workflows/telegram.yml/dispatches" -f ref=main -f "inputs[runner]=${{ inputs.runner }}"
           fi
+      # On GitHub this job waits for the hour and starts the next check itself.
+      # On the Hetzner server it does not hold the server waiting: the hourly
+      # schedule starts the next check, so the other jobs are never blocked.
       - name: Wait for the hour, then start the next check
-        if: always()
+        if: always() && inputs.runner == 'ubuntu-latest'
         run: |
           sleep 3300
           gh api -X POST "repos/$REPO/actions/workflows/site.yml/dispatches" -f ref=main -f "inputs[runner]=${{ inputs.runner }}"

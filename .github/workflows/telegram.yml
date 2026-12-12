@@ -49,7 +49,9 @@ jobs:
           LIMIT: '30'
           GH_TOKEN: ${{ github.token }}
         run: |
-          END=$((SECONDS+2900))
+          # On the server: a short round (about 10 minutes) so other jobs are not kept waiting;
+          # the next round starts right after if texts are still being written.
+          if [ "${{ inputs.runner }}" = "ubuntu-latest" ]; then END=$((SECONDS+2900)); else END=$((SECONDS+600)); fi
           while [ $SECONDS -lt $END ]; do
             git -C ../tr pull -q --ff-only || true
             git -C ../site pull -q --ff-only || true
