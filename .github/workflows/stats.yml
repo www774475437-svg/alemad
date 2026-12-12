@@ -22,6 +22,8 @@ jobs:
   stats:
     runs-on: ${{ inputs.runner || 'self-hosted' }}
     steps:
+      - name: Clean the work folder (the server keeps files between runs)
+        run: find . -mindepth 1 -maxdepth 1 -exec rm -rf {} +
       - name: Get the media branch
         run: git clone --depth 1 --branch media "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" media
       - uses: actions/checkout@v4

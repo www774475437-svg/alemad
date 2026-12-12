@@ -30,6 +30,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
     steps:
+      - name: Clean the work folder (the server keeps files between runs)
+        run: find . -mindepth 1 -maxdepth 1 -exec rm -rf {} +
       - uses: actions/checkout@v4
         with:
           path: code
