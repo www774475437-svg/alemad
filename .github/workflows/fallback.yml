@@ -1,8 +1,9 @@
 name: Server watch (GitHub takes over only if the server stops)
 # The bots normally run on the Hetzner server. Every two hours this looks
-# whether their jobs are stuck waiting for the server. If they are, it
-# cancels the stuck ones and runs them here on GitHub instead, until the
-# server is back. While the server works, this does nothing.
+# whether the server has done any job lately. Only if it has not, and jobs
+# are stuck waiting for it, it cancels the stuck ones and runs them here on
+# GitHub instead, until the server is back. While the server works (even if
+# jobs wait in line behind a long one), this does nothing.
 on:
   schedule:
     - cron: '37 */2 * * *'
@@ -15,19 +16,31 @@ concurrency:
 jobs:
   watch:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
     steps:
-      - name: Look for jobs stuck waiting for the server
+      - name: Is the server alive?
+        id: alive
+        run: |
+          now=$(date -u +%s)
+          alive=0
+          for id in $(gh api "repos/$REPO/actions/runs?per_page=40" --jq ".workflow_runs[] | select(($now - (.updated_at|fromdateiso8601)) < 10800) | .id"); do
+            n=$(gh api "repos/$REPO/actions/runs/$id/jobs" --jq '[.jobs[] | select((.labels|index("self-hosted")) and (.runner_name // "") != "")] | length' 2>/dev/null || echo 0)
+            if [ "${n:-0}" -gt 0 ]; then alive=1; break; fi
+          done
+          echo "alive=$alive" >> "$GITHUB_OUTPUT"
+          [ "$alive" = 1 ] && echo "The server worked in the last 3 hours: nothing to do." || echo "The server did no job in the last 3 hours."
+      - name: If not, run the stuck jobs here
+        if: steps.alive.outputs.alive == '0'
         run: |
           now=$(date -u +%s)
           for wf in site.yml publish.yml stats.yml telegram.yml; do
             stuck=$(gh api "repos/$REPO/actions/workflows/$wf/runs?status=queued&per_page=20" \
               --jq "[.workflow_runs[] | select(($now - (.created_at|fromdateiso8601)) > 1200) | .id] | join(\" \")")
-            [ -z "$stuck" ] && { echo "$wf: fine"; continue; }
-            echo "$wf: waiting too long for the server -> runs on GitHub this time"
+            [ -z "$stuck" ] && { echo "$wf: nothing waiting"; continue; }
+            echo "$wf: the server seems down -> runs on GitHub this time"
             for id in $stuck; do gh api -X POST "repos/$REPO/actions/runs/$id/cancel" || true; done
             gh api -X POST "repos/$REPO/actions/workflows/$wf/dispatches" -f ref=main -f "inputs[runner]=ubuntu-latest" || true
           done
