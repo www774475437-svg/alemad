@@ -6,6 +6,10 @@ on:
     # Storing and writing out the recordings does not change the app.
     paths-ignore:
       - '.github/workflows/play.yml'
+      - '.github/workflows/shots.yml'
+      - '.github/workflows/appstore.yml'
+      - 'tool/shots/**'
+      - 'tool/appstore.py'
       - 'tool/play_upload.py'
       - 'tool/play_notes.txt'
       - 'tool/transcribe.py'
