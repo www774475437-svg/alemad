@@ -135,6 +135,10 @@ class _HomeTabState extends State<HomeTab> {
           const SliverToBoxAdapter(child: ContinueListeningCard()),
           // The sections of the sheikh's site, in its own order.
           const SliverToBoxAdapter(child: SiteSectionsGrid()),
+          // The mushaf and the verse of the day, right under the sections.
+          const SliverToBoxAdapter(
+              child: Padding(padding: EdgeInsets.fromLTRB(12, 16, 12, 0), child: _QuranPromo())),
+          const SliverToBoxAdapter(child: _DailyVerse()),
           if (_updateAt != null)
             SliverToBoxAdapter(
               child: _Banner(
@@ -221,16 +225,16 @@ class _HomeTabState extends State<HomeTab> {
                 url: AppConfig.apkUrl,
               ),
             ),
-          const SliverToBoxAdapter(child: SizedBox(height: 110)),
+          const SliverToBoxAdapter(child: SizedBox(height: 150)),
         ],
         ),
       ),
           // The sheikh's «+», on the other side from the «back to top» arrow.
-          const PositionedDirectional(bottom: 16, end: 16, child: ComposeFab()),
+          PositionedDirectional(bottom: 96 + MediaQuery.paddingOf(context).bottom, end: 16, child: const ComposeFab()),
           // Back to the top, once the reader has gone far down.
           if (_showTop)
             PositionedDirectional(
-              bottom: 16,
+              bottom: 96 + MediaQuery.paddingOf(context).bottom,
               start: 16,
               child: Material(
                 color: brandColor(context),
@@ -292,20 +296,19 @@ class _Header extends StatelessWidget {
                   ClipOval(child: AppLogo(size: 40)),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text('الشيخ سلمان العماد',
+                    // A clear, strong name (the old calligraphic one ran its letters together).
+                    child: Text('سلمان العماد',
+                        maxLines: 1,
                         style: TextStyle(
-                            fontFamily: 'Amiri', color: ink, fontSize: 26, fontWeight: FontWeight.bold)),
+                            fontFamily: kUiFont, color: ink, fontSize: 27, height: 1.25, fontWeight: FontWeight.w800)),
                   ),
-                  IconButton(
+                  GlassCircle(
                     tooltip: dark ? 'الوضع الفاتح' : 'الوضع الداكن',
-                    icon: Icon(dark ? Icons.wb_sunny_outlined : Icons.nightlight_outlined, color: ink),
-                    onPressed: () => repo.setThemeMode(dark ? ThemeMode.light : ThemeMode.dark),
+                    icon: dark ? Icons.wb_sunny_outlined : Icons.nightlight_outlined,
+                    onTap: () => repo.setThemeMode(dark ? ThemeMode.light : ThemeMode.dark),
                   ),
-                  IconButton(
-                    tooltip: 'المزيد',
-                    icon: Icon(Icons.menu, color: ink),
-                    onPressed: onOpenMore,
-                  ),
+                  const SizedBox(width: 8),
+                  GlassCircle(tooltip: 'المزيد', icon: Icons.menu_rounded, onTap: onOpenMore),
                 ],
               ),
               const SizedBox(height: 6),
@@ -313,13 +316,14 @@ class _Header extends StatelessWidget {
                   style: TextStyle(color: soft, fontSize: 14.5, height: 1.7)),
               const SizedBox(height: 18),
               Material(
-                color: dark ? const Color(0xFF1E1E1E) : Colors.white,
-                elevation: 3,
-                shadowColor: Colors.black26,
-                borderRadius: BorderRadius.circular(18),
+                color: dark ? Colors.white.withValues(alpha: .08) : Colors.white.withValues(alpha: .78),
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(22),
+                    side: BorderSide(color: Colors.white.withValues(alpha: dark ? .14 : .95))),
                 child: InkWell(
                   onTap: onOpenSearch,
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(22),
                   child: Padding(
                     padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 8, 8),
                     child: Row(
@@ -332,8 +336,8 @@ class _Header extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
                           decoration: BoxDecoration(
-                            color: dark ? kGold : brandColor(context),
-                            borderRadius: BorderRadius.circular(14),
+                            gradient: LinearGradient(colors: [toneOf(0).$1, toneOf(0).$2]),
+                            borderRadius: BorderRadius.circular(16),
                           ),
                           child: Text('بحث',
                               style: TextStyle(
@@ -1368,33 +1372,37 @@ class _QuranPromo extends StatelessWidget {
         future: SharedPreferences.getInstance(),
         builder: (context, snap) {
           final page = snap.data?.safeInt('quranPage');
+          final (a, b) = toneOf(1);
           return Material(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(24),
             clipBehavior: Clip.antiAlias,
-            elevation: 1.5,
+            color: Colors.transparent,
             child: Ink(
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(24),
                 gradient: LinearGradient(
-                    begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFFD4AF5A), Color(0xFFB8913A)]),
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                    colors: [b.withValues(alpha: .30), a.withValues(alpha: .16), Pal.card(context)]),
+                border: Border.all(color: a.withValues(alpha: .25)),
               ),
               child: InkWell(
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const QuranScreen())),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Row(children: [
-                    const Icon(Icons.auto_stories_outlined, color: Color(0xFF1B1B1B), size: 34),
+                    const GradIcon(Icons.auto_stories_rounded, tone: 1, size: 52),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        const Text('المصحف',
-                            style: TextStyle(
-                                fontFamily: 'Tajawal', color: Color(0xFF1B1B1B), fontSize: 19, fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 2),
-                        Text(page == null ? 'مصحف المدينة برواية حفص، بلا إنترنت' : 'أكمل من صفحة $page',
-                            style: const TextStyle(color: Color(0xFF1B1B1B), fontSize: 13.5)),
+                        const Text('المصحف الشريف',
+                            style: TextStyle(fontFamily: kUiFont, fontSize: 19, fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 3),
+                        Text(page == null ? 'مصحف المدينة برواية حفص، يعمل بلا إنترنت' : 'أكمل القراءة من صفحة $page',
+                            style: TextStyle(color: Pal.muted(context), fontSize: 13.5)),
                       ]),
                     ),
-                    const Icon(Icons.chevron_left, color: Color(0xFF1B1B1B)),
+                    Icon(Icons.chevron_left_rounded, color: Pal.muted(context)),
                   ]),
                 ),
               ),

@@ -20,6 +20,10 @@ d["LSApplicationQueriesSchemes"] = ["https", "http", "tg", "whatsapp"]
 # links that open one answer inside the app: alemad://open/fatwa/<id>
 types = [t for t in d.get("CFBundleURLTypes", []) if "alemad" not in t.get("CFBundleURLSchemes", [])]
 types.append({"CFBundleTypeRole": "Viewer", "CFBundleURLName": "open", "CFBundleURLSchemes": ["alemad"]})
+# Google sign-in comes back to the app through its own address.
+IOS_CLIENT = "955256195911-r4bpdkv4ubblrl8hsu06b6jj5sfmhbhg"
+d["GIDClientID"] = IOS_CLIENT + ".apps.googleusercontent.com"
+types.append({"CFBundleTypeRole": "Editor", "CFBundleURLSchemes": ["com.googleusercontent.apps." + IOS_CLIENT]})
 d["CFBundleURLTypes"] = types
 d["FlutterDeepLinkingEnabled"] = True
 p.write_bytes(plistlib.dumps(d))
@@ -36,7 +40,8 @@ print("Podfile patched")
 # App Attest (Firebase App Check): lets the AI help know the request comes
 # from this very app.
 ent = Path("ios/Runner/Runner.entitlements")
-ent.write_bytes(plistlib.dumps({"com.apple.developer.devicecheck.appattest-environment": "production"}))
+ent.write_bytes(plistlib.dumps({"com.apple.developer.devicecheck.appattest-environment": "production",
+                                "com.apple.developer.applesignin": ["Default"]}))
 proj = Path("ios/Runner.xcodeproj/project.pbxproj")
 t = proj.read_text(encoding="utf-8")
 if "CODE_SIGN_ENTITLEMENTS" not in t:

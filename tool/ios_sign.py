@@ -77,6 +77,20 @@ def make():
         print('the app identifier %s is not registered in the Apple account' % BUNDLE)
         raise SystemExit(1)
 
+    # «الدخول بحساب Apple» needs this capability on the app identifier (once).
+    try:
+        caps = call('GET', '/bundleIds/%s/bundleIdCapabilities' % bundle[0]['id'])['data']
+        have = {c['attributes']['capabilityType'] for c in caps}
+        print('capabilities:', sorted(have), flush=True)
+        if 'APPLE_ID_AUTH' not in have:
+            call('POST', '/bundleIdCapabilities', {'data': {'type': 'bundleIdCapabilities', 'attributes': {
+                'capabilityType': 'APPLE_ID_AUTH',
+                'settings': [{'key': 'APPLE_ID_AUTH_APP_CONSENT', 'options': [{'key': 'PRIMARY_APP_CONSENT'}]}]},
+                'relationships': {'bundleId': {'data': {'type': 'bundleIds', 'id': bundle[0]['id']}}}}})
+            print('Sign in with Apple turned on', flush=True)
+    except (SystemExit, Exception) as e:
+        print('capability check failed:', e, flush=True)
+
     name = 'alemad build %s' % os.environ.get('GITHUB_RUN_NUMBER', int(time.time()))
     prof = call('POST', '/profiles', {'data': {'type': 'profiles', 'attributes': {
         'name': name, 'profileType': 'IOS_APP_STORE'}, 'relationships': {

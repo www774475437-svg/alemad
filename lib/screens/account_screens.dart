@@ -236,6 +236,19 @@ class _EmailAuthFormState extends State<_EmailAuthForm> {
               style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
           onPressed: () => _run(cloud.signIn),
         ),
+        if (Cloud.isApple) ...[
+          const SizedBox(height: 10),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(52),
+              backgroundColor: Colors.black,
+              foregroundColor: Colors.white,
+            ),
+            icon: const Icon(Icons.apple, size: 26),
+            label: const Text('الدخول بحساب Apple', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+            onPressed: () => _run(cloud.signInWithApple),
+          ),
+        ],
       ],
     );
   }

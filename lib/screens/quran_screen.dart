@@ -384,13 +384,27 @@ class _QuranScreenState extends State<QuranScreen> {
       appBar: _full
           ? null
           : AppBar(
-        title: Text('سورة ${q.names[surah - 1]}', style: const TextStyle(fontFamily: 'Amiri', fontSize: 20)),
+        title: Text('سورة ${q.names[surah - 1]}',
+            style: const TextStyle(fontFamily: kUiFont, fontSize: 19, fontWeight: FontWeight.w800)),
+        // Three tidy crystal buttons; the rest in one small crystal menu.
         actions: [
-          IconButton(tooltip: 'إعدادات المصحف', icon: const Icon(Icons.tune), onPressed: _settings),
-          IconButton(tooltip: 'بحث في المصحف', icon: const Icon(Icons.search), onPressed: _openSearch),
-          IconButton(tooltip: 'العلامات', icon: const Icon(Icons.bookmarks_outlined), onPressed: _openMarks),
-          IconButton(tooltip: 'الفهرس', icon: const Icon(Icons.format_list_bulleted), onPressed: _openIndex),
-          IconButton(tooltip: 'حفظي', icon: const Icon(Icons.psychology_outlined), onPressed: _openHifz),
+          GlassCircle(tooltip: 'الفهرس', icon: Icons.format_list_bulleted_rounded, size: 38, onTap: _openIndex),
+          const SizedBox(width: 6),
+          GlassCircle(tooltip: 'بحث في المصحف', icon: Icons.search_rounded, size: 38, onTap: _openSearch),
+          const SizedBox(width: 6),
+          PopupMenuButton<int>(
+            tooltip: 'المزيد',
+            padding: EdgeInsets.zero,
+            position: PopupMenuPosition.under,
+            onSelected: (v) => [_openMarks, _openHifz, _settings][v](),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 0, child: ListTile(leading: Icon(Icons.bookmarks_outlined), title: Text('العلامات'))),
+              PopupMenuItem(value: 1, child: ListTile(leading: Icon(Icons.psychology_outlined), title: Text('حفظي'))),
+              PopupMenuItem(value: 2, child: ListTile(leading: Icon(Icons.tune_rounded), title: Text('إعدادات المصحف'))),
+            ],
+            child: IgnorePointer(child: GlassCircle(icon: Icons.more_horiz_rounded, size: 38, onTap: () {})),
+          ),
+          const SizedBox(width: 10),
         ],
       ),
       body: Column(

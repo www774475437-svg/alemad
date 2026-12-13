@@ -210,7 +210,8 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
                   duration: const Duration(milliseconds: 260),
                   curve: Curves.easeOut,
                   // pages end above the bar, so it never covers their last lines
-                  padding: EdgeInsets.only(bottom: keyboard ? 0 : barH + 14 + bottom),
+                  // The home page runs under the crystal bar (it ends with room for it).
+                  padding: EdgeInsets.only(bottom: keyboard || ids[index] == 'home' ? 0 : barH + 14 + bottom),
                   child: Column(children: [
                     Expanded(
                       child: IndexedStack(

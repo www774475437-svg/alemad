@@ -312,267 +312,21 @@ class MoreTab extends StatelessWidget {
                 onTap: () => openUrl(context, repo.developerUrl),
               ),
             ]),
-            const _Group('الإعدادات'),
-            _Section(children: [
-              if (!kIsWeb && (Cloud.instance.sunanOn || Cloud.instance.isAdmin))
-                ListTile(
-                  leading: const _IconBox(Icons.notifications_active_outlined),
-                  title: const Text('تذكيرات السنن'),
-                  subtitle: const Text('الكهف يوم الجمعة، وصيام الاثنين والخميس والأيام البيض'),
-                  trailing: const Icon(Icons.chevron_left),
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SunanScreen())),
-                ),
-              ListTile(
-                leading: const _IconBox(Icons.mosque_outlined),
-                title: const Text('مواقيت الصلاة والقبلة'),
-                trailing: const Icon(Icons.chevron_left),
-                onTap: () => openPrayer(context),
-              ),
-              ListTile(
-                leading: const _IconBox(Icons.palette_outlined),
-                title: const Text('شعار التطبيق'),
-                subtitle: const Text('اختر الشعار الذي يظهر في التطبيق وعلى شاشة الجوال'),
-                trailing: ClipRRect(borderRadius: BorderRadius.circular(8), child: const AppLogo(size: 36)),
-                onTap: () => showModalBottomSheet(context: context, showDragHandle: true, builder: (_) => const _LogoPicker()),
-              ),
-              if (!kIsWeb) ...[
-                SwitchListTile(
-                  secondary: const _IconBox(Icons.notifications_active_outlined),
-                  title: const Text('تنبيه «جواب اليوم»'),
-                  value: repo.dailyNotification,
-                  onChanged: (v) {
-                    repo.setDailyNotification(v);
-                    DailyNotifications.setEnabled(v,
-                        hour: repo.notifyHour, minute: repo.notifyMinute);
-                  },
-                ),
-                ListTile(
-                  leading: const _IconBox(Icons.schedule),
-                  title: const Text('وقت التنبيه'),
-                  enabled: repo.dailyNotification,
-                  trailing: Text(
-                    TimeOfDay(hour: repo.notifyHour, minute: repo.notifyMinute).format(context),
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  onTap: () async {
-                    final t = await showTimePicker(
-                      context: context,
-                      initialTime: TimeOfDay(hour: repo.notifyHour, minute: repo.notifyMinute),
-                    );
-                    if (t == null) return;
-                    repo.setNotifyTime(t.hour, t.minute);
-                    DailyNotifications.setEnabled(true, hour: t.hour, minute: t.minute);
-                  },
-                ),
-              ],
-              ListTile(
-                leading: const _IconBox(Icons.palette_outlined),
-                title: const Text('ألوان التطبيق'),
-                trailing: DropdownButton<String>(
-                  value: repo.palette,
-                  underline: const SizedBox(),
-                  onChanged: (p) => repo.setPalette(p ?? 'teal'),
-                  items: const [
-                    DropdownMenuItem(value: 'teal', child: Text('عنّابي وذهبي')),
-                    DropdownMenuItem(value: 'green', child: Text('كحلي وذهبي')),
-                    DropdownMenuItem(value: 'black', child: Text('أسود وذهبي')),
-                    DropdownMenuItem(value: 'paper', child: Text('ورقي هادئ')),
-                  ],
-                ),
-              ),
-              ListTile(
-                leading: const _IconBox(Icons.font_download_outlined),
-                title: const Text('نوع الخط'),
-                trailing: DropdownButton<String>(
-                  value: repo.fontFamily,
-                  underline: const SizedBox(),
-                  onChanged: (f) => repo.setFontFamily(f ?? ''),
-                  items: const [
-                    DropdownMenuItem(value: 'Amiri', child: Text('أميري', style: TextStyle(fontFamily: 'Amiri'))),
-                    DropdownMenuItem(value: 'Tajawal', child: Text('تجوّل (واضح)', style: TextStyle(fontFamily: 'Tajawal'))),
-                    DropdownMenuItem(value: 'ReemKufi', child: Text('ريم كوفي', style: TextStyle(fontFamily: 'ReemKufi'))),
-                    DropdownMenuItem(value: '', child: Text('خط الجهاز')),
-                  ],
-                ),
-              ),
-              ListTile(
-                leading: const _IconBox(Icons.dark_mode_outlined),
-                title: const Text('المظهر'),
-                // One menu: 3 = dark after sunset, light by day.
-                trailing: DropdownButton<int>(
-                  value: repo.autoNight ? 3 : repo.themeMode.index,
-                  underline: const SizedBox(),
-                  onChanged: (v) {
-                    if (v == 3) {
-                      repo.setAutoNight(true);
-                    } else {
-                      repo.setAutoNight(false);
-                      repo.setThemeMode(ThemeMode.values[v ?? 0]);
-                    }
-                  },
-                  items: [
-                    DropdownMenuItem(value: ThemeMode.system.index, child: const Text('حسب الجهاز')),
-                    DropdownMenuItem(value: ThemeMode.light.index, child: const Text('فاتح')),
-                    DropdownMenuItem(value: ThemeMode.dark.index, child: const Text('داكن')),
-                    const DropdownMenuItem(value: 3, child: Text('داكن بعد المغرب')),
-                  ],
-                ),
-              ),
-              SwitchListTile(
-                secondary: const _IconBox(Icons.elderly_outlined),
-                title: const Text('الوضع السهل'),
-                subtitle: const Text('خط أكبر وأزرار أوسع، أريح لكبار السن'),
-                value: repo.easyMode,
-                onChanged: repo.setEasyMode,
-              ),
-              ListTile(
-                leading: const _IconBox(Icons.widgets_outlined),
-                title: const Text('ويدجت الشاشة الرئيسية'),
-                subtitle: const Text('جواب اليوم، ذِكر، قراءتي، سؤال اليوم، المواقيت'),
-                trailing: const Icon(Icons.chevron_left),
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WidgetsScreen())),
-              ),
-              SwitchListTile(
-                secondary: const _IconBox(Icons.text_increase),
-                title: const Text('الخط الكبير'),
-                subtitle: const Text('لمن يحتاج خطاً أوضح'),
-                value: repo.fontScale >= 1.3,
-                onChanged: (v) {
-                  repo.setFontScale(v ? 1.35 : 1.0);
-                  repo.saveReadingScale(v ? 1.3 : 1.0);
-                },
-              ),
-              ListTile(
-                leading: const _IconBox(Icons.local_fire_department_outlined),
-                title: const Text('الوِرد اليومي من الأجوبة'),
-                trailing: DropdownButton<int>(
-                  value: const [0, 1, 3, 5, 10].contains(repo.wirdTarget) ? repo.wirdTarget : 0,
-                  underline: const SizedBox(),
-                  onChanged: (n) => repo.setWirdTarget(n ?? 0),
-                  items: const [
-                    DropdownMenuItem(value: 0, child: Text('بدون')),
-                    DropdownMenuItem(value: 1, child: Text('جواب')),
-                    DropdownMenuItem(value: 3, child: Text('3 أجوبة')),
-                    DropdownMenuItem(value: 5, child: Text('5 أجوبة')),
-                    DropdownMenuItem(value: 10, child: Text('10 أجوبة')),
-                  ],
-                ),
-              ),
-              ListTile(
-                leading: const _IconBox(Icons.format_size),
-                title: const Text('حجم الخط'),
-                subtitle: Slider(
-                  value: repo.fontScale,
-                  min: 0.85,
-                  max: 1.5,
-                  divisions: 13,
-                  onChanged: repo.setFontScale,
-                ),
-              ),
-            ]),
-            const _Group('التطبيق والموقع'),
-            _Section(children: [
-              if (!kIsWeb)
-                ListTile(
-                  leading: const _IconBox(Icons.download_for_offline_outlined),
-                  title: const Text('حمّل كل الكتب للقراءة بلا إنترنت'),
-                  subtitle: const Text('الأجوبة محفوظة في التطبيق أصلاً'),
-                  trailing: const Icon(Icons.chevron_left),
-                  onTap: () => showDialog(context: context, barrierDismissible: false, builder: (_) => const _DownloadAll()),
-                ),
-              ListTile(
-                leading: const _IconBox(Icons.qr_code_2),
-                title: const Text('رمز الموقع (QR) ونشر التطبيق'),
-                trailing: const Icon(Icons.chevron_left),
-                onTap: () => Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => const QrScreen())),
-              ),
-              ListTile(
-                leading: const _IconBox(Icons.backup_outlined),
-                title: const Text('النسخة الاحتياطية'),
-                trailing: const Icon(Icons.chevron_left),
-                onTap: () => Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => const BackupScreen())),
-              ),
-              if (AppConfig.playStoreUrl.isNotEmpty)
-                ListTile(
-                  leading: const _IconBox(Icons.shop),
-                  title: const Text('جوجل بلاي'),
-                  onTap: () => openUrl(context, AppConfig.playStoreUrl),
-                ),
-              if (AppConfig.appStoreUrl.isNotEmpty)
-                ListTile(
-                  leading: const _IconBox(Icons.apple),
-                  title: const Text('آبل ستور'),
-                  onTap: () => openUrl(context, AppConfig.appStoreUrl),
-                ),
-              ListTile(
-                leading: const _IconBox(Icons.language),
-                title: const Text('موقع التطبيق'),
-                subtitle: const Text(AppConfig.siteUrl, textDirection: TextDirection.ltr),
-                onTap: () => openUrl(context, AppConfig.siteUrl),
-              ),
-            ]),
-            const _Group('عن التطبيق'),
+            const _Group('الإعدادات وعن التطبيق'),
             _Section(children: [
               ListTile(
-                leading: const _IconBox(Icons.lightbulb_outline),
-                title: const Text('اقتراح للمطوّر'),
-                subtitle: const Text('فكرة أو ملاحظة تحسّن التطبيق'),
+                leading: const _IconBox(Icons.settings_rounded),
+                title: const Text('الإعدادات'),
+                subtitle: const Text('المظهر والخط، التنبيهات، التخزين والنسخ الاحتياطي'),
                 trailing: const Icon(Icons.chevron_left),
-                onTap: () async {
-                  final c = TextEditingController();
-                  final text = await showDialog<String>(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: const Text('اقتراح للمطوّر'),
-                      content: TextField(
-                        controller: c,
-                        autofocus: true,
-                        maxLines: 5,
-                        maxLength: 1500,
-                        decoration: const InputDecoration(
-                            hintText: 'اكتب اقتراحك أو ملاحظتك', border: OutlineInputBorder()),
-                      ),
-                      actions: [
-                        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
-                        FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('إرسال')),
-                      ],
-                    ),
-                  );
-                  if (text == null || text.trim().length < 3) return;
-                  final err = await Cloud.instance.suggest(text);
-                  if (!context.mounted) return;
-                  ScaffoldMessenger.of(context)
-                      .showSnackBar(SnackBar(content: Text(err ?? 'وصل اقتراحك، جزاك الله خيراً')));
-                },
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AppSettingsScreen())),
               ),
               ListTile(
-                leading: const _IconBox(Icons.new_releases_outlined),
-                title: const Text('ما الجديد'),
+                leading: const _IconBox(Icons.info_outline_rounded),
+                title: const Text('عن التطبيق'),
+                subtitle: const Text('ما الجديد، اقتراح للمطوّر، سياسة الخصوصية'),
                 trailing: const Icon(Icons.chevron_left),
-                onTap: () => Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => const WhatsNewScreen())),
-              ),
-              ListTile(
-                leading: const _IconBox(Icons.privacy_tip_outlined),
-                title: const Text('سياسة الخصوصية'),
-                trailing: const Icon(Icons.chevron_left),
-                onTap: () => Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => const PrivacyScreen())),
-              ),
-            ]),
-            const SizedBox(height: 8),
-            const _Section(children: [
-              Padding(
-                padding: EdgeInsets.all(16),
-                child: Text(
-                  'تطبيق «سلمان العماد» يجمع أجوبة ومقالات وكتب ورسائل الشيخ '
-                  'سلمان بن صالح العماد حفظه الله، '
-                  'مرتّبة على الأبواب مع البحث بالموضوع.\n\n'
-                  'الإصدار ${AppConfig.version} (${AppConfig.buildNumber})',
-                  style: TextStyle(height: 1.8),
-                ),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AboutAppScreen())),
               ),
             ]),
             const SizedBox(height: 24),
@@ -806,14 +560,7 @@ class _IconBox extends StatelessWidget {
   const _IconBox(this.icon);
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(6),
-        decoration: BoxDecoration(
-          color: brandColor(context),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Icon(icon, color: kGold, size: 20),
-      );
+  Widget build(BuildContext context) => GradIcon(icon, tone: icon.codePoint % 8, size: 32, circle: false);
 }
 
 
@@ -987,4 +734,303 @@ class _MiniCard extends StatelessWidget {
         ),
         ),
       );
+}
+
+class AppSettingsScreen extends StatelessWidget {
+  const AppSettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final repo = Repository.instance;
+    return Scaffold(
+      appBar: AppBar(title: const Text('الإعدادات')),
+      body: ListenableBuilder(
+        listenable: Listenable.merge([repo, Cloud.instance]),
+        builder: (context, _) => ListView(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          children: [
+            const _Group('المظهر والتنبيهات'),
+            _Section(children: [
+              if (!kIsWeb && (Cloud.instance.sunanOn || Cloud.instance.isAdmin))
+                ListTile(
+                  leading: const _IconBox(Icons.notifications_active_outlined),
+                  title: const Text('تذكيرات السنن'),
+                  subtitle: const Text('الكهف يوم الجمعة، وصيام الاثنين والخميس والأيام البيض'),
+                  trailing: const Icon(Icons.chevron_left),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SunanScreen())),
+                ),
+              ListTile(
+                leading: const _IconBox(Icons.mosque_outlined),
+                title: const Text('مواقيت الصلاة والقبلة'),
+                trailing: const Icon(Icons.chevron_left),
+                onTap: () => openPrayer(context),
+              ),
+              ListTile(
+                leading: const _IconBox(Icons.palette_outlined),
+                title: const Text('شعار التطبيق'),
+                subtitle: const Text('اختر الشعار الذي يظهر في التطبيق وعلى شاشة الجوال'),
+                trailing: ClipRRect(borderRadius: BorderRadius.circular(8), child: const AppLogo(size: 36)),
+                onTap: () => showModalBottomSheet(context: context, showDragHandle: true, builder: (_) => const _LogoPicker()),
+              ),
+              if (!kIsWeb) ...[
+                SwitchListTile(
+                  secondary: const _IconBox(Icons.notifications_active_outlined),
+                  title: const Text('تنبيه «جواب اليوم»'),
+                  value: repo.dailyNotification,
+                  onChanged: (v) {
+                    repo.setDailyNotification(v);
+                    DailyNotifications.setEnabled(v,
+                        hour: repo.notifyHour, minute: repo.notifyMinute);
+                  },
+                ),
+                ListTile(
+                  leading: const _IconBox(Icons.schedule),
+                  title: const Text('وقت التنبيه'),
+                  enabled: repo.dailyNotification,
+                  trailing: Text(
+                    TimeOfDay(hour: repo.notifyHour, minute: repo.notifyMinute).format(context),
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  onTap: () async {
+                    final t = await showTimePicker(
+                      context: context,
+                      initialTime: TimeOfDay(hour: repo.notifyHour, minute: repo.notifyMinute),
+                    );
+                    if (t == null) return;
+                    repo.setNotifyTime(t.hour, t.minute);
+                    DailyNotifications.setEnabled(true, hour: t.hour, minute: t.minute);
+                  },
+                ),
+              ],
+              ListTile(
+                leading: const _IconBox(Icons.palette_outlined),
+                title: const Text('ألوان التطبيق'),
+                trailing: DropdownButton<String>(
+                  value: repo.palette,
+                  underline: const SizedBox(),
+                  onChanged: (p) => repo.setPalette(p ?? 'teal'),
+                  items: const [
+                    DropdownMenuItem(value: 'teal', child: Text('عنّابي وذهبي')),
+                    DropdownMenuItem(value: 'green', child: Text('كحلي وذهبي')),
+                    DropdownMenuItem(value: 'black', child: Text('أسود وذهبي')),
+                    DropdownMenuItem(value: 'paper', child: Text('ورقي هادئ')),
+                  ],
+                ),
+              ),
+              ListTile(
+                leading: const _IconBox(Icons.font_download_outlined),
+                title: const Text('نوع الخط'),
+                trailing: DropdownButton<String>(
+                  value: repo.fontFamily,
+                  underline: const SizedBox(),
+                  onChanged: (f) => repo.setFontFamily(f ?? ''),
+                  items: const [
+                    DropdownMenuItem(value: 'Amiri', child: Text('أميري', style: TextStyle(fontFamily: 'Amiri'))),
+                    DropdownMenuItem(value: 'Tajawal', child: Text('تجوّل (واضح)', style: TextStyle(fontFamily: 'Tajawal'))),
+                    DropdownMenuItem(value: 'ReemKufi', child: Text('ريم كوفي', style: TextStyle(fontFamily: 'ReemKufi'))),
+                    DropdownMenuItem(value: '', child: Text('خط الجهاز')),
+                  ],
+                ),
+              ),
+              ListTile(
+                leading: const _IconBox(Icons.dark_mode_outlined),
+                title: const Text('المظهر'),
+                // One menu: 3 = dark after sunset, light by day.
+                trailing: DropdownButton<int>(
+                  value: repo.autoNight ? 3 : repo.themeMode.index,
+                  underline: const SizedBox(),
+                  onChanged: (v) {
+                    if (v == 3) {
+                      repo.setAutoNight(true);
+                    } else {
+                      repo.setAutoNight(false);
+                      repo.setThemeMode(ThemeMode.values[v ?? 0]);
+                    }
+                  },
+                  items: [
+                    DropdownMenuItem(value: ThemeMode.system.index, child: const Text('حسب الجهاز')),
+                    DropdownMenuItem(value: ThemeMode.light.index, child: const Text('فاتح')),
+                    DropdownMenuItem(value: ThemeMode.dark.index, child: const Text('داكن')),
+                    const DropdownMenuItem(value: 3, child: Text('داكن بعد المغرب')),
+                  ],
+                ),
+              ),
+              SwitchListTile(
+                secondary: const _IconBox(Icons.elderly_outlined),
+                title: const Text('الوضع السهل'),
+                subtitle: const Text('خط أكبر وأزرار أوسع، أريح لكبار السن'),
+                value: repo.easyMode,
+                onChanged: repo.setEasyMode,
+              ),
+              ListTile(
+                leading: const _IconBox(Icons.widgets_outlined),
+                title: const Text('ويدجت الشاشة الرئيسية'),
+                subtitle: const Text('جواب اليوم، ذِكر، قراءتي، سؤال اليوم، المواقيت'),
+                trailing: const Icon(Icons.chevron_left),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WidgetsScreen())),
+              ),
+              SwitchListTile(
+                secondary: const _IconBox(Icons.text_increase),
+                title: const Text('الخط الكبير'),
+                subtitle: const Text('لمن يحتاج خطاً أوضح'),
+                value: repo.fontScale >= 1.3,
+                onChanged: (v) {
+                  repo.setFontScale(v ? 1.35 : 1.0);
+                  repo.saveReadingScale(v ? 1.3 : 1.0);
+                },
+              ),
+              ListTile(
+                leading: const _IconBox(Icons.local_fire_department_outlined),
+                title: const Text('الوِرد اليومي من الأجوبة'),
+                trailing: DropdownButton<int>(
+                  value: const [0, 1, 3, 5, 10].contains(repo.wirdTarget) ? repo.wirdTarget : 0,
+                  underline: const SizedBox(),
+                  onChanged: (n) => repo.setWirdTarget(n ?? 0),
+                  items: const [
+                    DropdownMenuItem(value: 0, child: Text('بدون')),
+                    DropdownMenuItem(value: 1, child: Text('جواب')),
+                    DropdownMenuItem(value: 3, child: Text('3 أجوبة')),
+                    DropdownMenuItem(value: 5, child: Text('5 أجوبة')),
+                    DropdownMenuItem(value: 10, child: Text('10 أجوبة')),
+                  ],
+                ),
+              ),
+              ListTile(
+                leading: const _IconBox(Icons.format_size),
+                title: const Text('حجم الخط'),
+                subtitle: Slider(
+                  value: repo.fontScale,
+                  min: 0.85,
+                  max: 1.5,
+                  divisions: 13,
+                  onChanged: repo.setFontScale,
+                ),
+              ),
+            ]),
+            const _Group('التخزين والنشر'),
+            _Section(children: [
+              if (!kIsWeb)
+                ListTile(
+                  leading: const _IconBox(Icons.download_for_offline_outlined),
+                  title: const Text('حمّل كل الكتب للقراءة بلا إنترنت'),
+                  subtitle: const Text('الأجوبة محفوظة في التطبيق أصلاً'),
+                  trailing: const Icon(Icons.chevron_left),
+                  onTap: () => showDialog(context: context, barrierDismissible: false, builder: (_) => const _DownloadAll()),
+                ),
+              ListTile(
+                leading: const _IconBox(Icons.qr_code_2),
+                title: const Text('انشر التطبيق (رمز QR)'),
+                trailing: const Icon(Icons.chevron_left),
+                onTap: () => Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => const QrScreen())),
+              ),
+              ListTile(
+                leading: const _IconBox(Icons.backup_outlined),
+                title: const Text('النسخة الاحتياطية'),
+                trailing: const Icon(Icons.chevron_left),
+                onTap: () => Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => const BackupScreen())),
+              ),
+              if (AppConfig.playStoreUrl.isNotEmpty)
+                ListTile(
+                  leading: const _IconBox(Icons.shop),
+                  title: const Text('جوجل بلاي'),
+                  onTap: () => openUrl(context, AppConfig.playStoreUrl),
+                ),
+              if (AppConfig.appStoreUrl.isNotEmpty)
+                ListTile(
+                  leading: const _IconBox(Icons.apple),
+                  title: const Text('آبل ستور'),
+                  onTap: () => openUrl(context, AppConfig.appStoreUrl),
+                ),
+            ]),
+            const SizedBox(height: 32),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class AboutAppScreen extends StatelessWidget {
+  const AboutAppScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final repo = Repository.instance;
+    return Scaffold(
+      appBar: AppBar(title: const Text('عن التطبيق')),
+      body: ListenableBuilder(
+        listenable: Listenable.merge([repo, Cloud.instance]),
+        builder: (context, _) => ListView(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          children: [
+            const _Group('عن التطبيق'),
+            _Section(children: [
+              ListTile(
+                leading: const _IconBox(Icons.lightbulb_outline),
+                title: const Text('اقتراح للمطوّر'),
+                subtitle: const Text('فكرة أو ملاحظة تحسّن التطبيق'),
+                trailing: const Icon(Icons.chevron_left),
+                onTap: () async {
+                  final c = TextEditingController();
+                  final text = await showDialog<String>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: const Text('اقتراح للمطوّر'),
+                      content: TextField(
+                        controller: c,
+                        autofocus: true,
+                        maxLines: 5,
+                        maxLength: 1500,
+                        decoration: const InputDecoration(
+                            hintText: 'اكتب اقتراحك أو ملاحظتك', border: OutlineInputBorder()),
+                      ),
+                      actions: [
+                        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+                        FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('إرسال')),
+                      ],
+                    ),
+                  );
+                  if (text == null || text.trim().length < 3) return;
+                  final err = await Cloud.instance.suggest(text);
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context)
+                      .showSnackBar(SnackBar(content: Text(err ?? 'وصل اقتراحك، جزاك الله خيراً')));
+                },
+              ),
+              ListTile(
+                leading: const _IconBox(Icons.new_releases_outlined),
+                title: const Text('ما الجديد'),
+                trailing: const Icon(Icons.chevron_left),
+                onTap: () => Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => const WhatsNewScreen())),
+              ),
+              ListTile(
+                leading: const _IconBox(Icons.privacy_tip_outlined),
+                title: const Text('سياسة الخصوصية'),
+                trailing: const Icon(Icons.chevron_left),
+                onTap: () => Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => const PrivacyScreen())),
+              ),
+            ]),
+            const SizedBox(height: 8),
+            const _Section(children: [
+              Padding(
+                padding: EdgeInsets.all(16),
+                child: Text(
+                  'تطبيق «سلمان العماد» يجمع أجوبة ومقالات وكتب ورسائل الشيخ '
+                  'سلمان بن صالح العماد حفظه الله، '
+                  'مرتّبة على الأبواب مع البحث بالموضوع.\n\n'
+                  'الإصدار ${AppConfig.version} (${AppConfig.buildNumber})',
+                  style: TextStyle(height: 1.8),
+                ),
+              ),
+            ]),
+            const SizedBox(height: 32),
+          ],
+        ),
+      ),
+    );
+  }
 }

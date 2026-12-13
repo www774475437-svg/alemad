@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:ui' show ImageFilter;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/hijri.dart';
@@ -519,4 +520,112 @@ class _PressPulseState extends State<PressPulse> {
           child: widget.child,
         ),
       );
+}
+
+/// Rich, calm colour pairs for icons: each section has its own (no green).
+const kTones = <(Color, Color)>[
+  (Color(0xFF7A2430), Color(0xFFB94A57)), // maroon
+  (Color(0xFFA77A22), Color(0xFFE2B95B)), // gold
+  (Color(0xFF1D5F6B), Color(0xFF3B9AA6)), // teal
+  (Color(0xFF2B4F84), Color(0xFF5C8ED4)), // blue
+  (Color(0xFF5A3F94), Color(0xFF9478D2)), // violet
+  (Color(0xFFA0482A), Color(0xFFE08152)), // copper
+  (Color(0xFF3D4B60), Color(0xFF7387A3)), // slate
+  (Color(0xFF8A3D6E), Color(0xFFC771A6)), // plum
+];
+
+(Color, Color) toneOf(int i) => kTones[i.abs() % kTones.length];
+
+/// An icon on a soft gradient tile, with a light sheen at the top
+/// (the same on the home page, in «المزيد» and in the settings).
+class GradIcon extends StatelessWidget {
+  final IconData icon;
+  final int tone;
+  final double size;
+  final bool circle;
+  const GradIcon(this.icon, {super.key, this.tone = 0, this.size = 44, this.circle = true});
+
+  @override
+  Widget build(BuildContext context) {
+    final (a, b) = toneOf(tone);
+    final r = circle ? BorderRadius.circular(size) : BorderRadius.circular(size * .28);
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        borderRadius: r,
+        gradient: LinearGradient(begin: Alignment.bottomLeft, end: Alignment.topRight, colors: [a, b]),
+        boxShadow: [BoxShadow(color: a.withValues(alpha: .28), blurRadius: size * .28, offset: Offset(0, size * .1))],
+      ),
+      child: Stack(alignment: Alignment.center, children: [
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: size * .5,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.vertical(top: r.topLeft),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Colors.white.withValues(alpha: .28), Colors.white.withValues(alpha: 0)],
+              ),
+            ),
+          ),
+        ),
+        Icon(icon, color: Colors.white, size: size * .52),
+      ]),
+    );
+  }
+}
+
+/// A round crystal button (the same as the way back on every page).
+class GlassCircle extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onTap;
+  final String? tooltip;
+  final double size;
+  const GlassCircle({super.key, required this.icon, required this.onTap, this.tooltip, this.size = 42});
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final b = PressPulse(
+      depth: .86,
+      child: GestureDetector(
+        onTap: onTap,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(color: Colors.black.withValues(alpha: dark ? .3 : .10), blurRadius: 12, offset: const Offset(0, 3))
+            ],
+          ),
+          child: ClipOval(
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+              child: Container(
+                width: size,
+                height: size,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: dark
+                        ? [Colors.white.withValues(alpha: .18), Colors.white.withValues(alpha: .08)]
+                        : [Colors.white.withValues(alpha: .85), Colors.white.withValues(alpha: .58)],
+                  ),
+                  border: Border.all(color: Colors.white.withValues(alpha: dark ? .18 : .95)),
+                ),
+                child: Icon(icon, size: size * .52, color: dark ? Colors.white : const Color(0xFF1F1B14)),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    return tooltip == null ? b : Tooltip(message: tooltip!, child: b);
+  }
 }

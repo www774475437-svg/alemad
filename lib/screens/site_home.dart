@@ -128,28 +128,48 @@ class SiteSectionsGrid extends StatelessWidget {
               crossAxisSpacing: 10,
               childAspectRatio: 1.12,
               children: [
-                for (final it in items)
-                  Material(
-                    color: Pal.card(context),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(18), side: BorderSide(color: Pal.line(context))),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: () => _push(context, it.$3),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                          CircleAvatar(
-                              radius: 21,
-                              backgroundColor: kGold.withValues(alpha: .18),
-                              child: Icon(it.$1, color: kGoldChip, size: 24)),
-                          const SizedBox(height: 8),
-                          Text(it.$2,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(fontFamily: kUiFont, fontSize: 13, fontWeight: FontWeight.bold)),
-                        ]),
+                for (var i = 0; i < items.length; i++)
+                  PressPulse(
+                    child: Material(
+                      color: Colors.transparent,
+                      clipBehavior: Clip.antiAlias,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+                      child: Ink(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(22),
+                          // Each card softly tinted with its own colour, like glass.
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Color.lerp(Pal.card(context), toneOf(i).$2, Pal.dark(context) ? .10 : .07)!,
+                              Pal.card(context),
+                            ],
+                          ),
+                          border: Border.all(color: Pal.dark(context) ? Colors.white10 : Colors.white),
+                          boxShadow: [
+                            BoxShadow(
+                                color: Colors.black.withValues(alpha: Pal.dark(context) ? .25 : .05),
+                                blurRadius: 14,
+                                offset: const Offset(0, 4)),
+                          ],
+                        ),
+                        child: InkWell(
+                          onTap: () => _push(context, items[i].$3),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                              GradIcon(items[i].$1, tone: i, size: 46),
+                              const SizedBox(height: 9),
+                              Text(items[i].$2,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                      fontFamily: kUiFont, fontSize: 13.5, fontWeight: FontWeight.w800)),
+                            ]),
+                          ),
+                        ),
                       ),
                     ),
                   ),

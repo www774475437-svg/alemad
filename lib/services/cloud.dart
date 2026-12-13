@@ -52,38 +52,27 @@ class Cloud extends ChangeNotifier {
   FirebaseFirestore get _db => FirebaseFirestore.instance;
 
   Future<void> init() async {
-    // On iPhone only the AI help is on for now: Firebase starts with the
-    // iPhone app's own registration, and the accounts and questions stay off
-    // until sign-in is set up for it.
-    if (defaultTargetPlatform == TargetPlatform.iOS && !kIsWeb) {
-      try {
-        await Firebase.initializeApp(
-          options: const FirebaseOptions(
-            apiKey: 'AIzaSyBpyg8Ht4XhKwxcLvXv4GbiVeixz89OX1Y',
-            appId: '1:955256195911:ios:5a7b461e986eee00541a62',
-            messagingSenderId: '955256195911',
-            projectId: 'alemad-3970a',
-            storageBucket: 'alemad-3970a.firebasestorage.app',
-            iosBundleId: 'com.alemad.alemad',
-          ),
-        );
-      } catch (e) {
-        debugPrint('Firebase (iPhone) init failed: $e');
-      }
-      ready = false;
-      notifyListeners();
-      return;
-    }
     try {
       await Firebase.initializeApp(
-        options: const FirebaseOptions(
-          apiKey: 'AIzaSyBpyg8Ht4XhKwxcLvXv4GbiVeixz89OX1Y',
-          appId: '1:955256195911:android:11c307366ef7e721541a62',
-          messagingSenderId: '955256195911',
-          projectId: 'alemad-3970a',
-          authDomain: 'alemad-3970a.firebaseapp.com',
-          storageBucket: 'alemad-3970a.firebasestorage.app',
-        ),
+        // The iPhone app has its own registration; Android and the site share the other.
+        options: isApple
+            ? const FirebaseOptions(
+                apiKey: 'AIzaSyBpyg8Ht4XhKwxcLvXv4GbiVeixz89OX1Y',
+                appId: '1:955256195911:ios:5a7b461e986eee00541a62',
+                messagingSenderId: '955256195911',
+                projectId: 'alemad-3970a',
+                storageBucket: 'alemad-3970a.firebasestorage.app',
+                iosBundleId: 'com.alemad.alemad',
+                iosClientId: '$_iosClientId.apps.googleusercontent.com',
+              )
+            : const FirebaseOptions(
+                apiKey: 'AIzaSyBpyg8Ht4XhKwxcLvXv4GbiVeixz89OX1Y',
+                appId: '1:955256195911:android:11c307366ef7e721541a62',
+                messagingSenderId: '955256195911',
+                projectId: 'alemad-3970a',
+                authDomain: 'alemad-3970a.firebaseapp.com',
+                storageBucket: 'alemad-3970a.firebasestorage.app',
+              ),
       );
       ready = true;
       FirebaseAuth.instance.authStateChanges().listen((u) async {
@@ -207,13 +196,45 @@ class Cloud extends ChangeNotifier {
   // ---------------------------------------------------------------- Auth
   static const _webClientId =
       '955256195911-rgdnomobpceoeh21t5c703iph22o7j90.apps.googleusercontent.com';
+  static const _iosClientId = '955256195911-r4bpdkv4ubblrl8hsu06b6jj5sfmhbhg';
+
+  /// The iPhone/iPad copy (not the website).
+  static bool get isApple => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
   bool _googleReady = false;
   bool _signingIn = false;
 
   Future<void> _ensureGoogle() async {
     if (_googleReady) return;
-    await GoogleSignIn.instance.initialize(serverClientId: _webClientId);
+    await GoogleSignIn.instance.initialize(
+      clientId: isApple ? '$_iosClientId.apps.googleusercontent.com' : null,
+      serverClientId: _webClientId,
+    );
     _googleReady = true;
+  }
+
+  /// «الدخول بحساب Apple» (iPhone; Apple asks for it beside Google).
+  Future<String?> signInWithApple() async {
+    if (!ready) return 'الخدمة غير متاحة الآن، تأكد من الاتصال بالإنترنت';
+    if (_signingIn) return null;
+    _signingIn = true;
+    try {
+      final provider = AppleAuthProvider()
+        ..addScope('email')
+        ..addScope('name');
+      if (kIsWeb) {
+        await FirebaseAuth.instance.signInWithPopup(provider);
+      } else {
+        await FirebaseAuth.instance.signInWithProvider(provider);
+      }
+      return null;
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'canceled' || e.code == 'web-context-canceled') return 'أُلغي تسجيل الدخول';
+      return 'تعذّر تسجيل الدخول (${e.code})';
+    } catch (e) {
+      return 'تعذّر تسجيل الدخول';
+    } finally {
+      _signingIn = false;
+    }
   }
 
   /// Native Google account picker (no browser).
@@ -384,6 +405,14 @@ class Cloud extends ChangeNotifier {
       }
       await _db.doc('users/${u.uid}').delete();
       pendingDeleteAt = null;
+      // Apple asks that the Apple sign-in link is cut when the account goes.
+      if (u.providerData.any((p) => p.providerId == 'apple.com')) {
+        try {
+          final cred = await u.reauthenticateWithProvider(AppleAuthProvider());
+          final code = cred.additionalUserInfo?.authorizationCode;
+          if (code != null) await FirebaseAuth.instance.revokeTokenWithAuthorizationCode(code);
+        } catch (_) {}
+      }
       try {
         await u.delete();
       } on FirebaseAuthException catch (e) {
