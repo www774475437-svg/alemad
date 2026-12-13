@@ -161,12 +161,14 @@ class SiteSectionsGrid extends StatelessWidget {
                             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                               GradIcon(items[i].$1, tone: i, size: 46),
                               const SizedBox(height: 9),
-                              Text(items[i].$2,
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(items[i].$2,
                                   maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(
                                       fontFamily: kUiFont, fontSize: 13.5, fontWeight: FontWeight.w800)),
+                              ),
                             ]),
                           ),
                         ),
