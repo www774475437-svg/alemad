@@ -1,7 +1,5 @@
 name: Publish from the app to Telegram
 on:
-  schedule:
-    - cron: '*/30 * * * *'
   workflow_dispatch:
     inputs:
       runner:
@@ -15,7 +13,7 @@ permissions:
   contents: write
 jobs:
   publish:
-    runs-on: ${{ inputs.runner || 'self-hosted' }}
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     steps:
       - name: Clean the work folder (the server keeps files between runs)
         run: find . -mindepth 1 -maxdepth 1 -exec rm -rf {} +

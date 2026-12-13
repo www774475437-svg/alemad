@@ -1,8 +1,6 @@
 name: Write the recordings out as text
 on:
   # Started by the hourly check when recordings wait; the schedule is only a spare.
-  schedule:
-    - cron: '40 5 * * *'
   workflow_dispatch:
   push:
     branches: [main]

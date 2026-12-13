@@ -1,12 +1,5 @@
 name: Quiz and counts for the site (4 times a day)
 on:
-  schedule:
-    - cron: '23 1,7,13,19 * * *'
-    # Every half hour: only looks whether the sheikh pressed «أرسل الأسئلة الآن».
-    - cron: '*/30 * * * *'
-    # «بطولة الجمعة» (9 pm Mecca = 18:00 UTC): its card just before, its record just after.
-    - cron: '23 17 * * 5'
-    - cron: '41 18 * * 5'
   workflow_dispatch:
     inputs:
       runner:
@@ -20,7 +13,7 @@ permissions:
   contents: write
 jobs:
   stats:
-    runs-on: ${{ inputs.runner || 'self-hosted' }}
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     steps:
       - name: Clean the work folder (the server keeps files between runs)
         run: find . -mindepth 1 -maxdepth 1 -exec rm -rf {} +

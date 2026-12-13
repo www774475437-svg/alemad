@@ -4,8 +4,6 @@ name: Hourly check (sheikh's site and channel)
 # the sending when something is waiting. It starts its own next round, because
 # the schedule alone comes late.
 on:
-  schedule:
-    - cron: '17 * * * *'
   push:
     branches: [main]
     paths: ['tool/fetch_site.py', 'tool/fetch_posts.py', '.github/workflows/site.yml']
@@ -23,7 +21,7 @@ permissions:
   actions: write
 jobs:
   site:
-    runs-on: ${{ inputs.runner || 'self-hosted' }}
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 90
     env:
       REMOTE: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}
