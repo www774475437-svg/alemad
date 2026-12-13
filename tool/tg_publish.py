@@ -12,6 +12,8 @@ Run inside the media branch folder. Keeps posted.json:
   done: queue ids already handled
 """
 import base64
+import html
+import re
 import datetime as dt
 import json
 import os
@@ -59,6 +61,27 @@ def query(coll, field, op, value):
     return out
 
 
+LINK = re.compile(r'^\s*🔗\s*(https?://\S+)\s*$')
+
+
+def fmt(text):
+    """The app's link line becomes a short tappable line (no long address, no big preview)."""
+    lines, url = [], None
+    for ln in text.split('\n'):
+        m = LINK.match(ln)
+        if m and url is None:
+            url = m.group(1)
+            continue
+        lines.append(html.escape(ln, quote=False))
+    body = '\n'.join(lines).rstrip()
+    if len(body) > 3900:
+        body = body[:3890].rsplit('&', 1)[0] if '&' in body[3880:3890] else body[:3890]
+        body += '…'
+    if url:
+        body += f'\n\n📲 <a href="{html.escape(url)}">اضغط هنا للقراءة في التطبيق</a>'
+    return body
+
+
 def tg(method, **params):
     req = urllib.request.Request(f'https://api.telegram.org/bot{TOKEN}/{method}',
                                  data=json.dumps(params).encode(), headers={'Content-Type': 'application/json'})
@@ -100,13 +123,13 @@ def main():
         kind, text, aid = m.get('kind'), (m.get('text') or '').strip(), m.get('answerId') or ''
         try:
             if kind == 'text' and text:
-                r = tg('sendMessage', chat_id=MAIN, text=text)
+                r = tg('sendMessage', chat_id=MAIN, text=fmt(text), parse_mode='HTML', link_preview_options={'is_disabled': True})
                 mid = r['result']['message_id']
                 state['ids'].append(mid)
                 if aid:
                     state['answers'][aid] = mid
             elif kind == 'edit' and text and aid in state['answers']:
-                tg('editMessageText', chat_id=MAIN, message_id=state['answers'][aid], text=text)
+                tg('editMessageText', chat_id=MAIN, message_id=state['answers'][aid], text=fmt(text), parse_mode='HTML', link_preview_options={'is_disabled': True})
             elif kind == 'voice':
                 parts = sorted(query('tgVoice', 'q', 'EQUAL', {'stringValue': qid}), key=lambda x: x[1].get('n', 0))
                 data = base64.b64decode(''.join(p[1].get('data', '') for p in parts))
