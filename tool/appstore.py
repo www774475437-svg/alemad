@@ -186,14 +186,34 @@ def prepare():
         have = ar['data']['attributes']
         skip = {'kidsAgeBand', 'ageRatingOverride', 'ageRatingOverrideV2', 'koreaAgeRatingOverride',
                 'gracRatingClassificationNumber', 'developerAgeRatingInfoUrl'}
-        # Nothing of these in the app: every question answered «none» / «no».
-        for k in have:
-            if k in skip:
-                continue
-            first = 'NONE' if k in AGE_NONE else False
-            for val in (first, False if first == 'NONE' else 'NONE'):
-                if call('PATCH', '/ageRatingDeclarations/' + rid, {'data': {'type': 'ageRatingDeclarations',
-                        'id': rid, 'attributes': {k: val}}}, ok_fail=True) is not None:
+        # Nothing of these in the app: every question answered «none» / «no», all in one request;
+        # where Apple says a question takes the other kind of answer, it is changed and sent again.
+        attrs = {k: ('NONE' if k in AGE_NONE else False) for k in have if k not in skip}
+        for _ in range(6):
+            url = API + '/v1/ageRatingDeclarations/' + rid
+            req = urllib.request.Request(url, method='PATCH', data=json.dumps({'data': {
+                'type': 'ageRatingDeclarations', 'id': rid, 'attributes': attrs}}).encode(),
+                headers={'Authorization': 'Bearer ' + token(), 'Content-Type': 'application/json'})
+            try:
+                urllib.request.urlopen(req, timeout=60).read()
+                break
+            except urllib.error.HTTPError as e:
+                errs = json.loads(e.read().decode()).get('errors', [])
+                fixed = False
+                for er in errs:
+                    d = er.get('detail', '')
+                    m = __import__('re').search(r"attribute '(\w+)'", d)
+                    if not m:
+                        continue
+                    k = m.group(1)
+                    if 'Expected a BOOLEAN' in d:
+                        attrs[k] = False; fixed = True
+                    elif 'Expected a STRING' in d or 'Expected one of' in d:
+                        attrs[k] = 'NONE'; fixed = True
+                    elif 'must provide a value' in d:
+                        attrs.setdefault(k, 'NONE' if k in AGE_NONE else False); fixed = True
+                print('age rating:', [er.get('detail') for er in errs][:4], flush=True)
+                if not fixed:
                     break
         print('age rating answered', flush=True)
 
