@@ -49,3 +49,8 @@ if "CODE_SIGN_ENTITLEMENTS" not in t:
                   "INFOPLIST_FILE = Runner/Info.plist;\n\t\t\t\tCODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;")
     proj.write_text(t, encoding="utf-8")
 print("entitlements added:", t.count("CODE_SIGN_ENTITLEMENTS"))
+# iPhone only (the store then asks for iPhone pictures only).
+t = proj.read_text(encoding="utf-8")
+t = re.sub(r'TARGETED_DEVICE_FAMILY = "?[0-9,]+"?;', "TARGETED_DEVICE_FAMILY = 1;", t)
+proj.write_text(t, encoding="utf-8")
+print("iPhone only")
