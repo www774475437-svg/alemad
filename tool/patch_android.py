@@ -628,3 +628,21 @@ if "com.ryanheise.audioservice.AudioService" not in m:
     </application>""", 1)
 manifest.write_text(m, encoding="utf-8")
 print("Background audio declared")
+
+
+# --- Links that open one answer inside the app --------------------------------
+# «alemad://open/fatwa/<id>» (from the website's go.html) opens that answer:
+# Flutter hands the link's path to the app's routes ("/fatwa/<id>", "/a/<id>").
+m = manifest.read_text(encoding="utf-8")
+if "flutter_deeplinking_enabled" not in m:
+    i = m.index("</activity>")
+    m = m[:i] + """    <meta-data android:name="flutter_deeplinking_enabled" android:value="true"/>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="alemad"/>
+            </intent-filter>
+        """ + m[i:]
+    manifest.write_text(m, encoding="utf-8")
+    print("Deep links: alemad://")

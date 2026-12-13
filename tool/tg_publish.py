@@ -64,7 +64,27 @@ def query(coll, field, op, value):
 LINK = re.compile(r'^\s*🔗\s*(https?://\S+)\s*$')
 
 
-def fmt(text):
+SITE = 'https://www774475437-svg.github.io/alemad/'
+_go = {}
+
+
+def go_ok():
+    """Is the website's go.html (opens the answer in the app or the store) live yet?"""
+    if 'ok' not in _go:
+        try:
+            with urllib.request.urlopen(urllib.request.Request(SITE + 'go.html', method='HEAD'), timeout=20) as r:
+                _go['ok'] = r.status == 200
+        except Exception:
+            _go['ok'] = False
+    return _go['ok']
+
+
+def answer_link(aid):
+    route = f'/a/{aid[3:]}' if aid.startswith('tg-') else f'/fatwa/{aid}'
+    return (SITE + 'go.html#' if go_ok() else SITE + '#') + route
+
+
+def fmt(text, aid=''):
     """The app's link line becomes a short tappable line (no long address, no big preview)."""
     lines, url = [], None
     for ln in text.split('\n'):
@@ -73,6 +93,10 @@ def fmt(text):
             url = m.group(1)
             continue
         lines.append(html.escape(ln, quote=False))
+    if url and '/#/' in url and go_ok():
+        url = url.replace('/#/', '/go.html#/', 1)
+    if not url and aid:
+        url = answer_link(aid)
     body = '\n'.join(lines).rstrip()
     if len(body) > 3900:
         body = body[:3890].rsplit('&', 1)[0] if '&' in body[3880:3890] else body[:3890]
@@ -123,13 +147,13 @@ def main():
         kind, text, aid = m.get('kind'), (m.get('text') or '').strip(), m.get('answerId') or ''
         try:
             if kind == 'text' and text:
-                r = tg('sendMessage', chat_id=MAIN, text=fmt(text), parse_mode='HTML', link_preview_options={'is_disabled': True})
+                r = tg('sendMessage', chat_id=MAIN, text=fmt(text, aid), parse_mode='HTML', link_preview_options={'is_disabled': True})
                 mid = r['result']['message_id']
                 state['ids'].append(mid)
                 if aid:
                     state['answers'][aid] = mid
             elif kind == 'edit' and text and aid in state['answers']:
-                tg('editMessageText', chat_id=MAIN, message_id=state['answers'][aid], text=fmt(text), parse_mode='HTML', link_preview_options={'is_disabled': True})
+                tg('editMessageText', chat_id=MAIN, message_id=state['answers'][aid], text=fmt(text, aid), parse_mode='HTML', link_preview_options={'is_disabled': True})
             elif kind == 'voice':
                 parts = sorted(query('tgVoice', 'q', 'EQUAL', {'stringValue': qid}), key=lambda x: x[1].get('n', 0))
                 data = base64.b64decode(''.join(p[1].get('data', '') for p in parts))

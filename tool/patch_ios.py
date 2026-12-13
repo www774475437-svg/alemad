@@ -17,6 +17,11 @@ d["NSLocationAlwaysAndWhenInUseUsageDescription"] = "يستخدم التطبيق
 d["NSLocationAlwaysUsageDescription"] = "يستخدم التطبيق موقعك لمعرفة اتجاه القبلة ومواقيت الصلاة، ولا يُرسل إلى أحد."
 d["NSMotionUsageDescription"] = "يستخدم التطبيق حساس الحركة لبوصلة القبلة."
 d["LSApplicationQueriesSchemes"] = ["https", "http", "tg", "whatsapp"]
+# links that open one answer inside the app: alemad://open/fatwa/<id>
+types = [t for t in d.get("CFBundleURLTypes", []) if "alemad" not in t.get("CFBundleURLSchemes", [])]
+types.append({"CFBundleTypeRole": "Viewer", "CFBundleURLName": "open", "CFBundleURLSchemes": ["alemad"]})
+d["CFBundleURLTypes"] = types
+d["FlutterDeepLinkingEnabled"] = True
 p.write_bytes(plistlib.dumps(d))
 print("Info.plist patched")
 
