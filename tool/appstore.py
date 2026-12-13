@@ -182,14 +182,20 @@ def prepare():
         'secondaryCategory': {'data': {'type': 'appCategories', 'id': 'BOOKS'}}}}}, ok_fail=True)
     ar = call('GET', '/appInfos/%s/ageRatingDeclaration' % ai['id'], ok_fail=True)
     if ar:
+        rid = ar['data']['id']
         have = ar['data']['attributes']
-        attrs = {k: 'NONE' for k in AGE_NONE if k in have}
-        attrs.update({k: False for k in AGE_FALSE if k in have})
-        if call('PATCH', '/ageRatingDeclarations/' + ar['data']['id'], {'data': {'type': 'ageRatingDeclarations',
-                'id': ar['data']['id'], 'attributes': attrs}}, ok_fail=True) is None:
-            for k, val in attrs.items():
-                call('PATCH', '/ageRatingDeclarations/' + ar['data']['id'], {'data': {'type': 'ageRatingDeclarations',
-                     'id': ar['data']['id'], 'attributes': {k: val}}}, ok_fail=True)
+        skip = {'kidsAgeBand', 'ageRatingOverride', 'ageRatingOverrideV2', 'koreaAgeRatingOverride',
+                'gracRatingClassificationNumber', 'developerAgeRatingInfoUrl'}
+        # Nothing of these in the app: every question answered «none» / «no».
+        for k in have:
+            if k in skip:
+                continue
+            first = 'NONE' if k in AGE_NONE else False
+            for val in (first, False if first == 'NONE' else 'NONE'):
+                if call('PATCH', '/ageRatingDeclarations/' + rid, {'data': {'type': 'ageRatingDeclarations',
+                        'id': rid, 'attributes': {k: val}}}, ok_fail=True) is not None:
+                    break
+        print('age rating answered', flush=True)
 
     # The version's texts (every language the app has) and pictures.
     for l in call('GET', '/appStoreVersions/%s/appStoreVersionLocalizations' % v['id'])['data']:
