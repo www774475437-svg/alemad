@@ -11,6 +11,9 @@ on:
       version:
         description: the version on the store page
         default: '1.8.0'
+      phone:
+        description: contact phone for Apple's reviewers (+country code)
+        default: ''
 permissions:
   contents: read
 jobs:
@@ -21,7 +24,7 @@ jobs:
       ISSUER: ${{ secrets.APPSTORE_ISSUER_ID }}
       KEYID: ${{ secrets.APPSTORE_KEY_ID }}
       KEY: ${{ secrets.APPSTORE_PRIVATE_KEY }}
-      CONTACT_PHONE: ${{ secrets.CONTACT_PHONE }}
+      CONTACT_PHONE: ${{ inputs.phone || secrets.CONTACT_PHONE }}
       VERSION: ${{ inputs.version }}
     steps:
       - uses: actions/checkout@v4
