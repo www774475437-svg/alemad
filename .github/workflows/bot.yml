@@ -98,7 +98,7 @@ jobs:
           if [ -n "$GEMINI_KEY" ]; then printf '%s' "$GEMINI_KEY" | wrangler secret put GEMINI_KEY >/dev/null; fi
           api="https://api.telegram.org/bot$BOT_TOKEN"
           curl -sS "$api/setWebhook" --form-string "url=$url" --form-string "secret_token=$hook" \
-            --form-string 'allowed_updates=["message","callback_query"]' | jq -c '{ok, description}'
+            --form-string 'allowed_updates=["message","callback_query","channel_post","my_chat_member"]' | jq -c '{ok, description}'
           curl -sS "$api/setMyCommands" --form-string 'commands=[{"command":"start","description":"الأبواب والدروس"},{"command":"help","description":"طريقة البحث"}]' | jq -c '{ok}'
           desc=$(printf 'بوت دروس الشيخ سلمان بن صالح العماد حفظه الله: صوتياته وتفريغاتها ومقالاته، مرتبة على الأبواب والسلاسل، مع البحث في كلامه.\n\nقناة الشيخ في تيليجرام: https://t.me/salmansalehalemad')
           curl -sS "$api/setMyDescription" --form-string "description=$desc" | jq -c '{ok}'

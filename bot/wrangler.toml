@@ -13,3 +13,6 @@ database_id = "DATABASE_ID"
 
 [ai]
 binding = "AI"
+
+[triggers]
+crons = ["* * * * *"]
