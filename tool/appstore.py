@@ -61,7 +61,7 @@ def call(method, path, body=None, ok_fail=False):
             return json.loads(raw) if raw else {}
     except urllib.error.HTTPError as e:
         text = e.read().decode('utf-8', 'replace')
-        print('!! %d %s %s: %s' % (e.code, method, url.split('?')[0].replace(API, ''), text[:900]), flush=True)
+        print('!! %d %s %s: %s' % (e.code, method, url.split('?')[0].replace(API, ''), text[:4000]), flush=True)
         if ok_fail:
             return None
         raise SystemExit(1)
