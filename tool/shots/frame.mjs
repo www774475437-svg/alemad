@@ -13,20 +13,23 @@ const items = [
   ['06_library', 'المكتبة', 'كتب الشيخ ومؤلفاته ومحفوظاتك، تُقرأ داخل التطبيق'],
   ['07_more', 'كل ما تحتاجه', 'الأذكار ومواقيت الصلاة والقبلة، واسأل الشيخ'],
 ];
+const kick = ['فتاوى · دروس · خطب', 'كلام الله', 'علم نافع', 'على منهج السلف', 'طريق طالب العلم', 'مكتبة الشيخ', 'رفيقك كل يوم'];
 const bgs = [
-  ['linear-gradient(160deg,#5E1B24,#2A0E12)', '#C9A54C'],
-  ['linear-gradient(160deg,#1D3F4A,#0E1F26)', '#E2B95B'],
+  ['radial-gradient(circle at 50% 30%,#7A2531,#4A121B 55%,#240709)', '#D9B45E', '#4A121B'],
+  ['radial-gradient(circle at 50% 30%,#245566,#123139 55%,#071519)', '#E2BE6A', '#123139'],
 ];
 const b = await chromium.launch();
 const p = await b.newPage({ viewport: { width: 1290, height: 2796 } });
-fs.copyFileSync(path.resolve('assets/fonts/Tajawal-Bold.ttf'), path.resolve('tool/shots/Tajawal-Bold.ttf'));
 let i = 0;
 for (const [n, h, s] of items) {
   const img = path.resolve(raw, n + '.png');
   if (!fs.existsSync(img)) continue;
-  const [bg, glow] = bgs[i % 2];
-  const u = 'file://' + path.resolve('tool/shots/frame.html') + '?' + new URLSearchParams({ h, s, img: 'file://' + img, bg, glow, side: i % 2 ? 'l' : 'r' });
-  await p.goto(u); await p.waitForTimeout(700);
+  const [bg, glow, bgc] = bgs[i % 2];
+  const nx = items[(items.findIndex(x => x[0] === n) + 1) % items.length][0];
+  const img2 = path.resolve(raw, nx + '.png');
+  const u = 'file://' + path.resolve('tool/shots/frame.html') + '?' + new URLSearchParams({ k: kick[i % kick.length], h, s, img: 'file://' + img,
+    img2: fs.existsSync(img2) ? 'file://' + img2 : '', bg, glow, bgc, side: i % 2 ? 'l' : 'r' });
+  await p.goto(u); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(900);
   await p.screenshot({ path: `${out}/${String(i + 1).padStart(2, '0')}.png` });
   console.log('framed', n); i++;
 }
