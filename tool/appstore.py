@@ -39,10 +39,22 @@ DESCRIPTION = """التطبيق الرسمي للشيخ سلمان بن صالح
 • المصحف الشريف برواية حفص بلا إنترنت، والأذكار، ومواقيت الصلاة والقبلة.
 
 التطبيق مجاني وبلا إعلانات."""
-REVIEW_NOTES = ('التطبيق الرسمي للشيخ سلمان بن صالح العماد، ونُشر بإذنه. المحتوى (الدروس والصوتيات والكتب) من موقعه الرسمي sh-salman.com. '
-                'تسجيل الدخول اختياري، ولا يُحتاج إليه لتصفّح التطبيق. حذف الحساب من صفحة «حسابي» ← «حذف الحساب».\n'
-                'Official app of Sheikh Salman bin Saleh Al-Emad, published with his permission; content from his official site sh-salman.com. '
-                'Sign-in is optional (email, Google or Apple). Account deletion: «حسابي» → «حذف الحساب».')
+REVIEW_NOTES = """1. Screen recording: attached to our reply in App Review (recorded on a physical iPhone, latest iOS). It starts at app launch and shows browsing lessons, playing audio, reading a book, the Quran, and the account flow: create account, sign in, and delete account (My Account > Delete Account).
+
+2. Purpose and audience: the official app of Sheikh Salman bin Saleh Al-Emad, an Islamic scholar, published with his permission. It is for Arabic-speaking Muslims who study his lessons. It gathers his lessons, sermons, lectures, books and articles (from his official site sh-salman.com) in one organized place, with offline listening and reading, plus the Holy Quran, adhkar and prayer times.
+
+3. How to use: no setup is needed. Every feature works without an account. Sign-in is optional (email, Google or Apple) and only syncs bookmarks and lets a user send a question to the Sheikh. Main tabs: Home (sections, Quran), Lessons, Library, More. Demo account is not required; reviewers can create an account in seconds with Sign in with Apple, and delete it from My Account > Delete Account.
+
+4. External services: Firebase (Authentication, Cloud Firestore, Realtime Database, App Check, Cloud Messaging) by Google; Sign in with Apple; Google Sign-In; Google Gemini via Firebase AI Logic (the "Ask the lessons" search, which only quotes the Sheikh's own lessons and links to the exact minute); the Sheikh's official site sh-salman.com and his YouTube and Telegram channels (audio and video sources); GitHub Pages / jsDelivr (static data files); everyayah.com (Quran recitation audio); turath.io (book reading).
+
+5. Regional differences: none. The app works the same in all regions (it is not offered in China mainland).
+
+6. Regulated industry / third-party material: not a regulated industry. All lessons, books and audio belong to Sheikh Salman Al-Emad and are published with his permission, from his own official site and channels. The Quran text is public domain.
+
+7. In-App Purchase: none. The app is completely free with no ads and no purchases.
+
+User content: users can only send a private question to the Sheikh's team; nothing is published publicly, so there is no public user-generated content.
+Contact: +1 313 788 0802"""
 
 
 def token():
@@ -277,6 +289,19 @@ def prepare():
         time.sleep(60)
 
 
+def notes():
+    a = app(); v = version(a)
+    det = call('GET', '/appStoreVersions/%s/appStoreReviewDetail' % v['id'], ok_fail=True)
+    attrs = {k: val for k, val in dict(contact(a), notes=REVIEW_NOTES, demoAccountRequired=False).items() if val is not None}
+    if det and det.get('data'):
+        call('PATCH', '/appStoreReviewDetails/' + det['data']['id'], {'data': {'type': 'appStoreReviewDetails',
+             'id': det['data']['id'], 'attributes': attrs}})
+    else:
+        call('POST', '/appStoreReviewDetails', {'data': {'type': 'appStoreReviewDetails', 'attributes': attrs,
+             'relationships': {'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': v['id']}}}}})
+    print('notes saved (%d chars)' % len(REVIEW_NOTES), flush=True)
+
+
 def submit():
     a = app()
     v = version(a)
@@ -295,4 +320,4 @@ def submit():
 
 
 if __name__ == '__main__':
-    {'info': info, 'prepare': prepare, 'submit': submit}[sys.argv[1]]()
+    {'info': info, 'prepare': prepare, 'submit': submit, 'notes': notes}[sys.argv[1]]()
