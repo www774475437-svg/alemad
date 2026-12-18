@@ -524,14 +524,16 @@ class _PressPulseState extends State<PressPulse> {
 
 /// Rich, calm colour pairs for icons: each section has its own (no green).
 const kTones = <(Color, Color)>[
-  (Color(0xFF7A2430), Color(0xFFB94A57)), // maroon
-  (Color(0xFFA77A22), Color(0xFFE2B95B)), // gold
-  (Color(0xFF1D5F6B), Color(0xFF3B9AA6)), // teal
-  (Color(0xFF2B4F84), Color(0xFF5C8ED4)), // blue
-  (Color(0xFF5A3F94), Color(0xFF9478D2)), // violet
-  (Color(0xFFA0482A), Color(0xFFE08152)), // copper
-  (Color(0xFF3D4B60), Color(0xFF7387A3)), // slate
-  (Color(0xFF8A3D6E), Color(0xFFC771A6)), // plum
+  // One family of deep, calm colours (same depth and softness), so the icons
+  // sit together like the iPhone's own settings.
+  (Color(0xFF7E2533), Color(0xFFB4485A)), // maroon (the brand)
+  (Color(0xFFA57A2A), Color(0xFFD9B060)), // gold
+  (Color(0xFF1F6470), Color(0xFF3E98A3)), // teal
+  (Color(0xFF2D4E7E), Color(0xFF5582BF)), // navy
+  (Color(0xFF5B4688), Color(0xFF8B74BD)), // violet
+  (Color(0xFF9A5530), Color(0xFFCF8657)), // copper
+  (Color(0xFF3F4C5E), Color(0xFF75859A)), // slate
+  (Color(0xFF2F6B4F), Color(0xFF5AA07D)), // olive
 ];
 
 (Color, Color) toneOf(int i) => kTones[i.abs() % kTones.length];
@@ -627,5 +629,78 @@ class GlassCircle extends StatelessWidget {
       ),
     );
     return tooltip == null ? b : Tooltip(message: tooltip!, child: b);
+  }
+}
+
+
+/// One row card for the whole app (المكتبة, المصحف, المزيد…): a white card,
+/// an icon on its colour tile, a title, a quiet line, and the arrow.
+class TileCard extends StatelessWidget {
+  final IconData icon;
+  final int tone;
+  final String title;
+  final String? subtitle;
+  final VoidCallback onTap;
+  final Widget? trailing;
+  final bool big;
+  const TileCard(
+      {super.key,
+      required this.icon,
+      required this.title,
+      required this.onTap,
+      this.subtitle,
+      this.tone = 0,
+      this.trailing,
+      this.big = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final ink = Theme.of(context).colorScheme.onSurface;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: PressPulse(
+        child: Material(
+          color: dark ? const Color(0xFF1C1C1E) : Colors.white,
+          borderRadius: BorderRadius.circular(22),
+          clipBehavior: Clip.antiAlias,
+          child: Ink(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: dark ? Colors.white10 : const Color(0x0F000000)),
+              boxShadow: dark
+                  ? null
+                  : [BoxShadow(color: Colors.black.withValues(alpha: .045), blurRadius: 14, offset: const Offset(0, 4))],
+            ),
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: 14, vertical: big ? 18 : 13),
+                child: Row(children: [
+                  GradIcon(icon, tone: tone, size: big ? 50 : 42, circle: false),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(title,
+                          style: TextStyle(
+                              fontFamily: kUiFont, fontSize: big ? 18.5 : 16.5, fontWeight: FontWeight.w800, color: ink)),
+                      if (subtitle != null) ...[
+                        const SizedBox(height: 3),
+                        Text(subtitle!,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontFamily: kUiFont, fontSize: 13, height: 1.45, color: ink.withValues(alpha: .58))),
+                      ],
+                    ]),
+                  ),
+                  trailing ?? Icon(Icons.chevron_left_rounded, color: ink.withValues(alpha: .35)),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

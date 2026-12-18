@@ -282,9 +282,9 @@ class _Header extends StatelessWidget {
               colors: dark
                   ? [const Color(0xE6101010), const Color(0xE61A1A1A)]
                   : [
-                      const Color(0xCCFBF1D6),
-                      const Color(0xCCFFFFFF),
-                      kTeal.withValues(alpha: 0.16),
+                      const Color(0xF2FFFFFF),
+                      const Color(0xF2FAF7F2),
+                      kTeal.withValues(alpha: 0.07),
                     ],
             ),
           ),
@@ -1372,41 +1372,13 @@ class _QuranPromo extends StatelessWidget {
         future: SharedPreferences.getInstance(),
         builder: (context, snap) {
           final page = snap.data?.safeInt('quranPage');
-          final (a, b) = toneOf(1);
-          return Material(
-            borderRadius: BorderRadius.circular(24),
-            clipBehavior: Clip.antiAlias,
-            color: Colors.transparent,
-            child: Ink(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(24),
-                gradient: LinearGradient(
-                    begin: Alignment.topRight,
-                    end: Alignment.bottomLeft,
-                    colors: [b.withValues(alpha: .30), a.withValues(alpha: .16), Pal.card(context)]),
-                border: Border.all(color: a.withValues(alpha: .25)),
-              ),
-              child: InkWell(
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const QuranScreen())),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(children: [
-                    const GradIcon(Icons.auto_stories_rounded, tone: 1, size: 52),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        const Text('المصحف الشريف',
-                            style: TextStyle(fontFamily: kUiFont, fontSize: 19, fontWeight: FontWeight.w800)),
-                        const SizedBox(height: 3),
-                        Text(page == null ? 'مصحف المدينة برواية حفص، يعمل بلا إنترنت' : 'أكمل القراءة من صفحة $page',
-                            style: TextStyle(color: Pal.muted(context), fontSize: 13.5)),
-                      ]),
-                    ),
-                    Icon(Icons.chevron_left_rounded, color: Pal.muted(context)),
-                  ]),
-                ),
-              ),
-            ),
+          return TileCard(
+            big: true,
+            icon: Icons.auto_stories_rounded,
+            tone: 1,
+            title: 'المصحف الشريف',
+            subtitle: page == null ? 'مصحف المدينة برواية حفص، يعمل بلا إنترنت' : 'أكمل القراءة من صفحة $page',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const QuranScreen())),
           );
         },
       );

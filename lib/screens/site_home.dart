@@ -137,16 +137,8 @@ class SiteSectionsGrid extends StatelessWidget {
                       child: Ink(
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(22),
-                          // Each card softly tinted with its own colour, like glass.
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              Color.lerp(Pal.card(context), toneOf(i).$2, Pal.dark(context) ? .10 : .07)!,
-                              Pal.card(context),
-                            ],
-                          ),
-                          border: Border.all(color: Pal.dark(context) ? Colors.white10 : Colors.white),
+                          color: Pal.dark(context) ? const Color(0xFF1C1C1E) : Colors.white,
+                          border: Border.all(color: Pal.dark(context) ? Colors.white10 : const Color(0x0F000000)),
                           boxShadow: [
                             BoxShadow(
                                 color: Colors.black.withValues(alpha: Pal.dark(context) ? .25 : .05),
@@ -159,7 +151,7 @@ class SiteSectionsGrid extends StatelessWidget {
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 6),
                             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                              GradIcon(items[i].$1, tone: i, size: 46),
+                              GradIcon(items[i].$1, tone: i, size: 48, circle: false),
                               const SizedBox(height: 9),
                               FittedBox(
                                 fit: BoxFit.scaleDown,
@@ -167,7 +159,7 @@ class SiteSectionsGrid extends StatelessWidget {
                                   maxLines: 1,
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(
-                                      fontFamily: kUiFont, fontSize: 13.5, fontWeight: FontWeight.w800)),
+                                      fontFamily: kUiFont, fontSize: 13.5, fontWeight: FontWeight.w700)),
                               ),
                             ]),
                           ),

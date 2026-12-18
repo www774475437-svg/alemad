@@ -178,79 +178,40 @@ class LibraryTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final repo = Repository.instance;
+    void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
     return Scaffold(
       appBar: AppBar(title: const Text('المكتبة')),
       body: ListenableBuilder(
         listenable: repo,
-        builder: (context, _) => ListView(padding: const EdgeInsets.all(14), children: [
-          _LibraryCard(
+        builder: (context, _) => ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 140), children: [
+          TileCard(
+            big: true,
             icon: Icons.menu_book_rounded,
+            tone: 0,
             title: 'كتب الشيخ',
             subtitle: repo.books.isEmpty ? 'تُضاف قريباً' : '${repo.books.length} كتاباً، تُقرأ داخل التطبيق',
-            colors: const [Color(0xFF5E1B24), Color(0xFF8C2F39)],
-            page: const BooksTab(),
+            onTap: () => go(const BooksTab()),
           ),
-          _LibraryCard(
+          TileCard(
+            big: true,
             icon: Icons.bookmark_rounded,
+            tone: 3,
             title: 'المحفوظات',
             subtitle: 'ما حفظته، وما أجّلته للقراءة، ومجلداتك',
-            colors: const [Color(0xFF1E3A5F), Color(0xFF2F5C8F)],
-            page: const FavoritesTab(),
+            onTap: () => go(const FavoritesTab()),
           ),
-          _LibraryCard(
+          TileCard(
+            big: true,
             icon: Icons.edit_note_rounded,
+            tone: 1,
             title: 'دفتري',
             subtitle: repo.myBenefits.isEmpty ? 'فوائد تقتبسها أو تكتبها بنفسك' : '${repo.myBenefits.length} فائدة في دفترك',
-            colors: const [Color(0xFF7A5A22), Color(0xFFC9A54C)],
-            page: const MyBenefitsScreen(),
+            onTap: () => go(const MyBenefitsScreen()),
           ),
         ]),
       ),
     );
   }
-}
-
-class _LibraryCard extends StatelessWidget {
-  final IconData icon;
-  final String title, subtitle;
-  final List<Color> colors;
-  final Widget page;
-  const _LibraryCard(
-      {required this.icon, required this.title, required this.subtitle, required this.colors, required this.page});
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 14),
-        child: Material(
-          borderRadius: BorderRadius.circular(24),
-          clipBehavior: Clip.antiAlias,
-          elevation: 2,
-          child: Ink(
-            decoration: BoxDecoration(
-                gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: colors)),
-            child: InkWell(
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page)),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 26),
-                child: Row(children: [
-                  Icon(icon, color: Colors.white, size: 40),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(title,
-                          style: const TextStyle(
-                              fontFamily: kUiFont, color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 4),
-                      Text(subtitle, style: const TextStyle(color: Colors.white70, fontSize: 13.5, height: 1.5)),
-                    ]),
-                  ),
-                  const Icon(Icons.chevron_left, color: Colors.white),
-                ]),
-              ),
-            ),
-          ),
-        ),
-      );
 }
 
 /// The big card at the top of home: the sheikh's newest lesson.
