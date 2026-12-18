@@ -666,6 +666,7 @@ class TileCard extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: Ink(
             decoration: BoxDecoration(
+              color: dark ? const Color(0xFF1C1C1E) : Colors.white,
               borderRadius: BorderRadius.circular(22),
               border: Border.all(color: dark ? Colors.white10 : const Color(0x0F000000)),
               boxShadow: dark

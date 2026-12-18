@@ -373,48 +373,10 @@ class _BigCard extends StatelessWidget {
       this.iconColor = kGold});
 
   @override
-  Widget build(BuildContext context) {
-    final accent = Pal.accent(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-      child: PressPulse(
-        depth: .97,
-        child: Material(
-          color: Pal.card(context),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: BorderSide(color: Pal.line(context))),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(22),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-              child: Row(children: [
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    color: Color.lerp(Pal.card(context), accent, .13),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Icon(icon, color: accent, size: 26),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(title,
-                        style: TextStyle(
-                            fontFamily: kUiFont, color: Pal.ink(context), fontSize: 17, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 2),
-                    Text(subtitle, style: TextStyle(color: Pal.muted(context), fontSize: 13.5, height: 1.4)),
-                  ]),
-                ),
-                Icon(Icons.chevron_left, color: Pal.muted(context)),
-              ]),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+        child: TileCard(icon: icon, tone: icon.codePoint % 8, title: title, subtitle: subtitle, onTap: onTap),
+      );
 }
 
 /// What the reader read this month, with his monthly goal (shown in «صفحتي»).

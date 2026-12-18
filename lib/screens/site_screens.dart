@@ -632,10 +632,14 @@ class FridayKhutbaCard extends StatelessWidget {
           return Padding(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
             child: Material(
-              color: const Color(0xFF1E3A5F),
+              color: kTealDark,
               borderRadius: BorderRadius.circular(22),
               clipBehavior: Clip.antiAlias,
-              child: InkWell(
+              child: Ink(
+                decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                        begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF8C2F39), Color(0xFF3E1017)])),
+                child: InkWell(
                 onTap: () => playTracks(context, list, [k], 0),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
@@ -656,6 +660,7 @@ class FridayKhutbaCard extends StatelessWidget {
                     const Icon(Icons.play_circle_fill_rounded, color: kGold, size: 38),
                   ]),
                 ),
+              ),
               ),
             ),
           );
