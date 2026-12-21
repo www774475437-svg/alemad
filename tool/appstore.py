@@ -308,7 +308,9 @@ def submit():
     if not v:
         print('no version ready')
         raise SystemExit(1)
-    subs = call('GET', '/reviewSubmissions?filter%%5Bapp%%5D=%s&filter%%5Bstate%%5D=READY_FOR_REVIEW&limit=5' % a['id'])['data']
+    subs = call('GET', '/reviewSubmissions?filter%%5Bapp%%5D=%s&filter%%5Bstate%%5D=UNRESOLVED_ISSUES,READY_FOR_REVIEW&limit=5' % a['id'])['data']
+    for s_ in subs:
+        print('submission:', s_['id'], s_['attributes'].get('state'), flush=True)
     sub = subs[0] if subs else call('POST', '/reviewSubmissions', {'data': {'type': 'reviewSubmissions', 'attributes': {'platform': 'IOS'},
                                     'relationships': {'app': {'data': {'type': 'apps', 'id': a['id']}}}}})['data']
     call('POST', '/reviewSubmissionItems', {'data': {'type': 'reviewSubmissionItems', 'relationships': {
