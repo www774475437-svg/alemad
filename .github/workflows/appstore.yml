@@ -31,6 +31,6 @@ jobs:
       - name: Store pictures
         if: inputs.step == 'prepare'
         run: |
-          git fetch -q origin shots && git worktree add -q /tmp/shots origin/shots && echo "SHOTS=/tmp/shots/final" >> $GITHUB_ENV || echo "no pictures yet"
+          git fetch -q origin shots && git worktree add -q /tmp/shots origin/shots && echo "SHOTS=/tmp/shots/apple" >> $GITHUB_ENV || echo "no pictures yet"
       - run: pip install -q pyjwt cryptography
       - run: python3 tool/appstore.py ${{ inputs.step }}

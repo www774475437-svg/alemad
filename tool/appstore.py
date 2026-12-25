@@ -134,7 +134,7 @@ def contact(a):
 
 
 def upload_screens(loc_id, folder):
-    files = sorted(f for f in os.listdir(folder) if f.endswith('.png'))
+    files = sorted(f for f in os.listdir(folder) if f.endswith(('.png', '.jpg')))
     if not files:
         print('no pictures in', folder)
         return
