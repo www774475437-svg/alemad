@@ -3,6 +3,7 @@ import 'dart:ui' show PointerDeviceKind;
 import 'widgets/common.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart' hide Icon;
+import 'package:flutter/services.dart' show SystemChrome, SystemUiMode, SystemUiOverlayStyle;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'services/safe_prefs.dart';
@@ -45,6 +46,7 @@ import 'ui/sf.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (!kIsWeb) SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   await SymAtlas.load();
   await AudioCenter.init();
   playerNavKey = appNavKey;
@@ -259,7 +261,12 @@ class AlemadApp extends StatelessWidget {
         themeMode: repo.palette == 'black'
             ? ThemeMode.dark
             : (repo.palette == 'paper' ? ThemeMode.light : repo.effectiveThemeMode),
-        builder: (context, child) => MediaQuery(
+        builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+          // the page goes under the clock and under the phone's own buttons, in light and in dark
+          value: (Theme.of(context).brightness == Brightness.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(
+              statusBarColor: Colors.transparent, systemNavigationBarColor: Colors.transparent, systemNavigationBarContrastEnforced: false,
+              systemNavigationBarIconBrightness: Theme.of(context).brightness == Brightness.dark ? Brightness.light : Brightness.dark),
+          child: MediaQuery(
           data: MediaQuery.of(context).copyWith(
             textScaler: TextScaler.linear(repo.fontScale * (repo.easyMode ? 1.2 : 1.0)),
           ),
@@ -280,7 +287,7 @@ class AlemadApp extends StatelessWidget {
             ),
           ),
           ),
-        ),
+        )),
         onGenerateRoute: onGenerateRoute,
         // A shared link to one fatwa opens it directly, with home underneath.
         onGenerateInitialRoutes: (initial) {

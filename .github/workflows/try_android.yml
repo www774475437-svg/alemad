@@ -75,9 +75,9 @@ jobs:
           sleep 25; adb exec-out screencap -p > out/1.png
           S=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); W=${S%x*}; H=${S#*x}
           t() { adb shell input tap $((W*$1/100)) $((H*$2/100)); sleep ${3:-5}; }
-          t 50 94 8; adb exec-out screencap -p > out/2.png
-          n=3; for x in 90 79 68 57 46 35; do t $x 94 6; adb exec-out screencap -p > out/$n.png; n=$((n+1)); done
-          t 90 94 3; for i in 1 2 3 4 5 6; do adb shell input swipe $((W/2)) $((H*7/10)) $((W/2)) $((H*2/10)) 250; sleep 1; done; adb exec-out screencap -p > out/9.png
+          t 50 89 9; adb exec-out screencap -p > out/2.png
+          n=3; for x in 77 65 53 41 28 89; do t $x 89 6; adb exec-out screencap -p > out/$n.png; n=$((n+1)); done
+          for i in 1 2 3 4 5 6; do adb shell input swipe $((W/2)) $((H*7/10)) $((W/2)) $((H*2/10)) 250; sleep 1; done; adb exec-out screencap -p > out/9.png
           adb shell pidof com.alemad.alemad && echo ALIVE || echo DEAD
           adb logcat -d > out/log.txt
           grep -E "FATAL|AndroidRuntime|E/flutter|flutter :" out/log.txt | head -60
