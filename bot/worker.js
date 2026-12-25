@@ -1,4 +1,6 @@
 import { runPush } from './push.js';
+import { live } from './live.js';
+export { LiveRoom } from './live.js';
 // The search bot of the sheikh's recordings and articles (Telegram).
 // A person writes what he looks for; the bot answers with buttons: the
 // recording, its written-out text, both, or the words said at that minute.
@@ -2057,6 +2059,7 @@ export default {
   async fetch(request, env, ctx) {
     const u = new URL(request.url);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+    if (u.pathname.startsWith('/live/')) return live(request, env);
     if (request.method === 'GET' && u.pathname === '/api/search') {
       try { return await apiSearch(env, u); } catch (e) { return json({ results: [], error: String(e) }, 500); }
     }

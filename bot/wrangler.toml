@@ -3,6 +3,9 @@ main = "worker.js"
 compatibility_date = "2025-06-01"
 workers_dev = true
 
+[vars]
+DEV_EMAIL = "www774475437@gmail.com"
+
 [observability]
 enabled = true
 
@@ -16,3 +19,12 @@ binding = "AI"
 
 [triggers]
 crons = ["* * * * *"]
+
+# the live broadcast (bot/live.js)
+[[durable_objects.bindings]]
+name = "LIVE"
+class_name = "LiveRoom"
+
+[[migrations]]
+tag = "live1"
+new_sqlite_classes = ["LiveRoom"]
