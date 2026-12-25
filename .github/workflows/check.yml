@@ -1,0 +1,30 @@
+name: Which bot is in the channel (reads only)
+on: { push: { branches: [botcheck] } }
+permissions: { contents: read }
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          A: ${{ secrets.TAFREEGH_BOT_TOKEN }}
+          B: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          cat > c.py <<'X'
+          import json, os, urllib.request
+          def call(t, m, **p):
+              r = urllib.request.Request('https://api.telegram.org/bot%s/%s' % (t, m), data=json.dumps(p).encode(), headers={'Content-Type': 'application/json'})
+              try: return json.load(urllib.request.urlopen(r, timeout=30))
+              except urllib.error.HTTPError as e: return json.load(e)
+          for n in ('A', 'B'):
+              t = ''.join(os.environ[n].split())
+              if not t: print(n, 'missing'); continue
+              me = call(t, 'getMe').get('result', {})
+              print(n, me.get('username'))
+              for c in ('@gshhsu', -1006051480811):
+                  g = call(t, 'getChat', chat_id=c)
+                  m = call(t, 'getChatMember', chat_id=c, user_id=me.get('id')) if g.get('ok') else {}
+                  print('  ', c, g.get('description') or (g['result']['id'], g['result'].get('title')), (m.get('result') or {}).get('status', m.get('description')), (m.get('result') or {}).get('can_post_messages'))
+                  a = call(t, 'getChatAdministrators', chat_id=c)
+                  print('   admins:', [((x['user'].get('username') or x['user'].get('first_name')), x['status'], x.get('can_post_messages')) for x in a.get('result', [])] if a.get('ok') else a.get('description'))
+          X
+          python3 c.py
