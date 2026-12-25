@@ -12,6 +12,7 @@ Run inside the media branch folder. Keeps posted.json:
   done: queue ids already handled
 """
 import base64
+import hashlib
 import html
 import re
 import datetime as dt
@@ -128,6 +129,34 @@ def tg_file(method, field, name, data, **params):
         return json.loads(r.read())
 
 
+WORKER = 'https://alemad-bot.www774475437.workers.dev'
+
+
+def broadcasts():
+    """Broadcasts the sheikh published and asked to send: the sound goes to his channel.
+    (The recordings channel gets it, with its words, from tool/tafreegh.py.)"""
+    head = {'x-key': hashlib.sha256((''.join(TOKEN.split()) + ':tafreegh').encode()).hexdigest()[:48], 'User-Agent': 'alemad-server/1.0', 'Content-Type': 'application/json'}
+
+    def ask(body=None):
+        with urllib.request.urlopen(urllib.request.Request(WORKER + '/tr/live', data=body and json.dumps(body).encode(), headers=head), timeout=60) as r:
+            return json.loads(r.read())
+
+    for r in ask().get('list', []):
+        if r.get('tele') != 1:
+            continue
+        req = urllib.request.Request(f"{WORKER}/live/rec/{r['id']}.m4a", headers={'User-Agent': 'alemad-server/1.0'})
+        with urllib.request.urlopen(req, timeout=600) as f:
+            data = f.read()
+        cap = r['title'] or 'بث الشيخ سلمان العماد'
+        if r.get('series'):
+            cap += '\n' + r['series']
+        if len(data) < 49 * 1024 * 1024:
+            tg_file('sendAudio', 'audio', 'live.m4a', data, chat_id=AUDIO, caption=cap[:1000], title=(r['title'] or 'بث مباشر')[:120],
+                    performer=r.get('who') or 'الشيخ سلمان العماد', duration=int(r.get('secs') or 0))
+        ask({'id': r['id'], 'tele': 2})
+        print('posted broadcast', r['id'])
+
+
 def main():
     if not TOKEN:
         print('no bot key (TELEGRAM_BOT_TOKEN secret) — nothing posted')
@@ -177,3 +206,8 @@ def main():
 
 if __name__ == '__main__':
     main()
+    if TOKEN:
+        try:
+            broadcasts()
+        except Exception as e:
+            print('broadcasts', e)

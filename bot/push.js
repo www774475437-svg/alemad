@@ -47,8 +47,11 @@ export function decide({ asked, replied, live, liveBefore }) {
     if (!d.f.uid || !d.f.reply) continue;
     out.push({ key: `r:${d.id}:${d.f.replyAt}`, msg: [`u_${d.f.uid}`, d.f.fromSheikh ? 'رسالة من الشيخ' : 'وصل جواب سؤالك', 'افتح «اسأل الشيخ» لقراءتها'.replace('لقراءتها', d.f.fromSheikh ? 'لقراءتها' : 'لقراءة الجواب'), 'answer'] });
   }
-  if (live.on && live.room && live.room !== liveBefore) {
-    out.push({ key: `l:${live.room}`, msg: ['live', 'الشيخ في بث مباشر الآن', live.title || 'ادخل واستمع', 'live'] });
+  if (live.on && live.phase === 'wait' && live.rec) {
+    const m = Math.max(1, Math.round((live.begin - Date.now()) / 60000));
+    out.push({ key: `w:${live.rec}`, msg: ['live', m > 10 ? `البث بعد ${m} دقيقة` : m > 2 ? `البث بعد ${m} دقائق` : 'يبدأ البث بعد قليل', live.title || 'الشيخ سلمان العماد', 'live'] });
+  } else if (live.on && live.room && live.room !== liveBefore) {
+    out.push({ key: `l:${live.rec || live.room}`, msg: ['live', 'الشيخ في بث مباشر الآن', live.title || 'ادخل واستمع', 'live'] });
   }
   return out;
 }
@@ -56,6 +59,18 @@ export function decide({ asked, replied, live, liveBefore }) {
 const plain = v => v == null ? null : 'stringValue' in v ? v.stringValue : 'booleanValue' in v ? v.booleanValue
   : 'timestampValue' in v ? v.timestampValue : 'integerValue' in v ? Number(v.integerValue) : null;
 const doc = d => ({ id: d.name.split('/').pop(), f: Object.fromEntries(Object.entries(d.fields || {}).map(([k, v]) => [k, plain(v)])) });
+
+const wire = v => typeof v === 'boolean' ? { booleanValue: v } : typeof v === 'number' ? { integerValue: String(Math.round(v)) } : { stringValue: String(v) };
+/** The broadcast as the app's database holds it (config/live). [loud]: the phones are told to read it again. */
+export async function tellApp(env, live, loud) {
+  if (!env.FCM_SA) return;
+  const sa = JSON.parse(env.FCM_SA), base = `projects/${sa.project_id}/databases/(default)/documents`;
+  const writes = [{ update: { name: `${base}/config/live`, fields: Object.fromEntries(Object.entries(live).map(([k, v]) => [k, wire(v)])) } }];
+  if (loud) writes.push({ update: { name: `${base}/answers/_ver`, fields: {} }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }] });
+  const r = await fetch(`https://firestore.googleapis.com/v1/${base}:commit`, {
+    method: 'POST', headers: { authorization: `Bearer ${await access(sa)}`, 'content-type': 'application/json' }, body: JSON.stringify({ writes }) });
+  if (!r.ok) throw new Error(`firestore ${r.status} ${(await r.text()).slice(0, 160)}`);
+}
 
 export async function runPush(env) {
   if (!env.FCM_SA) return 'no key';

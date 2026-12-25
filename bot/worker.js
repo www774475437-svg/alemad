@@ -2062,7 +2062,7 @@ export default {
     const u = new URL(request.url);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     if (u.pathname.startsWith('/live/')) return live(request, env);
-    if (u.pathname.startsWith('/tr/')) return tafreegh(request, env, ctx);
+    if (u.pathname.startsWith('/tr/')) return tafreegh(request, env, ctx, live);
     if (request.method === 'GET' && u.pathname === '/api/search') {
       try { return await apiSearch(env, u); } catch (e) { return json({ results: [], error: String(e) }, 500); }
     }

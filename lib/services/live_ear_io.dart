@@ -11,10 +11,10 @@ import 'package:flutter/foundation.dart';
 class LiveEar {
   static LiveEar? _one;
 
-  static Future<Uri?> open(String from) async {
+  static Future<Uri?> open(String from, {bool quick = false}) async {
     await close();
     if (defaultTargetPlatform != TargetPlatform.iOS && !force) return Uri.parse(from);
-    final e = _one = LiveEar._(Uri.parse(from));
+    final e = _one = LiveEar._(Uri.parse(from), quick);
     return e._start();
   }
 
@@ -27,15 +27,18 @@ class LiveEar {
   /// For trying the iPhone's way elsewhere.
   static bool force = false;
 
-  LiveEar._(this.from);
+  LiveEar._(this.from, this.quick);
   final Uri from;
+
+  /// Shorter pieces, to be nearer to what is said now (the sheikh hearing one who asks).
+  final bool quick;
 
   final _http = HttpClient()..connectionTimeout = const Duration(seconds: 12);
   HttpServer? _door;
   bool _gone = false;
   int _misses = 0;
 
-  static const _perPiece = 86; // frames: about two seconds
+  int get _perPiece => quick ? 22 : 86; // frames: about half a second, or two
   static const _rates = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350];
   final _pieces = <int, (Uint8List, double)>{};
   int _next = 0, _frames = 0, _rate = 44100, _have = 0;
@@ -152,7 +155,7 @@ class LiveEar {
       if (path == '/live.m3u8') {
         r.headers.contentType = ContentType('application', 'vnd.apple.mpegurl');
         final from = _next > 8 ? _next - 8 : 0;
-        final s = StringBuffer('#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:$from\n');
+        final s = StringBuffer('#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:${quick ? 1 : 2}\n#EXT-X-MEDIA-SEQUENCE:$from\n');
         for (var i = from; i < _next; i++) {
           final p = _pieces[i];
           if (p != null) s.write('#EXTINF:${p.$2.toStringAsFixed(4)},\n$i.aac\n');

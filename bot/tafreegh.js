@@ -23,19 +23,18 @@ const tgCall = async (env, method, body) => (await fetch(`https://api.telegram.o
 })).json().catch(() => ({ ok: false, description: 'no answer' }));
 
 /** The sound goes straight through to Gemini's file store, never held in memory. */
-async function upload(env, request, type) {
-  const len = request.headers.get('content-length');
+async function upload(env, body, len, type) {
   const key = { 'x-goog-api-key': env.GEMINI_KEY };
   const a = await fetch(`${G}/upload/v1beta/files`, {
     method: 'POST',
     headers: { ...key, 'content-type': 'application/json', 'x-goog-upload-protocol': 'resumable', 'x-goog-upload-command': 'start',
-      'x-goog-upload-header-content-length': len, 'x-goog-upload-header-content-type': type },
+      'x-goog-upload-header-content-length': String(len), 'x-goog-upload-header-content-type': type },
     body: '{"file":{"display_name":"lesson"}}',
   });
   const to = a.headers.get('x-goog-upload-url');
   if (!to) throw new Error('upload start ' + a.status);
   const { readable, writable } = new FixedLengthStream(Number(len));
-  const pipe = request.body.pipeTo(writable);
+  const pipe = body.pipeTo(writable);
   const b = await fetch(to, { method: 'POST', headers: { 'x-goog-upload-offset': '0', 'x-goog-upload-command': 'upload, finalize' }, body: readable });
   await pipe;
   let f = ((await b.json().catch(() => ({}))) || {}).file;
@@ -45,32 +44,50 @@ async function upload(env, request, type) {
   return f;
 }
 
-async function write(env, request, u) {
-  const type = u.searchParams.get('type') || 'audio/mpeg', skip = (u.searchParams.get('skip') || '').split(',');
-  const key = { 'x-goog-api-key': env.GEMINI_KEY };
-  const f = await upload(env, request, type);
+/** Asks the models one after another to write out the sound [part] (a file they hold, or the sound itself). */
+async function ask(env, part, skip = []) {
   const why = [];
-  try {
-    for (const model of MODELS) {
-      if (skip.includes(model)) continue;
-      const r = await fetch(`${G}/v1beta/models/${model}:generateContent`, {
-        method: 'POST', headers: { ...key, 'content-type': 'application/json' }, signal: AbortSignal.timeout(150000),
-        body: JSON.stringify({
-          contents: [{ parts: [{ file_data: { file_uri: f.uri, mime_type: type } }, { text: PROMPT }] }],
-          generationConfig: { temperature: 0, maxOutputTokens: 32000, thinkingConfig: { thinkingLevel: 'low' }, responseMimeType: 'application/json',
-            responseSchema: { type: 'ARRAY', items: { type: 'OBJECT', properties: { t: { type: 'STRING' }, x: { type: 'STRING' } }, required: ['t', 'x'], propertyOrdering: ['t', 'x'] } } },
-        }),
-      }).catch(e => ({ json: async () => ({ error: { code: 0, message: String(e) } }) }));
-      const j = await r.json().catch(() => ({}));
-      const c = j.candidates && j.candidates[0];
-      const text = c && c.content && c.content.parts ? c.content.parts.filter(p => !p.thought).map(p => p.text || '').join('') : '';
-      if (text && c.finishReason === 'STOP') return { ok: true, model, text };
-      why.push(`${model}: ${j.error ? j.error.code + ' ' + String(j.error.message).slice(0, 90) : (c && c.finishReason) || 'empty'}`);
-    }
-  } finally {
-    await fetch(`${G}/v1beta/${f.name}`, { method: 'DELETE', headers: key }).catch(() => {});
+  for (const model of MODELS) {
+    if (skip.includes(model)) continue;
+    const r = await fetch(`${G}/v1beta/models/${model}:generateContent`, {
+      method: 'POST', headers: { 'x-goog-api-key': env.GEMINI_KEY, 'content-type': 'application/json' }, signal: AbortSignal.timeout(150000),
+      body: JSON.stringify({
+        contents: [{ parts: [part, { text: PROMPT }] }],
+        generationConfig: { temperature: 0, maxOutputTokens: 32000, thinkingConfig: { thinkingLevel: 'low' }, responseMimeType: 'application/json',
+          responseSchema: { type: 'ARRAY', items: { type: 'OBJECT', properties: { t: { type: 'STRING' }, x: { type: 'STRING' } }, required: ['t', 'x'], propertyOrdering: ['t', 'x'] } } },
+      }),
+    }).catch(e => ({ json: async () => ({ error: { code: 0, message: String(e) } }) }));
+    const j = await r.json().catch(() => ({}));
+    const c = j.candidates && j.candidates[0];
+    const text = c && c.content && c.content.parts ? c.content.parts.filter(p => !p.thought).map(p => p.text || '').join('') : '';
+    if (text && c.finishReason === 'STOP') return { ok: true, model, text };
+    why.push(`${model}: ${j.error ? j.error.code + ' ' + String(j.error.message).slice(0, 90) : (c && c.finishReason) || 'empty'}`);
   }
   return { ok: false, why };
+}
+
+async function write(env, request, u) {
+  const type = u.searchParams.get('type') || 'audio/mpeg', skip = (u.searchParams.get('skip') || '').split(',');
+  const f = await upload(env, request.body, request.headers.get('content-length'), type);
+  try { return await ask(env, { file_data: { file_uri: f.uri, mime_type: type } }, skip); } finally {
+    await fetch(`${G}/v1beta/${f.name}`, { method: 'DELETE', headers: { 'x-goog-api-key': env.GEMINI_KEY } }).catch(() => {});
+  }
+}
+
+/** For the broadcasts: the sound in hand, its lines back [{t, x}], or null when none of the models gave a sound answer. */
+export async function listen(env, sound, type, secs) {
+  if (!env.GEMINI_KEY) return null;
+  const f = await upload(env, new Response(sound).body, sound.length, type), skip = [];
+  try {
+    for (let i = 0; i < 3; i++) {
+      const r = await ask(env, { file_data: { file_uri: f.uri, mime_type: type } }, skip);
+      if (!r.ok) { console.log('listen', r.why.join(' · ')); return null; }
+      const l = JSON.parse(r.text).filter(x => x.x && x.x.trim()), n = l.reduce((a, x) => a + x.x.length, 0);
+      if (n <= secs * 32 + 200 && !(l.length > 12 && new Set(l.map(x => x.x)).size < l.length * .6)) return l;
+      skip.push(r.model);
+    }
+    return null;
+  } finally { await fetch(`${G}/v1beta/${f.name}`, { method: 'DELETE', headers: { 'x-goog-api-key': env.GEMINI_KEY } }).catch(() => {}); }
 }
 
 /** Puts one recording into the search index, the way tool/bot_index.py does. */
@@ -93,7 +110,7 @@ async function index(env, it) {
   return { ok: true, n };
 }
 
-export async function tafreegh(request, env, ctx) {
+export async function tafreegh(request, env, ctx, live) {
   if (!env.TRKEY || request.headers.get('x-key') !== env.TRKEY) return J({ ok: false, why: 'key' }, 403);
   const u = new URL(request.url), what = u.pathname.slice(4);
   try {
@@ -107,6 +124,7 @@ export async function tafreegh(request, env, ctx) {
       }
       return J({ ok: true, chat, channel: post, why: r.ok ? (post ? '' : 'not allowed to post') : r.description || 'no channel' });
     }
+    if (what === 'live') return live(new Request(new URL('/live/out', request.url), request), env, true);
     if (request.method !== 'POST') return J({ ok: false }, 405);
     if (what === 'tg') {
       const method = u.searchParams.get('m');

@@ -303,6 +303,26 @@ def index(it, data, ids):
         say('index', it['name'], r.get('why'))
 
 
+def broadcasts(tmp):
+    """The sheikh's broadcasts that were published: the sound and the words written out in the app, never written twice."""
+    for r in ask('live').get('list') or []:
+        if r.get('tele') != 2:
+            continue
+        base = '%s/live/rec/%s' % (WORKER, r['id'])
+        try:
+            with urllib.request.urlopen(urllib.request.Request(base + '/text', headers={'user-agent': UA}), timeout=60) as f:
+                words = json.loads(f.read())
+        except Exception as e:  # noqa: BLE001
+            say('broadcast', e)
+            continue
+        if not words.get('l') and words.get('job') == 'write':
+            continue  # still being written out
+        it = {'name': 'live_' + r['id'], 'title': r['title'] or 'بث مباشر', 'list': r.get('series') or 'البث المباشر', 'url': base + '.m4a', 'ext': '.m4a'}
+        if send(it, {'sec': r['secs'], 's': [[int(x[0]), x[2]] for x in words.get('l') or []]}, tmp):
+            ask('live', {'id': r['id'], 'tele': 3})
+            say('> broadcast', r['id'])
+
+
 def stamp(it):
     """When it was put on the sheikh's site (the number its file begins with)."""
     m = re.search(r'/(1[67]\d{8})_', it['url'])
@@ -369,6 +389,8 @@ def main():
                 index(it, data, ids)
                 say('>', it['name'])
                 time.sleep(4)
+        if can:
+            broadcasts(tmp)
         say('written now %d, sent in all %d' % (fresh, len(sent)))
 
 

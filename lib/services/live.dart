@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
 import 'package:http/http.dart' as http;
 import 'package:record/record.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
@@ -10,31 +11,56 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 import 'audio_center.dart';
 import 'cloud.dart';
 import 'lesson_search.dart' show LessonSearch;
+import 'live_room.dart';
 import 'live_ear_stub.dart' if (dart.library.io) 'live_ear_io.dart';
 
 /// A broadcast that was kept. The staff also see what is not published yet, and what was cut from it.
 class LiveRec {
-  final String id, title, base, key;
+  final String id, title, base, key, series, who;
   final DateTime at;
   final int secs;
-  final bool pub;
+  final bool pub, tele, hasText;
+
+  /// «write» while its words are being written out, «done», «failed», or nothing.
+  final String job;
   final double full;
-  final List<(double, double)>? keep;
+
+  /// What is kept, in the order it is heard: from, to, and the recording it is from (empty: this one).
+  final List<(double, double, String)>? keep;
+  final List<double> marks;
+  final DateTime? gone;
   LiveRec(Map m, this.base)
       : id = '${m['id']}',
         title = '${m['title'] ?? ''}'.trim().isEmpty ? 'بث الشيخ سلمان العماد' : '${m['title']}'.trim(),
         key = '${m['key'] ?? ''}',
+        series = '${m['series'] ?? ''}',
+        who = '${m['who'] ?? ''}',
+        tele = (m['tele'] as num? ?? 0) > 0,
+        hasText = m['text'] == true,
+        job = '${m['job'] ?? ''}',
+        marks = [for (final x in m['marks'] as List? ?? const []) (x as num).toDouble()],
+        gone = m['gone'] is num ? DateTime.fromMillisecondsSinceEpoch((m['gone'] as num).toInt()) : null,
         at = DateTime.fromMillisecondsSinceEpoch((m['at'] as num? ?? 0).toInt()),
         secs = (m['secs'] as num? ?? 0).toInt(),
         pub = m['pub'] != false,
         full = (m['full'] as num? ?? m['secs'] as num? ?? 0).toDouble(),
-        keep = m['keep'] is List ? [for (final k in m['keep'] as List) ((k[0] as num).toDouble(), (k[1] as num).toDouble())] : null;
+        keep = m['keep'] is List ? [for (final k in m['keep'] as List) ((k[0] as num).toDouble(), (k[1] as num).toDouble(), (k as List).length > 2 ? '${k[2]}' : '')] : null;
 
   String get url => '$base/live/rec/$id.m4a${pub || key.isEmpty ? '' : '?k=$key'}';
 
   /// The whole of it as it was said, before any cutting (staff only).
   String get fullUrl => '$base/live/rec/$id.m4a?k=$key&full=1';
-  AudioItem get item => AudioItem(title, url, by: 'الشيخ سلمان بن صالح العماد');
+  String get _k => key.isEmpty ? '' : '?k=$key';
+  AudioItem get item => AudioItem(title, url, by: who.isEmpty ? 'الشيخ سلمان بن صالح العماد' : who);
+
+  /// Its words with their times, and what was written in the room, both as they stand after the cutting (or, [whole], before it).
+  Future<Map> text({bool whole = false}) => _get('text', whole);
+  Future<Map> talk({bool whole = false}) => _get('talk', whole);
+  Future<Map> _get(String what, bool whole) async {
+    final r = await http.get(Uri.parse('$base/live/rec/$id/$what$_k${whole ? '&full=1' : ''}')).timeout(const Duration(seconds: 25));
+    if (r.statusCode != 200) throw Exception('${r.statusCode}');
+    return jsonDecode(utf8.decode(r.bodyBytes)) as Map;
+  }
 }
 
 /// The broadcasts: hearing the one on now, those kept, and the radio.
@@ -53,9 +79,28 @@ class Live extends ChangeNotifier {
           if (x is Map && (x['d'] as num? ?? 0) > 0) x
       ];
 
+  Timer? _look;
   void start() {
     AudioCenter.liveLink ??= _link;
     AudioCenter.onLiveEnd ??= _ended;
+    _look ??= Timer.periodic(const Duration(seconds: 60), (_) {
+      if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) peek();
+    });
+  }
+
+  /// Asks the server itself whether a broadcast is on: what the phone remembers may be old.
+  Future<Map?> peek() async {
+    try {
+      final b = await LessonSearch.base();
+      if (b == null) return null;
+      final r = await http.get(Uri.parse('$b/live/state')).timeout(const Duration(seconds: 10));
+      if (r.statusCode != 200) return null;
+      final j = jsonDecode(utf8.decode(r.bodyBytes)) as Map;
+      Cloud.instance.liveIs(j);
+      return j;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// What the radio plays at this moment, and how far into it: the same for everyone, by the clock.
@@ -79,7 +124,8 @@ class Live extends ChangeNotifier {
     }
     final b = await LessonSearch.base();
     if (b == null) return null;
-    final u = await LiveEar.open('$b/live/listen');
+    final now = it.url == 'live:now';
+    final u = await LiveEar.open('$b/live/listen${now ? '?now=1' : ''}', quick: now);
     return u == null ? null : (u, Duration.zero);
   }
 
@@ -118,6 +164,12 @@ class Live extends ChangeNotifier {
   bool loaded = false, failed = false;
   int used = 0;
 
+  /// What was deleted and can still be brought back (staff).
+  List<LiveRec> bin = const [];
+
+  /// The series the broadcasts were put in, the newest first.
+  List<String> get series => {for (final r in recs) if (r.series.isNotEmpty) r.series}.toList();
+
   static Future<Map<String, String>> _auth() async {
     final u = Cloud.instance.user;
     if (u == null || !Cloud.instance.isAdmin) return const {};
@@ -131,7 +183,9 @@ class Live extends ChangeNotifier {
       final r = await http.get(Uri.parse('$b/live/list'), headers: await _auth()).timeout(const Duration(seconds: 15));
       final j = jsonDecode(utf8.decode(r.bodyBytes)) as Map;
       recs = [for (final m in j['items'] as List? ?? const []) LiveRec(m as Map, b)];
+      bin = [for (final m in j['bin'] as List? ?? const []) LiveRec(m as Map, b)];
       used = (j['used'] as num? ?? 0).toInt();
+      if (j['live'] is Map) Cloud.instance.liveIs(j['live'] as Map);
       failed = false;
     } catch (_) {
       failed = true;
@@ -154,12 +208,53 @@ class Live extends ChangeNotifier {
       return 'تعذّر الاتصال بالخادم';
     }
   }
+
+  /// Whom the sheikh allowed to broadcast: [(e-mail, name)]. With [change] one is added or removed first.
+  Future<List<(String, String)>?> speakers([Map<String, dynamic>? change]) async {
+    try {
+      final b = await LessonSearch.base(), u = Uri.parse('$b/live/speakers'), h = await _auth();
+      final r = await (change == null ? http.get(u, headers: h) : http.post(u, headers: h, body: jsonEncode(change))).timeout(const Duration(seconds: 15));
+      if (r.statusCode != 200) return null;
+      return [for (final m in (jsonDecode(utf8.decode(r.bodyBytes)) as Map)['list'] as List? ?? const []) ('${m['email']}', '${m['name']}')];
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The one signed in is not of the staff, but the sheikh lets him broadcast.
+  bool speaker = false;
+  String? _asked;
+  Future<void> amSpeaker() async {
+    final u = Cloud.instance.user;
+    if (u == null || Cloud.instance.isAdmin || _asked == u.uid) {
+      if (u == null) speaker = false;
+      return;
+    }
+    try {
+      final b = await LessonSearch.base();
+      final r = await http.get(Uri.parse('$b/live/speakers'), headers: {'authorization': 'Bearer ${await u.getIdToken()}'}).timeout(const Duration(seconds: 12));
+      if (r.statusCode != 200) return;
+      _asked = u.uid;
+      speaker = (jsonDecode(utf8.decode(r.bodyBytes)) as Map)['me'] != null;
+      notifyListeners();
+    } catch (_) {}
+  }
 }
 
-enum MicState { off, starting, on, paused, lost }
+/// [wait]: the count before it begins. [muted]: on the air with the microphone shut. [other]: the word is with a listener.
+enum MicState { off, starting, wait, on, muted, other, lost }
+
+/// How the sheikh's voice is taken, the same for whoever speaks, so that one sound can follow another.
+const _voice = RecordConfig(
+  encoder: AudioEncoder.aacLc,
+  bitRate: 64000,
+  sampleRate: 44100,
+  numChannels: 1,
+  audioInterruption: AudioInterruptionMode.pauseResume,
+);
 
 /// The sheikh's own side: his voice goes out while he speaks. When the line drops nothing he says is lost:
-/// it waits in the phone and goes as soon as the line is back.
+/// it waits in the phone and goes as soon as the line is back. The broadcast itself ends only when he ends it.
 class LiveMic extends ChangeNotifier {
   LiveMic._();
   static final I = LiveMic._();
@@ -167,57 +262,64 @@ class LiveMic extends ChangeNotifier {
   MicState state = MicState.off;
   String title = '', error = '';
   String? id;
-  DateTime? since;
-  int ears = 0;
   double level = 0;
+
+  /// Goes on when the screen is locked or the app is left; otherwise the microphone shuts then.
+  bool stay = false;
   bool get busy => state != MicState.off;
+  bool get open => _rec != null;
 
   AudioRecorder? _rec;
   WebSocketChannel? _ws;
   StreamSubscription? _sound, _amp;
   final _wait = <(int, Uint8List)>[];
   final _box = BytesBuilder(copy: true);
-  int _seq = 0, _try = 0, _told = -1;
-  bool _open = false, _ending = false;
-  Timer? _beat;
+  BytesBuilder? _aside;
+  int _seq = 0, _try = 0;
+  bool _open = false, _ending = false, _shut_ = false;
+  Map<String, dynamic>? _room;
   Completer<Map?>? _hello, _bye;
 
-  Future<String?> start(String name) async {
+  /// Begins a broadcast (or, with [back], returns to the one that is on). Null when it went well; «on:…» when another one is on.
+  Future<String?> start(String name, {Map<String, dynamic> room = const {}, String? back}) async {
     if (busy) return null;
     if (kIsWeb) return 'ابدأ البث من التطبيق على الهاتف';
-    if (Cloud.instance.user == null || !Cloud.instance.isAdmin) return 'هذا للشيخ ومن يأذن له';
+    if (Cloud.instance.user == null) return 'سجّل الدخول أولًا';
     title = name.trim();
     error = '';
     state = MicState.starting;
     _ending = false;
+    _shut_ = back != null;
+    _room = room;
+    id = back;
     notifyListeners();
     try {
-      final rec = _rec = AudioRecorder();
-      if (!await rec.hasPermission()) return _fail('اسمح للتطبيق بالميكروفون من إعدادات الهاتف');
+      final rec = AudioRecorder();
+      final ok = await rec.hasPermission();
+      await rec.dispose();
+      if (!ok) return _fail('اسمح للتطبيق بالميكروفون من إعدادات الهاتف');
       await Live.I.stop();
       _hello = Completer();
       unawaited(_connect());
       final j = await _hello!.future.timeout(const Duration(seconds: 20), onTimeout: () => null);
       if (j == null) return _fail('تعذّر الوصول إلى خادم البث، تأكد من الاتصال');
-      if (j['error'] != null) return _fail(j['error'] == 'busy' ? 'هناك بث قائم الآن من هاتف آخر' : 'لم يأذن الخادم لهذا الحساب بالبث');
-      final stream = await rec.startStream(const RecordConfig(
-        encoder: AudioEncoder.aacLc,
-        bitRate: 64000,
-        sampleRate: 44100,
-        numChannels: 1,
-        audioInterruption: AudioInterruptionMode.pauseResume,
-      ));
-      _sound = stream.listen(_heard);
-      _amp = rec.onAmplitudeChanged(const Duration(milliseconds: 160)).listen((a) {
-        level = ((a.current + 45) / 45).clamp(0.0, 1.0);
-        notifyListeners();
-      });
-      state = MicState.on;
-      final err = await Cloud.instance.setConfig('live', _card(true), 'بدء بث مباشر');
-      if (err != null) error = 'البث يعمل، لكن تعذّر إظهاره للناس: $err';
-      _beat = Timer.periodic(const Duration(seconds: 45), (_) {
-        if (_told != ears) Cloud.instance.liveCount(_told = ears);
-      });
+      final e = j['error'];
+      if (e == 'on') {
+        await _fail('');
+        return 'on:${j['id']}:${j['held'] == true ? 1 : 0}:${j['title'] ?? ''}';
+      }
+      if (e != null) return _fail(e == 'busy' ? 'هناك بث قائم الآن' : (e == 'ended' ? 'انتهى هذا البث' : 'لم يأذن الخادم لهذا الحساب بالبث'));
+      RoomLink.I.open();
+      final st = j['st'] as Map? ?? const {};
+      title = '${st['title'] ?? title}';
+      Cloud.instance.liveIs(st);
+      if (st['phase'] == 'wait') {
+        state = MicState.wait;
+      } else if (back != null) {
+        state = MicState.muted;
+      } else {
+        await _openMic();
+      }
       notifyListeners();
       return null;
     } catch (e) {
@@ -226,15 +328,127 @@ class LiveMic extends ChangeNotifier {
     }
   }
 
-  Map<String, dynamic> _card(bool on) => {
-        'on': on,
-        'sound': true,
-        'title': title,
-        'room': '${since?.millisecondsSinceEpoch ?? DateTime.now().millisecondsSinceEpoch}',
-        'url': '',
-        'n': ears,
-        'talk': Cloud.instance.liveTalk,
-      };
+  /// The count is over and he pressed: on the air.
+  Future<void> begin() async {
+    if (state != MicState.wait) return;
+    RoomLink.I.say({'t': 'set', 'start': true});
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    await _openMic();
+  }
+
+  Future<void> _openMic() async {
+    if (_rec != null) return;
+    final rec = _rec = AudioRecorder();
+    try {
+      final stream = await rec.startStream(_voice);
+      _sound = stream.listen(_heard);
+      _amp = rec.onAmplitudeChanged(const Duration(milliseconds: 160)).listen((a) {
+        level = ((a.current + 45) / 45).clamp(0.0, 1.0);
+        notifyListeners();
+      });
+      _shut_ = false;
+      state = _open ? MicState.on : MicState.lost;
+      error = '';
+    } catch (e) {
+      debugPrint('mic open: $e');
+      _rec = null;
+      try {
+        await rec.dispose();
+      } catch (_) {}
+      state = MicState.muted;
+      error = 'تعذّر فتح الميكروفون، أغلق ما يستعمله ثم حاول';
+    }
+    notifyListeners();
+  }
+
+  Future<void> _closeMic() async {
+    final rec = _rec;
+    _rec = null;
+    level = 0;
+    if (rec == null) return;
+    try {
+      await rec.stop();
+    } catch (_) {}
+    await _sound?.cancel();
+    await _amp?.cancel();
+    _flush();
+    try {
+      await rec.dispose();
+    } catch (_) {}
+  }
+
+  /// Shuts the microphone, or opens it. While it is shut the listeners see it, hear nothing, and nothing is kept.
+  Future<void> mute([bool? on]) async {
+    if (!busy || state == MicState.starting || state == MicState.wait) return;
+    if (on ?? open) {
+      _shut_ = true;
+      state = MicState.muted;
+      notifyListeners();
+      await _closeMic();
+      RoomLink.I.say({'t': 'set', 'muted': true});
+    } else {
+      RoomLink.I.say({'t': 'set', 'muted': false});
+      await _openMic();
+    }
+  }
+
+  /// The word was given to a listener, or came back: the phone's own microphone shuts, and he is heard here.
+  Future<void> floor(bool given) async {
+    if (!busy || state == MicState.wait) return;
+    if (given && state != MicState.other) {
+      state = MicState.other;
+      notifyListeners();
+      await _closeMic();
+      await AudioCenter.instance.play(const AudioItem('المتكلم الآن', 'live:now', by: 'بث مباشر'));
+    } else if (!given && state == MicState.other) {
+      await Live.I.stop();
+      state = MicState.muted;
+      if (!_shut_) await _openMic();
+      notifyListeners();
+    }
+  }
+
+  /// The app was left or the screen locked.
+  Future<void> away() async {
+    if (!stay && open) await mute(true);
+  }
+
+  // ---- an answer spoken to one listener, that the others do not hear
+
+  Future<bool> asideStart() async {
+    if (_aside != null) return true;
+    if (_rec == null) {
+      final was = state, shut = _shut_;
+      await _openMic();
+      if (_rec == null) return false;
+      state = was;
+      _shut_ = shut;
+      _reopen = false;
+    } else {
+      _flush();
+      _reopen = true;
+      RoomLink.I.say({'t': 'set', 'muted': true});
+    }
+    _aside = BytesBuilder(copy: true);
+    notifyListeners();
+    return true;
+  }
+
+  bool _reopen = false;
+  bool get aside => _aside != null;
+  Future<Uint8List> asideStop() async {
+    final b = _aside?.takeBytes() ?? Uint8List(0);
+    _aside = null;
+    if (!_reopen) {
+      final was = state;
+      await _closeMic();
+      state = was;
+    } else {
+      RoomLink.I.say({'t': 'set', 'muted': false});
+    }
+    notifyListeners();
+    return b;
+  }
 
   Future<String> _fail(String why) async {
     await _shut();
@@ -249,11 +463,11 @@ class LiveMic extends ChangeNotifier {
       final b = await LessonSearch.base();
       final token = await Cloud.instance.user?.getIdToken();
       if (b == null || token == null) throw Exception('no way');
-      final ws = WebSocketChannel.connect(Uri.parse('${b.replaceFirst('https', 'wss')}/live/talk'));
+      final ws = WebSocketChannel.connect(Uri.parse('${b.replaceFirst('http', 'ws')}/live/talk'));
       await ws.ready.timeout(const Duration(seconds: 12));
       _ws = ws;
       ws.stream.listen((m) => _say(ws, m), onDone: () => _lost(ws), onError: (_) => _lost(ws));
-      ws.sink.add(jsonEncode({'token': token, 'title': title, 'id': id}));
+      ws.sink.add(jsonEncode({'token': token, 'title': title, 'id': id, if (id == null) 'room': _room}));
     } catch (_) {
       _again();
     }
@@ -264,9 +478,7 @@ class LiveMic extends ChangeNotifier {
     final j = jsonDecode(m) as Map;
     if (j['ok'] == true) {
       final seq = (j['seq'] as num).toInt();
-      if (id != null && id != '${j['id']}') seqFrom(seq); // the server had closed the old one: a new recording began
       id = '${j['id']}';
-      since ??= DateTime.fromMillisecondsSinceEpoch((j['since'] as num).toInt());
       _open = true;
       _try = 0;
       _wait.removeWhere((x) => x.$1 <= seq);
@@ -274,29 +486,21 @@ class LiveMic extends ChangeNotifier {
       for (final x in _wait) {
         ws.sink.add(x.$2);
       }
-      if (state == MicState.lost) state = MicState.on;
+      if (state == MicState.lost) state = open ? MicState.on : MicState.muted;
       if (!(_hello?.isCompleted ?? true)) _hello!.complete(j);
     } else if (j['error'] != null) {
-      if (!(_hello?.isCompleted ?? true)) _hello!.complete(j);
+      if (!(_hello?.isCompleted ?? true)) {
+        _hello!.complete(j);
+      } else {
+        ended(); // it was ended from elsewhere while the line was down
+      }
     } else if (j['ack'] != null) {
       final a = (j['ack'] as num).toInt();
       _wait.removeWhere((x) => x.$1 <= a);
     } else if (j.containsKey('ended')) {
       if (!(_bye?.isCompleted ?? true)) _bye!.complete(j['ended'] as Map? ?? {});
     }
-    if (j['n'] != null) ears = (j['n'] as num).toInt();
     notifyListeners();
-  }
-
-  /// What still waits is numbered again after [seq].
-  void seqFrom(int seq) {
-    final left = [for (final x in _wait) x.$2];
-    _wait.clear();
-    _seq = seq;
-    for (final d in left) {
-      ByteData.sublistView(d).setUint32(0, ++_seq);
-      _wait.add((_seq, d));
-    }
   }
 
   void _lost(WebSocketChannel ws) {
@@ -318,6 +522,10 @@ class LiveMic extends ChangeNotifier {
   }
 
   void _heard(Uint8List b) {
+    if (_aside != null) {
+      _aside!.add(b);
+      return;
+    }
     _box.add(b);
     if (_box.length < 3400) return; // a little under half a second in each message
     _flush();
@@ -336,33 +544,16 @@ class LiveMic extends ChangeNotifier {
     if (_open) _ws?.sink.add(d);
   }
 
-  Future<void> pause() async {
-    if (state == MicState.paused) {
-      await _rec?.resume();
-      state = _open ? MicState.on : MicState.lost;
-    } else {
-      await _rec?.pause();
-      level = 0;
-      state = MicState.paused;
-    }
-    notifyListeners();
-  }
-
   void rename(String name) {
     title = name.trim();
-    _ws?.sink.add(jsonEncode({'title': title}));
-    Cloud.instance.setConfig('live', _card(true), 'تعديل عنوان البث');
+    RoomLink.I.say({'t': 'set', 'title': title});
     notifyListeners();
   }
 
   /// Ends it. What it gave back: the recording (id and seconds), or null when it was too short to keep.
   Future<Map?> end() async {
     _ending = true;
-    try {
-      await _rec?.stop();
-    } catch (_) {}
-    await _sound?.cancel();
-    _flush();
+    await _closeMic();
     for (var i = 0; i < 24 && !_open; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 500));
     }
@@ -372,22 +563,25 @@ class LiveMic extends ChangeNotifier {
       _ws?.sink.add('{"end":true}');
       r = await _bye!.future.timeout(const Duration(seconds: 12), onTimeout: () => null);
     }
-    await Cloud.instance.setConfig('live', _card(false), 'إنهاء البث المباشر');
     await _shut();
+    RoomLink.I.close();
+    // the server is asked, so that no phone of his still shows a broadcast that is over
+    Cloud.instance.liveIs(const {'on': false});
+    unawaited(Live.I.peek());
     notifyListeners();
     unawaited(Live.I.load());
     return r == null || r.isEmpty ? null : r;
   }
 
+  /// The server says it is over (he ended it from another phone).
+  void ended() {
+    if (!busy || _ending) return;
+    _shut().then((_) => notifyListeners());
+  }
+
   Future<void> _shut() async {
     state = MicState.off;
-    _beat?.cancel();
-    await _amp?.cancel();
-    await _sound?.cancel();
-    try {
-      await _rec?.dispose();
-    } catch (_) {}
-    _rec = null;
+    await _closeMic();
     final ws = _ws;
     _ws = null;
     try {
@@ -395,14 +589,81 @@ class LiveMic extends ChangeNotifier {
     } catch (_) {}
     _wait.clear();
     _box.clear();
+    _aside = null;
     _open = false;
     id = null;
-    since = null;
-    ears = 0;
     level = 0;
     _seq = 0;
     _try = 0;
-    _told = -1;
+  }
+}
+
+/// A listener whom the sheikh let speak: his voice takes the place of the sheikh's until the word goes back.
+class LiveGuest extends ChangeNotifier {
+  LiveGuest._();
+  static final I = LiveGuest._();
+  AudioRecorder? _rec;
+  WebSocketChannel? _ws;
+  StreamSubscription? _sound, _amp;
+  double level = 0;
+  bool get on => _rec != null;
+
+  Future<String?> start() async {
+    if (on || kIsWeb) return kIsWeb ? 'الكلام مع الشيخ من التطبيق على الهاتف' : null;
+    final rec = AudioRecorder();
+    try {
+      if (!await rec.hasPermission()) return 'اسمح للتطبيق بالميكروفون من إعدادات الهاتف';
+      await Live.I.stop();
+      final b = await LessonSearch.base(), token = await Cloud.instance.user?.getIdToken();
+      if (b == null || token == null) return 'تعذّر الاتصال';
+      final ws = _ws = WebSocketChannel.connect(Uri.parse('${b.replaceFirst('http', 'ws')}/live/talk'));
+      await ws.ready.timeout(const Duration(seconds: 12));
+      final hello = Completer<bool>();
+      ws.stream.listen((m) {
+        if (m is String && !hello.isCompleted) hello.complete((jsonDecode(m) as Map)['ok'] == true);
+      }, onDone: () {
+        if (!hello.isCompleted) hello.complete(false);
+        stop();
+      }, onError: (_) => stop());
+      ws.sink.add(jsonEncode({'token': token, 'guest': true}));
+      if (!await hello.future.timeout(const Duration(seconds: 12), onTimeout: () => false)) return 'انتهى الإذن بالكلام';
+      _rec = rec;
+      final box = BytesBuilder(copy: true);
+      _sound = (await rec.startStream(_voice)).listen((x) {
+        box.add(x);
+        if (box.length < 1700) return;
+        final d = box.takeBytes();
+        ws.sink.add(Uint8List(d.length + 4)..setAll(4, d));
+      });
+      _amp = rec.onAmplitudeChanged(const Duration(milliseconds: 160)).listen((a) {
+        level = ((a.current + 45) / 45).clamp(0.0, 1.0);
+        notifyListeners();
+      });
+      notifyListeners();
+      return null;
+    } catch (e) {
+      debugPrint('guest: $e');
+      await stop();
+      return 'تعذّر فتح الميكروفون';
+    }
+  }
+
+  /// He finished, or the sheikh took the word back: he listens again.
+  Future<void> stop() async {
+    final rec = _rec, ws = _ws;
+    _rec = null;
+    _ws = null;
+    if (rec == null && ws == null) return;
+    level = 0;
+    notifyListeners();
+    try {
+      await rec?.stop();
+      await _sound?.cancel();
+      await _amp?.cancel();
+      await rec?.dispose();
+      await ws?.sink.close();
+    } catch (_) {}
+    if (rec != null && Live.onAir) await Live.I.listen(Live.now);
   }
 }
 
