@@ -2,6 +2,7 @@ name: Video player check
 on:
   push:
     branches: [yt-test]
+    paths: ['t/**', '.github/workflows/yt.yml']
 permissions:
   contents: read
 jobs:
