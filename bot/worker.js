@@ -1,5 +1,6 @@
 import { runPush } from './push.js';
 import { live } from './live.js';
+import { tafreegh, channelJoined } from './tafreegh.js';
 export { LiveRoom } from './live.js';
 // The search bot of the sheikh's recordings and articles (Telegram).
 // A person writes what he looks for; the bot answers with buttons: the
@@ -2012,6 +2013,7 @@ async function update(env, u) {
   await ensureHook(env);
   await loadLayout(env);
   if (u.channel_post) return onChannelPost(env, u.channel_post);
+  if (u.my_chat_member) return channelJoined(env, u.my_chat_member, await isLead(env, u.my_chat_member.from.id));
   const m = u.message;
   if (m && m.chat && (m.chat.type === 'group' || m.chat.type === 'supergroup')) return onGroupMessage(env, m);
   if (m && m.chat && m.chat.type === 'private') {
@@ -2060,6 +2062,7 @@ export default {
     const u = new URL(request.url);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     if (u.pathname.startsWith('/live/')) return live(request, env);
+    if (u.pathname.startsWith('/tr/')) return tafreegh(request, env, ctx);
     if (request.method === 'GET' && u.pathname === '/api/search') {
       try { return await apiSearch(env, u); } catch (e) { return json({ results: [], error: String(e) }, 500); }
     }

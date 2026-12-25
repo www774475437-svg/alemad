@@ -39,6 +39,7 @@ jobs:
       BOT_TOKEN: ${{ secrets.TAFREEGH_BOT_TOKEN }}
       GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
       FCM_SA: ${{ secrets.FCM_SA }}
+      CHANNEL_BOT: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       REMOTE: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}
     steps:
       - uses: actions/checkout@v4
@@ -102,6 +103,10 @@ jobs:
               printf '%s' "$FCM_SA" | wrangler secret put FCM_SA >/dev/null; echo "notifications: on"
             else echo "::error::FCM_SA is not the key file of alemad-3970a"; fi
           else echo "notifications: the key is not added yet"; fi
+          # what the server shows to use the transcription (made from a key both already hold)
+          if [ -n "$CHANNEL_BOT" ]; then
+            printf '%s:tafreegh' "$(printf '%s' "$CHANNEL_BOT" | tr -d '[:space:]')" | sha256sum | cut -c1-48 | tr -d '\n' | wrangler secret put TRKEY >/dev/null; echo "transcription: on"
+          else echo "::warning::TELEGRAM_BOT_TOKEN is missing, no transcription"; fi
           if [ -n "$GEMINI_KEY" ]; then printf '%s' "$GEMINI_KEY" | wrangler secret put GEMINI_KEY >/dev/null; fi
           api="https://api.telegram.org/bot$BOT_TOKEN"
           curl -sS "$api/setWebhook" --form-string "url=$url" --form-string "secret_token=$hook" \

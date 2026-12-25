@@ -2,7 +2,7 @@
 his recordings by section, the lesson series, and his books.
 Run with an output folder: python tool/fetch_site.py OUT [BOOKS_DIR]
 When BOOKS_DIR is given, each book's PDF is copied there once (ID.pdf)."""
-import html, json, os, re, sys, time, urllib.parse, urllib.request
+import html, json, os, re, subprocess, sys, time, urllib.parse, urllib.request
 
 BASE = 'https://sh-salman.com'
 UA = {'User-Agent': 'Mozilla/5.0 (alemad-app)'}
@@ -354,5 +354,18 @@ def main():
     return 0
 
 
+def write_out_new():
+    """On the server: write out what is new and send it to the recordings channel."""
+    if not os.environ.get('ALEMAD_BOT_TOKEN') or len(sys.argv) < 2:
+        return
+    tool = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tafreegh.py')
+    try:
+        subprocess.run([sys.executable, '-I', tool, sys.argv[1]], timeout=2300)
+    except Exception as e:  # noqa
+        print('tafreegh', e)
+
+
 if __name__ == '__main__':
-    sys.exit(main())
+    code = main()
+    write_out_new()
+    sys.exit(code)

@@ -1,0 +1,7 @@
+{
+  "note": "on: write out new recordings; send: post them to the channel; only: just these (a trial); minutes: at most, each hour",
+  "on": true,
+  "send": false,
+  "only": ["c77_2239"],
+  "minutes": 25
+}
