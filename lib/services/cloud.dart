@@ -1057,12 +1057,35 @@ class Cloud extends ChangeNotifier {
   (String, DateTime)? liveNext;
   Map<String, dynamic> radio = const {};
 
-  /// How many listen now: written quietly, without a line in the log.
-  Future<void> liveCount(int n) async {
-    try {
-      await _db.doc('config/live').update({'n': n});
-    } catch (_) {}
+  /// The count before a broadcast begins, the speaker when he is not the sheikh.
+  String livePhase = 'on', liveWho = '';
+  DateTime? liveBegin;
+
+  /// The broadcast as the server itself says it is now: this is the truth, whatever the phone remembered.
+  /// A YouTube broadcast is not the server's, and is left as it is.
+  void liveIs(Map st) {
+    final on = st['on'] == true;
+    if (!on && liveOn && !liveSound) return;
+    final n = (st['n'] as num? ?? 0).toInt(), room = '${st['since'] ?? ''}', title = '${st['title'] ?? ''}', phase = '${st['phase'] ?? 'on'}', who = '${st['who'] ?? ''}';
+    final begin = (st['begin'] as num? ?? 0) > 0 ? DateTime.fromMillisecondsSinceEpoch((st['begin'] as num).toInt()) : null;
+    if (on == liveOn && (!on || (n == liveEars && room == liveRoom && title == liveTitle && phase == livePhase && who == liveWho && begin == liveBegin && liveSound))) return;
+    liveOn = on;
+    if (on) {
+      liveSound = true;
+      liveUrl = '';
+      liveEars = n;
+      liveRoom = room;
+      liveTitle = title;
+      livePhase = phase;
+      liveWho = who;
+      liveBegin = begin;
+      liveTalk = st['talk'] != 'off';
+    }
+    notifyListeners();
   }
+
+  /// What the others see over what he writes.
+  String get nameToShow => (user?.displayName ?? '').trim();
 
   /// «حاسبة الزكاة»: shown to readers after the sheikh approves it.
   bool zakatOn = false;
@@ -1314,6 +1337,10 @@ class Cloud extends ChangeNotifier {
       liveRoom = '${c['live']?['room'] ?? ''}';
       liveSound = c['live']?['sound'] == true;
       liveTalk = c['live']?['talk'] != false;
+      livePhase = '${c['live']?['phase'] ?? 'on'}';
+      liveWho = '${c['live']?['who'] ?? ''}';
+      final begin = (c['live']?['begin'] as num?)?.toInt() ?? 0;
+      liveBegin = begin > 0 ? DateTime.fromMillisecondsSinceEpoch(begin) : null;
       liveEars = (c['live']?['n'] as num?)?.toInt() ?? 0;
       final next = (c['livenext']?['at'] as num?)?.toInt() ?? 0;
       liveNext = next > DateTime.now().millisecondsSinceEpoch - 3 * 3600000 ? ('${c['livenext']?['title'] ?? ''}', DateTime.fromMillisecondsSinceEpoch(next)) : null;

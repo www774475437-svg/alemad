@@ -270,3 +270,13 @@ f4b7	sun.max.fill
 f83d	sun.min.fill
 f83e	sunrise
 f83f	sunrise.fill
+f4d5	alarm
+f555	arrowshape.turn.up.left.fill
+f3f6	camera.fill
+f657	exclamationmark.bubble.fill
+f4c9	lock.fill
+f70d	mic.circle.fill
+f70e	mic.slash.fill
+f74e	person.crop.circle.fill.badge.checkmark
+f768	photo.fill
+f4c5	trash.fill

@@ -72,7 +72,7 @@ class Live extends ChangeNotifier {
   static AudioItem get radio => AudioItem('${Cloud.instance.radio['title'] ?? ''}'.trim().isEmpty ? 'إذاعة الشيخ' : '${Cloud.instance.radio['title']}', 'radio:', by: 'إذاعة الشيخ سلمان العماد');
 
   /// On air from the sheikh's phone.
-  static bool get onAir => Cloud.instance.liveOn && Cloud.instance.liveSound;
+  static bool get onAir => Cloud.instance.liveOn && Cloud.instance.liveSound && Cloud.instance.livePhase == 'on';
   static bool get radioOn => Cloud.instance.radio['on'] == true && radioItems.isNotEmpty;
   static List<Map> get radioItems => [
         for (final x in Cloud.instance.radio['items'] as List? ?? const [])

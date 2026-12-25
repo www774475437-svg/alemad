@@ -1,7 +1,7 @@
 name: alemad
 description: "تطبيق سلمان العماد — فتاوى ومقالات وكتب الشيخ سلمان بن صالح العماد"
 publish_to: 'none'
-version: 1.9.1+17
+version: 2.0.0+18
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -41,6 +41,9 @@ dependencies:
   sensors_plus: ^6.1.1
   record: ^6.0.0
   web_socket_channel: ^3.0.0
+  just_waveform: ^0.0.7
+  web: ^1.1.0
+  image_picker: ^1.1.2
 
 dev_dependencies:
   flutter_test:

@@ -1,29 +1,24 @@
 import 'dart:async';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/cupertino.dart' show CupertinoIcons, CupertinoDatePicker, CupertinoDatePickerMode, CupertinoTheme, CupertinoThemeData, CupertinoTextThemeData;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart' hide Icon;
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:wakelock_plus/wakelock_plus.dart';
-import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 
 import '../services/audio_center.dart';
 import '../services/cloud.dart';
 import '../services/live.dart';
 import '../services/push.dart';
-import '../services/safe_prefs.dart';
 import '../services/site_data.dart';
-import '../services/telegram_out.dart';
 import '../theme.dart';
 import '../ui/cards.dart';
-import '../ui/kit.dart' hide kTones;
+import '../ui/kit.dart';
 import '../ui/sf.dart';
 import '../widgets/common.dart';
-import 'account_screens.dart' show AccountScreen;
-import 'tools_screens.dart' show LiveControlScreen, youtubeId;
+import 'live_room.dart';
+import 'rec_editor.dart';
+import 'tools_screens.dart' show LiveControlScreen;
 
 TextStyle _t(double size, FontWeight w, Color c, [double h = 1.5]) => TextStyle(fontFamily: kUiFont, fontSize: size, fontWeight: w, color: c, height: h);
 
@@ -49,6 +44,60 @@ String clockOf(num secs) {
   final s = secs.floor(), h = s ~/ 3600, m = s % 3600 ~/ 60, x = s % 60;
   String two(int n) => n.toString().padLeft(2, '0');
   return h > 0 ? '$h:${two(m)}:${two(x)}' : '${two(m)}:${two(x)}';
+}
+
+/// The red line above every page while the sheikh is on the air, so that whoever is inside the app knows; a press enters.
+class LiveStrip extends StatelessWidget {
+  final VoidCallback onOpen;
+  const LiveStrip({super.key, required this.onOpen});
+
+  /// The sections are open (not the first picture of the app), and which broadcast he put away.
+  static final home = ValueNotifier<bool>(false), away = ValueNotifier<String>('');
+
+  /// «البث» itself is open: its own card says it.
+  static final here = ValueNotifier<bool>(false);
+  static final changes = Listenable.merge([Cloud.instance, home, away, here, LiveMic.I, AudioCenter.own, AudioCenter.instance]);
+  static bool get shown {
+    final c = Cloud.instance;
+    return home.value && !here.value && c.liveOn && !LiveMic.I.busy && AudioCenter.own.value == 0 && away.value != c.liveRoom && !(AudioCenter.instance.current?.url.startsWith('live:') ?? false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Cloud.instance, wait = c.livePhase == 'wait';
+    return Material(
+      color: const Color(0xFFE5342B),
+      child: SafeArea(
+        bottom: false,
+        child: InkWell(
+          onTap: onOpen,
+          child: SizedBox(
+            height: 46,
+            child: Row(children: [
+              const SizedBox(width: 14),
+              const Icon(CupertinoIcons.dot_radiowaves_left_right, color: Colors.white, size: 21),
+              const SizedBox(width: 9),
+              Text(wait ? 'بعد قليل' : 'مباشر', textScaler: TextScaler.noScaling, style: _t(14, FontWeight.w800, Colors.white, 1.4)),
+              const SizedBox(width: 9),
+              Expanded(
+                  child: Text(c.liveTitle.isEmpty ? 'الشيخ يبث الآن' : c.liveTitle,
+                      maxLines: 1, overflow: TextOverflow.ellipsis, textScaler: TextScaler.noScaling, style: _t(14, FontWeight.w600, Colors.white, 1.4))),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 4),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+                child: Text('ادخل', textScaler: TextScaler.noScaling, style: _t(13, FontWeight.w800, const Color(0xFFE5342B), 1.4)),
+              ),
+              IconButton(
+                style: IconButton.styleFrom(backgroundColor: Colors.transparent),
+                icon: const Icon(CupertinoIcons.xmark, color: Colors.white, size: 16),
+                onPressed: () => away.value = c.liveRoom,
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// «مباشر» with a breathing dot.
@@ -105,7 +154,7 @@ class VoiceRings extends StatelessWidget {
       );
 }
 
-Widget _round(BuildContext context, IconData icon, {double size = 104, Color? color, bool filled = false}) {
+Widget liveRound(BuildContext context, IconData icon, {double size = 104, Color? color, bool filled = false}) {
   final c = color ?? accentOf(context);
   return Container(
     width: size,
@@ -137,12 +186,14 @@ class _LiveTabState extends State<LiveTab> {
     super.initState();
     Live.I.start();
     Live.I.load();
+    Live.I.amSpeaker();
     _staff = Cloud.instance.isAdmin;
     Cloud.instance.addListener(_who);
   }
 
   /// Signing in as staff shows what is not published yet.
   void _who() {
+    Live.I.amSpeaker();
     if (Cloud.instance.isAdmin == _staff) return;
     _staff = Cloud.instance.isAdmin;
     Live.I.load();
@@ -171,11 +222,15 @@ class _LiveTabState extends State<LiveTab> {
                   const PageHead(title: 'البث المباشر'),
                   c.liveOn ? const LiveNowCard() : const _Quiet(),
                   if (Live.radioOn) const RadioCard(),
-                  if (staff) const _Staff(),
+                  if (staff || L.speaker) const _Staff(),
                   if (staff && drafts.isNotEmpty)
                     GroupCard(title: 'تسجيلات تنتظر النشر', children: [for (final r in drafts) _RecRow(r, staff: true)]),
-                  if (past.isNotEmpty)
-                    GroupCard(title: 'البثوث المسجّلة', children: [for (final r in past) _RecRow(r, staff: staff)])
+                  if (past.isNotEmpty) ...[
+                    for (final g in L.series)
+                      if (past.any((r) => r.series == g)) _Series(g, [for (final r in past) if (r.series == g) r], staff: staff),
+                    if (past.any((r) => r.series.isEmpty))
+                      GroupCard(title: L.series.isEmpty ? 'البثوث المسجّلة' : 'بثوث أخرى', children: [for (final r in past) if (r.series.isEmpty) _RecRow(r, staff: staff)]),
+                  ]
                   else if (L.loaded && !L.failed)
                     SoftCard(
                       margin: const EdgeInsets.fromLTRB(16, 14, 16, 0),
@@ -209,14 +264,15 @@ class _Quiet extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(18, 22, 18, 16),
       radius: 28,
       child: Column(children: [
-        _round(context, CupertinoIcons.dot_radiowaves_left_right, size: 92),
+        liveRound(context, CupertinoIcons.dot_radiowaves_left_right, size: 92),
         const SizedBox(height: 14),
         Text(next == null ? 'لا بثّ الآن' : (next.$1.isEmpty ? 'البث القادم' : next.$1), textAlign: TextAlign.center, style: _t(20, FontWeight.w800, inkOf(context))),
         const SizedBox(height: 2),
         Text(next == null ? 'حين يبدأ الشيخ درسًا أو خطبة تسمعها هنا مباشرة' : '${liveDay(next.$2)} · ${liveHour(next.$2)}',
             textAlign: TextAlign.center, style: _t(14, FontWeight.w600, next == null ? mutedOf(context) : accentOf(context), 1.7)),
+        if (next != null && !kIsWeb && next.$2.difference(DateTime.now()).inMinutes > 6) _Remind(next.$2, next.$1),
         if (!kIsWeb) ...[
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
           SoftButton(
             label: Push.I.live ? 'سيصلك تنبيه حين يبدأ' : 'نبّهني حين يبدأ',
             icon: Push.I.live ? CupertinoIcons.bell_fill : CupertinoIcons.bell,
@@ -238,7 +294,7 @@ class LiveNowCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = Cloud.instance, a = AudioCenter.instance;
     final mine = a.current?.url == 'live:', since = DateTime.fromMillisecondsSinceEpoch(int.tryParse(c.liveRoom) ?? 0);
-    final mins = DateTime.now().difference(since).inMinutes;
+    final mins = DateTime.now().difference(since).inMinutes, wait = c.livePhase == 'wait';
     void room() => pushPage<void>(context, const LiveRoomScreen());
     return SoftCard(
       margin: margin,
@@ -248,22 +304,22 @@ class LiveNowCard extends StatelessWidget {
       onTap: room,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          const LivePill(),
+          LivePill(text: wait ? 'بعد قليل' : 'مباشر'),
           const Spacer(),
-          Text([if (c.liveSound && c.liveEars > 1) 'يستمع ${c.liveEars}', if (mins >= 0 && mins < 720) mins < 1 ? 'بدأ الآن' : 'منذ ${span(mins * 60)}'].join(' · '),
+          Text([if (c.liveSound && c.liveEars > 1) 'يستمع ${c.liveEars}', if (wait) (c.liveBegin != null && c.liveBegin!.isAfter(DateTime.now()) ? 'يبدأ ${liveHour(c.liveBegin!)}' : 'يبدأ الآن') else if (mins >= 0 && mins < 720) mins < 1 ? 'بدأ الآن' : 'منذ ${span(mins * 60)}'].join(' · '),
               style: _t(12.8, FontWeight.w600, mutedOf(context))),
         ]),
         const SizedBox(height: 12),
         Text(c.liveTitle.isEmpty ? 'الشيخ في بث مباشر الآن' : c.liveTitle, style: _t(20, FontWeight.w800, inkOf(context))),
-        Text('الشيخ سلمان بن صالح العماد', style: _t(13.8, FontWeight.w600, accentOf(context))),
+        Text(c.liveWho.isEmpty ? 'الشيخ سلمان بن صالح العماد' : c.liveWho, style: _t(13.8, FontWeight.w600, accentOf(context))),
         const SizedBox(height: 14),
         Row(children: [
           Expanded(
             child: SoftButton(
               height: 50,
-              label: c.liveSound ? (mine ? 'أوقف' : 'استمع الآن') : 'شاهد الآن',
-              icon: mine ? CupertinoIcons.stop_fill : CupertinoIcons.play_fill,
-              onTap: c.liveSound ? () => Live.I.listen(Live.now) : room,
+              label: wait ? 'ادخل وانتظر' : (c.liveSound ? (mine ? 'أوقف' : 'استمع الآن') : 'شاهد الآن'),
+              icon: wait ? CupertinoIcons.timer : (mine ? CupertinoIcons.stop_fill : CupertinoIcons.play_fill),
+              onTap: c.liveSound && !wait ? () => Live.I.listen(Live.now) : room,
             ),
           ),
           const SizedBox(width: 10),
@@ -322,54 +378,69 @@ class _Staff extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = Cloud.instance, mic = LiveMic.I;
-    return GroupCard(title: 'للشيخ', children: [
+    return GroupCard(title: c.isAdmin ? 'للشيخ' : 'أذن لك الشيخ بالبث', children: [
       if (!kIsWeb)
         GroupTile(
           icon: CupertinoIcons.mic_fill,
           title: mic.busy ? 'ارجع إلى البث' : 'ابدأ بثًّا صوتيًّا الآن',
-          subtitle: mic.busy ? 'أنت على الهواء' : 'محاضرة أو خطبة، ويُحفظ التسجيل',
-          onTap: () => mic.busy ? pushPage<void>(context, const MicScreen()) : _begin(context),
+          subtitle: mic.busy ? 'أنت على الهواء' : 'درس أو خطبة أو تسميع، ويُحفظ التسجيل',
+          onTap: () => mic.busy ? pushPage<void>(context, const MicScreen()) : beginLive(context),
         ),
-      GroupTile(
+      if (c.isAdmin) GroupTile(
         icon: CupertinoIcons.calendar,
         title: 'أعلن موعد البث القادم',
         subtitle: c.liveNext == null ? 'يظهر للناس في هذه الصفحة وفي الرئيسية' : '${liveDay(c.liveNext!.$2)} · ${liveHour(c.liveNext!.$2)}',
         onTap: () => _announce(context),
       ),
-      GroupTile(
+      if (c.isAdmin) GroupTile(
         icon: CupertinoIcons.antenna_radiowaves_left_right,
         color: const Color(0xFFAF52DE),
         title: 'الإذاعة',
         subtitle: c.radio['on'] == true ? 'تعمل الآن: ${Live.radioItems.length} مادة' : 'اختر مواد تُبثّ واحدة بعد أخرى كالراديو',
         onTap: () => pushPage<void>(context, const RadioScreen()),
       ),
-      GroupTile(icon: CupertinoIcons.play_rectangle_fill, title: 'بث مرئي من يوتيوب', subtitle: 'ضع رابط البث فيظهر داخل التطبيق', onTap: () => pushPage<void>(context, const LiveControlScreen())),
-      if (c.liveOn && !mic.busy)
+      if (c.isAdmin) GroupTile(icon: CupertinoIcons.play_rectangle_fill, title: 'بث مرئي من يوتيوب', subtitle: 'ضع رابط البث فيظهر داخل التطبيق', onTap: () => pushPage<void>(context, const LiveControlScreen())),
+      if (c.liveOn && c.liveSound && !mic.busy && !kIsWeb)
+        GroupTile(
+          icon: CupertinoIcons.arrow_uturn_right,
+          color: kRed,
+          title: 'ارجع إلى البث القائم',
+          subtitle: 'لتكمله أو تنهيه من هذا الهاتف',
+          onTap: () async {
+            final st = await Live.I.peek();
+            if (!context.mounted) return;
+            if (st == null || st['on'] != true) return toast(context, st == null ? 'تعذّر الاتصال' : 'انتهى ذلك البث');
+            unawaited(pushPage<void>(context, const MicScreen()));
+            await LiveMic.I.start('', back: '${st['id']}');
+          },
+        ),
+      if (c.liveOn && !c.liveSound)
         GroupTile(
           icon: CupertinoIcons.stop_circle_fill,
           color: kRed,
-          title: 'أخفِ البث عن الناس',
-          subtitle: 'إذا انقطع البث وبقي ظاهرًا',
+          title: 'أنهِ البث المرئي',
+          subtitle: 'يختفي عن الناس',
           onTap: () async {
-            final e = await c.setConfig('live', {'on': false, 'sound': c.liveSound, 'title': c.liveTitle, 'room': c.liveRoom, 'url': c.liveUrl}, 'إنهاء البث');
+            final e = await c.setConfig('live', {'on': false, 'sound': false, 'title': c.liveTitle, 'room': c.liveRoom, 'url': ''}, 'إنهاء البث');
             if (context.mounted) toast(context, e ?? 'انتهى', bad: e != null);
           },
         ),
+      if (c.isAdmin)
+        GroupTile(
+          icon: CupertinoIcons.person_badge_plus_fill,
+          title: 'من يُؤذن له بالبث',
+          subtitle: 'شيخ أو قارئ يبث باسمه، ويُحفظ تسجيله عندك',
+          onTap: () => pushPage<void>(context, const SpeakersScreen()),
+        ),
+      if (Live.I.bin.isNotEmpty)
+        GroupTile(
+          icon: CupertinoIcons.trash_fill,
+          color: mutedOf(context),
+          title: 'المحذوفات',
+          subtitle: '${Live.I.bin.length} · ترجعها خلال 30 يومًا',
+          onTap: () => pushPage<void>(context, const BinScreen()),
+        ),
     ]);
-  }
-
-  Future<void> _begin(BuildContext context) async {
-    final next = Cloud.instance.liveNext;
-    final name = await askText(context, 'عنوان البث', initial: next?.$1 ?? '', hint: 'مثل: شرح كتاب التوحيد');
-    if (name == null || !context.mounted) return;
-    unawaited(pushPage<void>(context, const MicScreen()));
-    final e = await LiveMic.I.start(name);
-    if (e != null) {
-      if (context.mounted) toast(context, e, bad: true);
-    } else {
-      await TelegramOut.queueText('الشيخ في بث مباشر الآن${name.trim().isEmpty ? '' : ': ${name.trim()}'}\n\nاستمعوا من التطبيق، خانة «البث».');
-      if (next != null) await Cloud.instance.setConfig('livenext', {'at': 0, 'title': ''}, 'بدأ البث المعلن');
-    }
   }
 
   Future<void> _announce(BuildContext context) async {
@@ -422,7 +493,7 @@ class _RecRow extends StatelessWidget {
     return InkWell(
       onTap: () {
         HapticFeedback.selectionClick();
-        staff && !r.pub ? pushPage<void>(context, RecScreen(r)) : (on ? a.toggle() : a.play(r.item));
+        pushPage<void>(context, staff && !r.pub ? RecScreen(r) : RecPlayScreen(r));
       },
       child: Padding(
         padding: const EdgeInsetsDirectional.fromSTEB(14, 11, 6, 11),
@@ -438,7 +509,7 @@ class _RecRow extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(r.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: _t(15.8, FontWeight.w700, inkOf(context), 1.4)),
-              Text('${liveDay(r.at)} · ${span(r.secs)}', style: _t(12.8, FontWeight.w500, mutedOf(context))),
+              Text([if (r.who.isNotEmpty) r.who, liveDay(r.at), span(r.secs), if (r.job == 'write') 'يُكتب كلامه'].join(' · '), style: _t(12.8, FontWeight.w500, mutedOf(context))),
             ]),
           ),
           if (r.pub && !kIsWeb) DownloadDot(r.item),
@@ -456,6 +527,161 @@ class _RecRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// «ذكّرني» under the time that was announced.
+class _Remind extends StatefulWidget {
+  final DateTime at;
+  final String title;
+  const _Remind(this.at, this.title);
+  @override
+  State<_Remind> createState() => _RemindState();
+}
+
+class _RemindState extends State<_Remind> {
+  bool _on = false;
+  @override
+  void initState() {
+    super.initState();
+    LiveReminder.isSet(widget.at).then((v) => mounted ? setState(() => _on = v) : null);
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 14),
+        child: SoftButton(
+            height: 50,
+            soft: _on,
+            label: _on ? 'سنذكّرك قبله بخمس دقائق' : 'ذكّرني به',
+            icon: _on ? CupertinoIcons.checkmark_alt : CupertinoIcons.alarm,
+            onTap: () async {
+              setState(() => _on = !_on);
+              await LiveReminder.set(_on ? widget.at : null, widget.title);
+            }),
+      );
+}
+
+/// The broadcasts of one series: the last ones here, all of them on its own page.
+class _Series extends StatelessWidget {
+  final String name;
+  final List<LiveRec> list;
+  final bool staff;
+  const _Series(this.name, this.list, {required this.staff});
+  @override
+  Widget build(BuildContext context) => GroupCard(title: name, children: [
+        for (final r in list.take(3)) _RecRow(r, staff: staff),
+        if (list.length > 3)
+          GroupTile(
+              icon: CupertinoIcons.folder_fill,
+              title: 'كل السلسلة',
+              subtitle: '${list.length} تسجيلًا',
+              onTap: () => pushPage<void>(
+                  context,
+                  Scaffold(
+                    appBar: AppBar(title: Text(name)),
+                    body: ListView(padding: const EdgeInsets.fromLTRB(0, 6, 0, 40), children: [RowsCard(children: [for (final r in list.reversed) _RecRow(r, staff: staff)])]),
+                  ))),
+      ]);
+}
+
+/// What was deleted: it can be brought back for thirty days.
+class BinScreen extends StatelessWidget {
+  const BinScreen({super.key});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('المحذوفات')),
+        body: ListenableBuilder(
+          listenable: Live.I,
+          builder: (context, _) => Live.I.bin.isEmpty
+              ? const EmptyState(icon: CupertinoIcons.trash, text: 'لا شيء هنا')
+              : ListView(padding: const EdgeInsets.fromLTRB(0, 6, 0, 40), children: [
+                  RowsCard(children: [
+                    for (final r in Live.I.bin)
+                      sheetRow(context, CupertinoIcons.waveform, r.title, '${liveDay(r.at)} · ${span(r.full)} · بقي له ${30 - DateTime.now().difference(r.gone!).inDays} يومًا', () {
+                        riseSheet<void>(context, r.title, (x, _) => [
+                              SoftButton(
+                                  label: 'أرجعه',
+                                  icon: CupertinoIcons.arrow_uturn_right,
+                                  onTap: () async {
+                                    Navigator.pop(x);
+                                    final e = await Live.I.edit(r.id, {'back': true});
+                                    if (context.mounted) toast(context, e ?? 'رجع إلى التسجيلات', bad: e != null);
+                                  }),
+                              TextButton(
+                                  onPressed: () async {
+                                    Navigator.pop(x);
+                                    if (!await confirm(context, 'حذف نهائي', 'يزول «${r.title}» ولا يرجع أبدًا.', yes: 'احذفه نهائيًا', danger: true)) return;
+                                    final e = await Live.I.edit(r.id, {'forever': true});
+                                    if (context.mounted) toast(context, e ?? 'حُذف', bad: e != null);
+                                  },
+                                  child: const Text('احذفه نهائيًا', style: TextStyle(color: kRed, fontFamily: kUiFont, fontWeight: FontWeight.w700))),
+                            ]);
+                      }),
+                  ]),
+                ]),
+        ),
+      );
+}
+
+/// Whom the sheikh lets broadcast under his own name.
+class SpeakersScreen extends StatefulWidget {
+  const SpeakersScreen({super.key});
+  @override
+  State<SpeakersScreen> createState() => _SpeakersScreenState();
+}
+
+class _SpeakersScreenState extends State<SpeakersScreen> {
+  List<(String, String)>? _l;
+  bool _failed = false;
+  @override
+  void initState() {
+    super.initState();
+    _do();
+  }
+
+  Future<void> _do([Map<String, dynamic>? change]) async {
+    final l = await Live.I.speakers(change);
+    if (!mounted) return;
+    if (l == null && change != null) toast(context, 'تعذّر الحفظ، تأكد من البريد', bad: true);
+    setState(() {
+      _l = l ?? _l;
+      _failed = l == null && _l == null;
+    });
+  }
+
+  Future<void> _add() async {
+    final name = TextEditingController(), mail = TextEditingController();
+    final ok = await riseSheet<bool>(context, 'أذن بالبث', line: 'يدخل التطبيق بهذا البريد فيظهر له زر البث. اسمه يظهر للناس، وتسجيله عندك أنت.', (x, _) => [
+          TextField(controller: name, decoration: const InputDecoration(labelText: 'الاسم الذي يظهر', hintText: 'القارئ فلان')),
+          const SizedBox(height: 10),
+          TextField(controller: mail, keyboardType: TextInputType.emailAddress, textDirection: TextDirection.ltr, decoration: const InputDecoration(labelText: 'بريده في التطبيق')),
+          const SizedBox(height: 16),
+          SoftButton(label: 'أذنت له', onTap: () => Navigator.pop(x, true)),
+        ]);
+    if (ok == true && mail.text.contains('@')) await _do({'email': mail.text.trim(), 'name': name.text.trim()});
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('من يُؤذن له بالبث'), actions: [TopAction(CupertinoIcons.plus, tip: 'أضف', onTap: _add)]),
+        body: _failed
+            ? const EmptyState(icon: CupertinoIcons.wifi_slash, text: 'تعذّر الاتصال')
+            : ListView(padding: const EdgeInsets.fromLTRB(16, 6, 16, 40), children: [
+                Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 0, 8, 14),
+                    child: Text('مثل شيخ يلقي درسًا، أو قارئ يسمّع القرآن. يبدأ البث من هاتفه، ولا يرى تسجيلاتك ولا يعدّل شيئًا غير بثه.', style: _t(13.4, FontWeight.w500, mutedOf(context), 1.8))),
+                if (_l == null) const Center(child: Padding(padding: EdgeInsets.all(30), child: CircularProgressIndicator())),
+                if (_l != null && _l!.isNotEmpty)
+                  RowsCard(margin: EdgeInsets.zero, children: [
+                    for (final s in _l!)
+                      sheetRow(context, CupertinoIcons.person_fill, s.$2, s.$1, () async {
+                        if (await confirm(context, 'إلغاء الإذن', 'لن يستطيع «${s.$2}» أن يبث بعد الآن.', yes: 'ألغه', danger: true)) await _do({'email': s.$1, 'del': true});
+                      }),
+                  ]),
+                const SizedBox(height: 16),
+                SoftButton(label: 'أضف من تأذن له', icon: CupertinoIcons.plus, soft: _l?.isNotEmpty ?? false, onTap: _add),
+              ]),
+      );
 }
 
 /// Keeps a recording on the phone: an arrow, then a ring while it comes, then a mark.
@@ -528,611 +754,6 @@ class _DownloadDotState extends State<DownloadDot> {
       ),
     );
   }
-}
-
-// ------------------------------------------------------------------ the room
-
-/// The broadcast on its own page, with what the listeners write.
-class LiveRoomScreen extends StatefulWidget {
-  const LiveRoomScreen({super.key});
-  @override
-  State<LiveRoomScreen> createState() => _LiveRoomScreenState();
-}
-
-class _LiveRoomScreenState extends State<LiveRoomScreen> {
-  YoutubePlayerController? _yt;
-
-  @override
-  void initState() {
-    super.initState();
-    Live.I.start();
-    final c = Cloud.instance;
-    final id = c.liveSound ? null : youtubeId(c.liveUrl);
-    if (id != null) {
-      _yt = YoutubePlayerController.fromVideoId(videoId: id, autoPlay: true, params: const YoutubePlayerParams(origin: kYoutubeOrigin, showFullscreenButton: true));
-    } else if (Live.onAir && AudioCenter.instance.current?.url != 'live:' && !LiveMic.I.busy) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => Live.I.listen(Live.now));
-    }
-  }
-
-  @override
-  void dispose() {
-    _yt?.close();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('البث المباشر')),
-        body: ListenableBuilder(
-          listenable: Listenable.merge([Cloud.instance, AudioCenter.instance]),
-          builder: (context, _) {
-            final c = Cloud.instance, a = AudioCenter.instance, on = a.current?.url == 'live:';
-            if (!c.liveOn) {
-              return const EmptyState(icon: CupertinoIcons.dot_radiowaves_left_right, text: 'انتهى البث.\nتجد تسجيله في «البث» بعد أن ينشره الشيخ.');
-            }
-            return Column(children: [
-              if (_yt != null)
-                YoutubePlayer(controller: _yt!, aspectRatio: 16 / 9)
-              else
-                SoftCard(
-                  margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                  radius: 28,
-                  child: Row(children: [
-                    GestureDetector(
-                      onTap: () => Live.I.listen(Live.now),
-                      child: on && a.loading
-                          ? const SizedBox(width: 70, height: 70, child: Padding(padding: EdgeInsets.all(18), child: CircularProgressIndicator()))
-                          : _round(context, on ? CupertinoIcons.stop_fill : CupertinoIcons.play_fill, size: 70, filled: true),
-                    ),
-                    const SizedBox(width: 15),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Row(children: [
-                          const LivePill(),
-                          const SizedBox(width: 9),
-                          if (c.liveEars > 1) Text('يستمع ${c.liveEars}', style: _t(12.5, FontWeight.w600, mutedOf(context))),
-                        ]),
-                        const SizedBox(height: 6),
-                        Text(c.liveTitle.isEmpty ? 'مجلس الشيخ' : c.liveTitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: _t(17, FontWeight.w800, inkOf(context), 1.4)),
-                        if (on && a.error != null) Text(a.error!, style: _t(12.8, FontWeight.w600, kRed)),
-                      ]),
-                    ),
-                  ]),
-                ),
-              Expanded(child: LiveTalk(room: c.liveRoom)),
-              if (c.liveTalk)
-                const LiveWrite()
-              else
-                Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 24), child: Text('أغلق الشيخ التعليقات في هذا البث', style: _t(13.5, FontWeight.w600, mutedOf(context)))),
-            ]);
-          },
-        ),
-      );
-}
-
-/// What was written in the room, newest at the foot. The staff remove what should not stay.
-class LiveTalk extends StatelessWidget {
-  final String room;
-  const LiveTalk({super.key, required this.room});
-  @override
-  Widget build(BuildContext context) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: Cloud.instance.ready
-            ? FirebaseFirestore.instance.collection('liveComments').where('room', isEqualTo: room).orderBy(FieldPath.documentId).limitToLast(60).snapshots()
-            : null,
-        builder: (context, snap) {
-          final docs = (snap.data?.docs ?? const []).reversed.toList();
-          if (docs.isEmpty) {
-            return Center(child: Text('لا تعليقات بعد', style: _t(14, FontWeight.w500, mutedOf(context))));
-          }
-          return ListView.builder(
-            reverse: true,
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            itemCount: docs.length,
-            itemBuilder: (context, i) {
-              final m = docs[i].data();
-              final name = '${m['name'] ?? ''}'.trim();
-              return Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: GestureDetector(
-                  onLongPress: !Cloud.instance.isAdmin
-                      ? null
-                      : () async {
-                          if (await confirm(context, 'حذف التعليق', '${m['text']}', yes: 'احذف', danger: true)) await docs[i].reference.delete();
-                        },
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    padding: const EdgeInsets.fromLTRB(14, 9, 14, 10),
-                    decoration: BoxDecoration(color: Pal.card(context), borderRadius: BorderRadius.circular(20)),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(name.isEmpty ? 'متابع' : name, style: _t(12.5, FontWeight.w700, accentOf(context), 1.4)),
-                      Text('${m['text'] ?? ''}', style: _t(15, FontWeight.w500, inkOf(context), 1.6)),
-                    ]),
-                  ),
-                ),
-              );
-            },
-          );
-        },
-      );
-}
-
-/// One comment a minute, by whoever is signed in; his name may be hidden.
-class LiveWrite extends StatefulWidget {
-  const LiveWrite({super.key});
-  @override
-  State<LiveWrite> createState() => _LiveWriteState();
-}
-
-class _LiveWriteState extends State<LiveWrite> {
-  final _text = TextEditingController();
-  bool _hide = false;
-  int _wait = 0;
-  Timer? _tick;
-
-  @override
-  void initState() {
-    super.initState();
-    SharedPreferences.getInstance().then((p) {
-      final left = 60 - (DateTime.now().millisecondsSinceEpoch - (p.safeInt('liveLast') ?? 0)) ~/ 1000;
-      if (left > 0) _count(left);
-      if (mounted) setState(() => _hide = p.safeBool('liveHideName') ?? false);
-    });
-  }
-
-  void _count(int s) {
-    _wait = s;
-    _tick?.cancel();
-    _tick = Timer.periodic(const Duration(seconds: 1), (t) {
-      if (!mounted) return t.cancel();
-      setState(() => _wait--);
-      if (_wait <= 0) t.cancel();
-    });
-  }
-
-  @override
-  void dispose() {
-    _tick?.cancel();
-    _text.dispose();
-    super.dispose();
-  }
-
-  Future<void> _send() async {
-    final text = _text.text.trim(), c = Cloud.instance;
-    if (text.isEmpty) return;
-    if (c.user == null) {
-      unawaited(pushPage<void>(context, const AccountScreen()));
-      return;
-    }
-    if (_wait > 0) return toast(context, 'بين كل تعليقين دقيقة، بقي $_wait ثانية');
-    try {
-      final ms = DateTime.now().millisecondsSinceEpoch.toString().padLeft(14, '0');
-      await FirebaseFirestore.instance.collection('liveComments').doc('${ms}_${c.user!.uid}').set({
-        'room': c.liveRoom,
-        'uid': c.user!.uid,
-        'name': _hide ? '' : (c.user!.displayName ?? ''),
-        'text': text.length > 400 ? text.substring(0, 400) : text,
-        'at': FieldValue.serverTimestamp(),
-      });
-      _text.clear();
-      (await SharedPreferences.getInstance()).setInt('liveLast', DateTime.now().millisecondsSinceEpoch);
-      _count(60);
-    } catch (_) {
-      if (mounted) toast(context, 'تعذّر الإرسال', bad: true);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
-          child: Row(children: [
-            GlassButton(_hide ? CupertinoIcons.eye_slash_fill : CupertinoIcons.person_crop_circle_fill, size: 46, tip: _hide ? 'اسمك مخفي' : 'اسمك ظاهر', onTap: () {
-              setState(() => _hide = !_hide);
-              SharedPreferences.getInstance().then((p) => p.setBool('liveHideName', _hide));
-              toast(context, _hide ? 'تكتب الآن بلا اسم' : 'يظهر اسمك مع تعليقك');
-            }),
-            const SizedBox(width: 9),
-            Expanded(
-              child: TextField(
-                controller: _text,
-                minLines: 1,
-                maxLines: 3,
-                textInputAction: TextInputAction.send,
-                onSubmitted: (_) => _send(),
-                decoration: InputDecoration(
-                  hintText: Cloud.instance.user == null ? 'سجّل الدخول لتكتب' : 'اكتب تعليقك أو سؤالك',
-                  filled: true,
-                  fillColor: Pal.card(context),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
-                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
-                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
-                ),
-              ),
-            ),
-            const SizedBox(width: 9),
-            _wait > 0
-                ? SizedBox(width: 46, child: Center(child: Text('$_wait', style: _t(15, FontWeight.w800, mutedOf(context)))))
-                : GlassButton(CupertinoIcons.arrow_up, size: 46, color: accentOf(context), onTap: _send),
-          ]),
-        ),
-      );
-}
-
-// ------------------------------------------------------------------ the sheikh on air
-
-class MicScreen extends StatefulWidget {
-  const MicScreen({super.key});
-  @override
-  State<MicScreen> createState() => _MicScreenState();
-}
-
-class _MicScreenState extends State<MicScreen> {
-  Timer? _tick;
-  bool _ending = false;
-  @override
-  void initState() {
-    super.initState();
-    WakelockPlus.enable();
-    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
-    });
-  }
-
-  @override
-  void dispose() {
-    _tick?.cancel();
-    WakelockPlus.disable();
-    super.dispose();
-  }
-
-  Future<void> _end() async {
-    if (!await confirm(context, 'إنهاء البث', 'ينتهي البث عند الناس، ويُحفظ التسجيل لتقصّه وتنشره.', yes: 'أنهِ البث', danger: true)) return;
-    setState(() => _ending = true);
-    final r = await LiveMic.I.end();
-    if (!mounted) return;
-    await Live.I.load();
-    if (!mounted) return;
-    final rec = [for (final x in Live.I.recs) if (x.id == '${r?['id']}') x];
-    if (rec.isEmpty) {
-      Navigator.pop(context);
-    } else {
-      unawaited(Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => RecScreen(rec.first))));
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([LiveMic.I, Cloud.instance]),
-        builder: (context, _) {
-          final m = LiveMic.I, st = m.state;
-          final color = st == MicState.on ? const Color(0xFFFF3B30) : mutedOf(context);
-          final word = _ending
-              ? 'يُحفظ التسجيل…'
-              : switch (st) {
-                  MicState.starting => 'يتهيأ البث…',
-                  MicState.on => 'أنت على الهواء',
-                  MicState.paused => 'صوتك متوقف مؤقتًا',
-                  MicState.lost => 'انقطع الاتصال، وصوتك محفوظ حتى يعود',
-                  MicState.off => m.error.isEmpty ? 'انتهى البث' : m.error,
-                };
-          return Scaffold(
-            appBar: AppBar(title: Text(m.title.isEmpty ? 'البث المباشر' : m.title), actions: [
-              if (m.busy)
-                TopAction(CupertinoIcons.pencil, tip: 'العنوان', onTap: () async {
-                  final n = await askText(context, 'عنوان البث', initial: m.title);
-                  if (n != null) m.rename(n);
-                }),
-              if (m.busy)
-                TopAction(Cloud.instance.liveTalk ? CupertinoIcons.chat_bubble_2_fill : CupertinoIcons.chat_bubble_2,
-                    tip: Cloud.instance.liveTalk ? 'أغلق التعليقات' : 'افتح التعليقات', onTap: () async {
-                  final c = Cloud.instance, open = !c.liveTalk;
-                  await c.setConfig('live', {'on': true, 'sound': true, 'title': m.title, 'room': c.liveRoom, 'url': '', 'n': m.ears, 'talk': open}, open ? 'فتح تعليقات البث' : 'إغلاق تعليقات البث');
-                  if (context.mounted) toast(context, open ? 'فُتحت التعليقات' : 'أُغلقت التعليقات');
-                }),
-            ]),
-            body: SafeArea(
-              child: Column(children: [
-                const SizedBox(height: 6),
-                VoiceRings(level: st == MicState.on ? m.level : 0, color: color, child: _round(context, CupertinoIcons.mic_fill, size: 106, color: color, filled: st == MicState.on)),
-                const SizedBox(height: 8),
-                Text(m.since == null ? '00:00' : clockOf(DateTime.now().difference(m.since!).inSeconds),
-                    textDirection: TextDirection.ltr,
-                    style: _t(38, FontWeight.w700, inkOf(context), 1.3).copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
-                Text(word, textAlign: TextAlign.center, style: _t(15, FontWeight.w700, st == MicState.lost || (st == MicState.off && m.error.isNotEmpty) ? kRed : color)),
-                if (m.busy) Text(m.ears == 0 ? 'لم يدخل أحد بعد' : 'يستمع الآن ${m.ears}', style: _t(13.5, FontWeight.w600, mutedOf(context), 1.8)),
-                const SizedBox(height: 14),
-                if (m.busy && st != MicState.starting)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Row(children: [
-                      Expanded(
-                        child: SoftButton(
-                            soft: true,
-                            label: st == MicState.paused ? 'تابع' : 'إيقاف مؤقت',
-                            icon: st == MicState.paused ? CupertinoIcons.mic_fill : CupertinoIcons.pause_fill,
-                            onTap: _ending ? null : m.pause),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(child: SoftButton(color: const Color(0xFFFF3B30), label: 'إنهاء البث', icon: CupertinoIcons.stop_fill, onTap: _ending ? null : _end)),
-                    ]),
-                  ),
-                if (st == MicState.off)
-                  Padding(padding: const EdgeInsets.symmetric(horizontal: 60), child: SoftButton(soft: true, label: 'رجوع', onTap: () => Navigator.pop(context))),
-                const SizedBox(height: 10),
-                if (m.busy) Expanded(child: LiveTalk(room: Cloud.instance.liveRoom)),
-              ]),
-            ),
-          );
-        },
-      );
-}
-
-// ------------------------------------------------------------------ after the broadcast
-
-/// A kept broadcast: name it, cut from it, hear it after the cutting, then publish it.
-/// Nothing is lost by cutting: the whole of it can be brought back.
-class RecScreen extends StatefulWidget {
-  final LiveRec rec;
-  const RecScreen(this.rec, {super.key});
-  @override
-  State<RecScreen> createState() => _RecScreenState();
-}
-
-class _RecScreenState extends State<RecScreen> {
-  late LiveRec r = widget.rec;
-  late List<(double, double)> _keep = r.keep ?? [(0, r.full)];
-  final _back = <List<(double, double)>>[];
-  double? _from; // the beginning of what is to be cut out
-  double _pos = 0;
-  bool _busy = false, _changed = false;
-  StreamSubscription? _sub;
-
-  AudioItem get _item => AudioItem(r.title, r.fullUrl, by: 'تحرير التسجيل');
-  bool get _mine => AudioCenter.instance.current?.url == r.fullUrl;
-
-  @override
-  void initState() {
-    super.initState();
-    _sub = AudioCenter.instance.player.positionStream.listen((p) {
-      if (!_mine || !mounted) return;
-      var t = p.inMilliseconds / 1000;
-      // while playing, what was cut is passed over, so he hears it as it will be
-      if (AudioCenter.instance.playing && _from == null) {
-        for (final k in _keep) {
-          if (t < k.$1 - .05) {
-            AudioCenter.instance.player.seek(Duration(milliseconds: (k.$1 * 1000).round()));
-            t = k.$1;
-            break;
-          }
-          if (t < k.$2) break;
-          if (k == _keep.last && t >= k.$2) AudioCenter.instance.player.pause();
-        }
-      }
-      setState(() => _pos = t);
-    });
-  }
-
-  @override
-  void dispose() {
-    _sub?.cancel();
-    if (_mine) AudioCenter.instance.close();
-    super.dispose();
-  }
-
-  Future<void> _seek(double t) async {
-    setState(() => _pos = t.clamp(0, r.full));
-    if (_mine) await AudioCenter.instance.player.seek(Duration(milliseconds: (_pos * 1000).round()));
-  }
-
-  Future<void> _play() async {
-    final a = AudioCenter.instance;
-    if (_mine) return a.toggle();
-    final at = _pos;
-    await a.play(_item);
-    if (at > 0) await a.player.seek(Duration(milliseconds: (at * 1000).round()));
-  }
-
-  void _set(List<(double, double)> k) {
-    HapticFeedback.mediumImpact();
-    if (k.isEmpty) return toast(context, 'لا يبقى من التسجيل شيء', bad: true);
-    setState(() {
-      _back.add(_keep);
-      _keep = k;
-      _from = null;
-      _changed = true;
-    });
-  }
-
-  /// Takes [a]..[b] out of what is kept.
-  void _cut(double a, double b) {
-    final out = <(double, double)>[];
-    for (final k in _keep) {
-      if (k.$2 <= a || k.$1 >= b) {
-        out.add(k);
-      } else {
-        if (a - k.$1 > .3) out.add((k.$1, a));
-        if (k.$2 - b > .3) out.add((b, k.$2));
-      }
-    }
-    _set(out);
-  }
-
-  double get _left => _keep.fold(0, (a, k) => a + k.$2 - k.$1);
-
-  Future<bool> _save({bool? pub, String? title}) async {
-    setState(() => _busy = true);
-    final whole = _keep.length == 1 && _keep.first.$1 < .1 && _keep.first.$2 > r.full - .1;
-    final e = await Live.I.edit(r.id, {
-      if (_changed) 'keep': whole ? null : [for (final k in _keep) [k.$1, k.$2]],
-      if (pub != null) 'pub': pub,
-      if (title != null) 'title': title,
-    });
-    if (!mounted) return false;
-    setState(() {
-      _busy = false;
-      if (e == null) {
-        _changed = false;
-        r = Live.I.recs.firstWhere((x) => x.id == r.id, orElse: () => r);
-      }
-    });
-    toast(context, e ?? (pub == true ? 'نُشر للناس' : (pub == false ? 'أُخفي عن الناس' : 'حُفظ')), bad: e != null);
-    return e == null;
-  }
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-        listenable: AudioCenter.instance,
-        builder: (context, _) {
-          final a = AudioCenter.instance, tone = accentOf(context), soft = mutedOf(context), playing = _mine && a.playing;
-          Widget act(IconData i, String t, VoidCallback? f, [Color? c]) => Opacity(
-              opacity: f == null ? .4 : 1, child: IgnorePointer(ignoring: f == null, child: Row(children: [TintTile(i, t, c ?? tone, f ?? () {})])));
-          return Scaffold(
-            appBar: AppBar(title: const Text('التسجيل'), actions: [
-              TopAction(CupertinoIcons.trash, tip: 'حذف', color: kRed, onTap: () async {
-                if (!await confirm(context, 'حذف التسجيل', 'يُحذف «${r.title}» من الخادم ولا يرجع.', yes: 'احذف', danger: true)) return;
-                final e = await Live.I.edit(r.id, {'del': true});
-                if (!context.mounted) return;
-                if (e == null) Navigator.pop(context);
-                toast(context, e ?? 'حُذف', bad: e != null);
-              }),
-            ]),
-            body: ListView(padding: const EdgeInsets.fromLTRB(16, 6, 16, 40), children: [
-              SoftCard(
-                onTap: () async {
-                  final n = await askText(context, 'عنوان التسجيل', initial: r.title);
-                  if (n != null && n.trim().isNotEmpty) await _save(title: n.trim());
-                },
-                child: Row(children: [
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(r.title, style: _t(18, FontWeight.w800, inkOf(context))),
-                      Text('${liveDay(r.at)} ${liveHour(r.at)} · ${span(r.full)}', style: _t(13, FontWeight.w500, soft)),
-                    ]),
-                  ),
-                  Icon(CupertinoIcons.pencil, size: 20, color: tone),
-                ]),
-              ),
-              const SizedBox(height: 12),
-              SoftCard(
-                padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
-                child: Column(children: [
-                  Text(clockOf(_pos), textDirection: TextDirection.ltr, style: _t(32, FontWeight.w700, inkOf(context), 1.3).copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
-                  Text(_left < r.full - .5 ? 'يبقى ${clockOf(_left)} من ${clockOf(r.full)}' : 'المدة ${clockOf(r.full)}', style: _t(13, FontWeight.w600, soft)),
-                  const SizedBox(height: 14),
-                  LayoutBuilder(builder: (context, box) {
-                    void at(double dx) => _seek(dx / box.maxWidth * r.full);
-                    return Directionality(
-                      textDirection: TextDirection.ltr,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTapDown: (d) => at(d.localPosition.dx),
-                        onHorizontalDragUpdate: (d) => at(d.localPosition.dx),
-                        child: CustomPaint(size: Size(box.maxWidth, 74), painter: _Strip(r.full, _keep, _pos, _from, tone, soft.withValues(alpha: .25), inkOf(context))),
-                      ),
-                    );
-                  }),
-                  const SizedBox(height: 14),
-                  Directionality(
-                    textDirection: TextDirection.ltr,
-                    child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                      GlassButton(CupertinoIcons.gobackward_15, size: 48, onTap: () => _seek(_pos - 15)),
-                      GlassButton(CupertinoIcons.minus, size: 42, tip: 'ثانية إلى الوراء', onTap: () => _seek(_pos - 1)),
-                      GestureDetector(
-                        onTap: _play,
-                        child: _mine && a.loading
-                            ? const SizedBox(width: 68, height: 68, child: Padding(padding: EdgeInsets.all(18), child: CircularProgressIndicator()))
-                            : _round(context, playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill, size: 68, filled: true),
-                      ),
-                      GlassButton(CupertinoIcons.plus, size: 42, tip: 'ثانية إلى الأمام', onTap: () => _seek(_pos + 1)),
-                      GlassButton(CupertinoIcons.goforward_15, size: 48, onTap: () => _seek(_pos + 15)),
-                    ]),
-                  ),
-                ]),
-              ),
-              const SizedBox(height: 12),
-              SoftCard(
-                padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
-                    child: Text(_from == null ? 'قف بالخط على الموضع، ثم اختر' : 'حُدّد أول المقطع عند ${clockOf(_from!)}. انتقل إلى آخره ثم اضغط «احذف إلى هنا».',
-                        style: _t(13.5, FontWeight.w600, _from == null ? soft : tone, 1.6)),
-                  ),
-                  Row(children: [
-                    Expanded(child: act(CupertinoIcons.arrow_right_to_line, 'البداية هنا', _pos < .3 ? null : () => _cut(0, _pos), const Color(0xFF34C759))),
-                    Expanded(child: act(CupertinoIcons.arrow_left_to_line, 'النهاية هنا', _pos > r.full - .3 || _pos < .3 ? null : () => _cut(_pos, r.full), const Color(0xFF007AFF))),
-                    Expanded(
-                        child: _from == null
-                            ? act(CupertinoIcons.scissors, 'احذف من هنا', () => setState(() => _from = _pos), const Color(0xFFFF9500))
-                            : act(CupertinoIcons.scissors, 'احذف إلى هنا', (_pos - _from!).abs() < .3 ? null : () => _cut(_from! < _pos ? _from! : _pos, _from! < _pos ? _pos : _from!), kRed)),
-                  ]),
-                  if (_back.isNotEmpty || _from != null || r.keep != null) ...[
-                    const SizedBox(height: 6),
-                    Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                      if (_from != null || _back.isNotEmpty)
-                        TextButton.icon(
-                            icon: const Icon(CupertinoIcons.arrow_uturn_right, size: 17),
-                            label: const Text('تراجع'),
-                            onPressed: () => setState(() {
-                                  if (_from != null) {
-                                    _from = null;
-                                  } else {
-                                    _keep = _back.removeLast();
-                                    _changed = true;
-                                  }
-                                })),
-                      TextButton(onPressed: () => _set([(0, r.full)]), child: const Text('أرجع التسجيل كاملًا')),
-                    ]),
-                  ],
-                ]),
-              ),
-              const SizedBox(height: 16),
-              if (_busy)
-                const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator()))
-              else ...[
-                SoftButton(
-                    label: r.pub ? (_changed ? 'احفظ القص' : 'منشور للناس') : 'انشره للناس',
-                    icon: r.pub ? CupertinoIcons.checkmark_alt : CupertinoIcons.paperplane_fill,
-                    onTap: r.pub && !_changed ? null : () => _save(pub: r.pub ? null : true)),
-                const SizedBox(height: 10),
-                if (!r.pub && _changed) SoftButton(soft: true, label: 'احفظ القص دون نشر', onTap: _save),
-                if (r.pub) SoftButton(soft: true, label: 'أخفه عن الناس', icon: CupertinoIcons.eye_slash_fill, onTap: () => _save(pub: false)),
-              ],
-            ]),
-          );
-        },
-      );
-}
-
-/// The strip of the recording: what is kept in the app's colour, what was cut pale, and the line he stands at.
-class _Strip extends CustomPainter {
-  final double full, pos;
-  final List<(double, double)> keep;
-  final double? from;
-  final Color tone, pale, ink;
-  const _Strip(this.full, this.keep, this.pos, this.from, this.tone, this.pale, this.ink);
-  @override
-  void paint(Canvas c, Size s) {
-    const step = 5.0;
-    final n = (s.width / step).floor();
-    for (var i = 0; i < n; i++) {
-      final t = (i + .5) / n * full;
-      final on = keep.any((k) => t >= k.$1 && t <= k.$2);
-      final cut = from != null && t >= (from! < pos ? from! : pos) && t <= (from! < pos ? pos : from!);
-      final h = s.height * (.22 + .5 * ((i * 7919 % 97) / 97) * (.55 + .45 * ((i * 31 % 23) / 23)));
-      c.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset((i + .5) * step, s.height / 2), width: 3, height: on ? h : 4), const Radius.circular(2)),
-          Paint()..color = cut ? const Color(0xFFFF3B30) : (on ? tone.withValues(alpha: t <= pos ? 1 : .45) : pale));
-    }
-    final x = (pos / full).clamp(0.0, 1.0) * s.width;
-    c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x - 1.2, 0, 2.4, s.height), const Radius.circular(2)), Paint()..color = ink);
-    c.drawCircle(Offset(x, 3), 5, Paint()..color = ink);
-  }
-
-  @override
-  bool shouldRepaint(_Strip o) => true;
 }
 
 // ------------------------------------------------------------------ the radio

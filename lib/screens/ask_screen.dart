@@ -123,8 +123,8 @@ class _AskScreenState extends State<AskScreen> {
                     docs.sort((a, b) => ms(a).compareTo(ms(b)));
                     final dayAgo = DateTime.now().millisecondsSinceEpoch - 86400000;
                     _today = docs.where((d) => ms(d) > dayAgo).length;
-                    WidgetsBinding.instance
-                        .addPostFrameCallback((_) => Cloud.instance.markRepliesSeen());
+                    // seen only when this page is really before him, not while it waits behind another section
+                    if (TickerMode.of(context)) WidgetsBinding.instance.addPostFrameCallback((_) => Cloud.instance.markRepliesSeen());
                     if (docs.isEmpty) {
                       return const EmptyState(
                         icon: Sf.forum_outlined,

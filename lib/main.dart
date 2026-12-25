@@ -39,7 +39,8 @@ import 'widgets/common.dart' show openFatwa, openUrl;
 import 'screens/account_screens.dart' show AdminScreen;
 import 'screens/ask_screen.dart' show AskScreen;
 import 'screens/quran_screen.dart' show QuranScreen;
-import 'screens/live_tab.dart' show LiveRoomScreen;
+import 'screens/live_room.dart' show LiveRoomScreen;
+import 'screens/live_tab.dart' show LiveStrip;
 import 'services/live.dart';
 import 'services/push.dart';
 import 'ui/sf.dart';
@@ -275,15 +276,20 @@ class AlemadApp extends StatelessWidget {
             child: _Easy(
             on: repo.easyMode,
             child: ListenableBuilder(
-            listenable: Listenable.merge([AudioCenter.instance, QuranScreen.open]),
+            listenable: Listenable.merge([AudioCenter.instance, QuranScreen.open, LiveStrip.changes]),
             // the open mushaf shows its own reciter
-            builder: (context, _) => AudioCenter.instance.current == null ||
-                    (QuranScreen.open.value > 0 && AudioCenter.instance.current!.url.contains('everyayah.com'))
-                ? child!
-                : Column(children: [
-                    const NowPlayingBar(),
-                    Expanded(child: MediaQuery.removePadding(context: context, removeTop: true, child: child!)),
-                  ]),
+            builder: (context, _) {
+              final a = AudioCenter.instance;
+              final sound = a.current != null && AudioCenter.own.value == 0 && !(QuranScreen.open.value > 0 && a.current!.url.contains('everyayah.com'));
+              final live = LiveStrip.shown;
+              if (!sound && !live) return child!;
+              Widget under(Widget w) => MediaQuery.removePadding(context: context, removeTop: true, child: w);
+              return Column(children: [
+                if (live) LiveStrip(onOpen: () => appNavKey.currentState?.push(MaterialPageRoute(builder: (_) => const LiveRoomScreen()))),
+                if (sound) live ? under(const NowPlayingBar()) : const NowPlayingBar(),
+                Expanded(child: under(child!)),
+              ]);
+            },
             ),
           ),
           ),

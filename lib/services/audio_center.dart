@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:http/http.dart' as http;
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
@@ -64,6 +65,10 @@ class AudioCenter extends ChangeNotifier {
     p.playerStateStream.listen((s) {
       if (s.processingState == ProcessingState.completed) {
         final done = current;
+        if (done != null && done.url.startsWith('cut:')) {
+          notifyListeners();
+          return;
+        }
         if (done != null && done.isLive) {
           onLiveEnd?.call(done);
           return;
@@ -157,6 +162,27 @@ class AudioCenter extends ChangeNotifier {
       error = it.isLive ? 'تعذّر الوصول إلى البث، تأكد من الاتصال بالإنترنت' : 'تعذّر تشغيل التسجيل، تأكد من الاتصال بالإنترنت';
       notifyListeners();
     }
+  }
+
+  /// Pages now open that show the whole player themselves: the slim bar above is not drawn over them.
+  static final own = ValueNotifier<int>(0);
+  static void ownPage(bool open) => WidgetsBinding.instance.addPostFrameCallback((_) => own.value += open ? 1 : -1);
+
+  /// The editor of a recording: pieces of files on the phone, heard one after another as they will be after the cutting.
+  Future<void> playCut(AudioItem it, List<(String, Duration, Duration)> pieces, {int piece = 0, Duration at = Duration.zero, bool go = true}) async {
+    _saver?.cancel();
+    queue = [it];
+    index = 0;
+    error = null;
+    final tag = MediaItem(id: it.url, title: it.title, artist: 'تحرير التسجيل', album: 'سلمان العماد');
+    await player.setSpeed(1);
+    await player.setAudioSource(
+        // ignore: deprecated_member_use
+        ConcatenatingAudioSource(children: [for (final p in pieces) ClippingAudioSource(child: AudioSource.uri(p.$1.startsWith('http') ? Uri.parse(p.$1) : Uri.file(p.$1)), start: p.$2, end: p.$3, tag: tag)]),
+        initialIndex: piece,
+        initialPosition: at);
+    notifyListeners();
+    if (go) unawaited(player.play());
   }
 
   Future<void> toggle() async {

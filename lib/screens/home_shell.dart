@@ -15,6 +15,7 @@ import 'account_screens.dart';
 import 'site_screens.dart';
 import 'sections.dart';
 import 'extra_screens.dart';
+import 'ask_screen.dart';
 import 'home_tab.dart';
 import 'more_tab.dart';
 import '../ui/nav.dart';
@@ -45,6 +46,7 @@ class _HomeShellState extends State<HomeShell> {
       return;
     }
     setState(() => _tab = id);
+    LiveStrip.here.value = id == 'live';
   }
 
   final Map<String, ScrollController> _tops = {for (final id in ['home', 'lessons', 'live', 'quran', 'library', 'more']) id: ScrollController()};
@@ -73,6 +75,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => LiveStrip.home.value = true);
     _showWhatsNewOnce();
   }
 
@@ -121,7 +124,7 @@ class _HomeShellState extends State<HomeShell> {
         }
         final staff = cloud.ready && cloud.isAdmin;
         // «الإدارة» exists only for the developer, the sheikh, admins and editors.
-        final ids = ['home', 'lessons', 'live', 'quran', 'library', if (staff) 'admin', 'more'];
+        final ids = ['home', 'lessons', 'live', 'ask', 'quran', 'library', if (staff) 'admin', 'more'];
         var index = ids.indexOf(_tab);
         if (index < 0) index = 0;
         _opened.add(ids[index]);
@@ -134,6 +137,7 @@ class _HomeShellState extends State<HomeShell> {
             'live' => LiveTab(controller: _tops[id]!),
             'quran' => QuranTab(controller: _tops[id]!),
             'library' => LibraryTab(controller: _tops[id]!),
+            'ask' => const AskScreen(),
             'admin' => const AdminScreen(),
             _ => MoreTab(controller: _tops[id]!),
           };
@@ -143,10 +147,11 @@ class _HomeShellState extends State<HomeShell> {
               'home' => (CupertinoIcons.house_fill, 'الرئيسية', 0),
               'lessons' => (CupertinoIcons.mic_fill, 'الدروس', 0),
               'live' => (CupertinoIcons.dot_radiowaves_left_right, 'البث', cloud.liveOn ? -1 : 0),
+              'ask' => (CupertinoIcons.question_circle_fill, 'اسأل', cloud.unseenReplies),
               'quran' => (CupertinoIcons.book_fill, 'المصحف', 0),
               'library' => (CupertinoIcons.bookmark_fill, 'المكتبة', 0),
               'admin' => (CupertinoIcons.slider_horizontal_3, 'الإدارة', cloud.newQuestions),
-              _ => (CupertinoIcons.square_grid_2x2_fill, 'المزيد', cloud.unseenReplies),
+              _ => (CupertinoIcons.square_grid_2x2_fill, 'المزيد', 0),
             };
 
         final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
@@ -172,12 +177,12 @@ class _HomeShellState extends State<HomeShell> {
           );
         }
         return Scaffold(
-          resizeToAvoidBottomInset: ids[index] == 'admin',
+          resizeToAvoidBottomInset: ids[index] == 'admin' || ids[index] == 'ask',
           body: Stack(children: [
             Positioned.fill(
               child: NotificationListener<UserScrollNotification>(
                 onNotification: _onScroll,
-                child: ids[index] == 'admin'
+                child: (ids[index] == 'admin' || ids[index] == 'ask')
                     ? Padding(padding: EdgeInsets.only(bottom: keyboard ? 0 : 76 + MediaQuery.paddingOf(context).bottom), child: body)
                     : body,
               ),

@@ -111,7 +111,7 @@ class _NavBarState extends State<NavBar> {
                   child: Text(items[i].$2,
                       maxLines: 1,
                       textScaler: TextScaler.noScaling,
-                      style: TextStyle(fontFamily: kUiFont, fontSize: items.length > 6 ? 9.6 : (items.length > 5 ? 11 : 12), fontWeight: on ? FontWeight.w700 : FontWeight.w600, color: on ? tone : idle)),
+                      style: TextStyle(fontFamily: kUiFont, fontSize: items.length > 7 ? 8.7 : (items.length > 6 ? 9.6 : (items.length > 5 ? 11 : 12)), fontWeight: on ? FontWeight.w700 : FontWeight.w600, color: on ? tone : idle)),
                 )),
               ]),
             ),

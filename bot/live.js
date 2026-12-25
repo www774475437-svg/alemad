@@ -12,7 +12,7 @@ const LEFT = 3 * 3600; // seconds without the sheikh's phone at all before a for
 const KEPT = 30 * 86400e3; // how long what was deleted can still be brought back
 const SAID = 6000; // between two comments of one person
 const CORS = {
-  'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,POST,OPTIONS',
+  'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, range, *', 'access-control-allow-methods': 'GET,POST,OPTIONS',
   'access-control-expose-headers': 'content-length,content-range,accept-ranges',
 };
 const out = (x, status = 200) => new Response(JSON.stringify(x), { status, headers: { ...CORS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
@@ -493,6 +493,8 @@ export class LiveRoom extends DurableObject {
           }
           const sp = who.staff ? null : this.one('SELECT * FROM speaker WHERE email=?', who.email || '-');
           if (!who.staff && !sp) return stop('no');
+          // the app before 2.0 cannot return to a broadcast it left: what was left is closed, and a new one begins
+          if (this.rec && m.id !== this.rec.id && m.room === undefined && !this.voice && who.staff) this.finish();
           if (this.rec && m.id !== this.rec.id) {
             if (!who.staff && this.rec.by !== who.email) return stop('busy');
             return stop('on', { id: this.rec.id, title: this.rec.title, held: !!this.voice });
@@ -507,7 +509,11 @@ export class LiveRoom extends DurableObject {
           ws.send(J({ ok: true, id: this.rec.id, seq: this.seq, since: this.rec.at, n: this.count, st: this.state() }));
           this.tell();
         } else if (!ok || ok === 'guest') ws.close(4003, 'no');
-        else if (m.end) {
+        else if (m.title !== undefined && this.rec) {
+          this.rec.title = line(m.title, 160);
+          this.sql.exec('UPDATE rec SET title=? WHERE id=?', this.rec.title, this.rec.id);
+          this.tell(); this.mirror();
+        } else if (m.end) {
           const r = this.finish();
           ws.send(J({ ended: r }));
           ws.close(1000, 'end');
@@ -657,7 +663,9 @@ export class LiveRoom extends DurableObject {
       const rate = RATES[r.sr] || 44100, l = [];
       for (const h of parts) if (h.body) for (const x of parse(h.body, [])) { const at = h.f0 * 1024 / rate; l.push([+(x[0] + at).toFixed(2), +(x[1] + at).toFixed(2), x[2], x[3]]); }
       const ch = l.length ? await chapters(this.env, l, r.title).catch(() => []) : [];
-      this.sql.exec('UPDATE rec SET doc=?, job=? WHERE id=?', l.length ? J({ l, ch }) : null, l.length ? 'done' : 'failed', r.id);
+      // when nothing could be written, the words it had stay
+      if (l.length) this.sql.exec("UPDATE rec SET doc=?, job='done' WHERE id=?", J({ l, ch }), r.id);
+      else this.sql.exec("UPDATE rec SET job='failed' WHERE id=?", r.id);
       this.sql.exec('DELETE FROM heard WHERE rec=?', r.id);
     }
   }

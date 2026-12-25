@@ -10,6 +10,8 @@ d["CFBundleDisplayName"] = "الشيخ سلمان العماد"
 d["CFBundleName"] = "alemad"
 d["UIBackgroundModes"] = ["audio", "remote-notification"]
 d["ITSAppUsesNonExemptEncryption"] = False
+d["NSCameraUsageDescription"] = "يصوّر الشيخ صفحة الكتاب ليراها المستمعون في البث المباشر."
+d["NSPhotoLibraryUsageDescription"] = "يختار الشيخ صورة صفحة ليعرضها على المستمعين في البث المباشر."
 d["NSMicrophoneUsageDescription"] = "يستخدم التطبيق الميكروفون للبحث الصوتي، وليبثّ الشيخ دروسه مباشرة."
 # the live broadcast is handed to the player from inside the phone itself (127.0.0.1)
 d["NSAppTransportSecurity"] = {"NSAllowsLocalNetworking": True, "NSAllowsArbitraryLoadsForMedia": True}

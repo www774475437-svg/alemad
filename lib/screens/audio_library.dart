@@ -15,6 +15,7 @@ import '../data/repository.dart' show normalizeArabic, Repository;
 import '../services/audio_center.dart';
 import '../services/cloud.dart';
 import 'content_screens.dart';
+import 'live_room.dart' show LiveRoomScreen;
 import 'transcript_screen.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -723,7 +724,9 @@ class NowPlayingBar extends StatelessWidget {
             child: InkWell(
               onTap: () {
                 final ctx = playerNavKey?.currentContext;
-                if (ctx != null) PlayerSheet.open(ctx);
+                if (ctx == null) return;
+                // the live voice: back to its own page
+                it.url.startsWith('live:') && Cloud.instance.liveOn ? Navigator.of(ctx).push(MaterialPageRoute<void>(builder: (_) => const LiveRoomScreen())) : PlayerSheet.open(ctx);
               },
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 SizedBox(
