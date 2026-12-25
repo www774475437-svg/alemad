@@ -1,0 +1,12 @@
+on: { push: { branches: [try-live] } }
+jobs:
+  t:
+    runs-on: macos-15
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          afinfo c.m4a | tail -12
+          swiftc -O t.swift -o t
+          python3 srv.py > srv.log 2>&1 &
+          sleep 1; while [ ! -x t ]; do sleep 1; done; ./t; cat srv.log | tail -30
