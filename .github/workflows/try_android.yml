@@ -1,0 +1,57 @@
+name: Try on an Android phone (emulator)
+# Started by hand: opens a built version on an Android 11 phone, walks through its
+# sections, and keeps the pictures and the phone's log. Nothing is published.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'the build to try, e.g. build-120'
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Get the file
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "${{ inputs.tag }}" -R "${{ github.repository }}" -p alemad.apk
+      - name: Fast emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: The walk
+        run: |
+          cat > walk.sh <<'X'
+          set -x
+          adb install -g alemad.apk
+          adb logcat -c
+          adb shell monkey -p com.alemad.alemad -c android.intent.category.LAUNCHER 1
+          mkdir -p out
+          sleep 25; adb exec-out screencap -p > out/1.png
+          S=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); W=${S%x*}; H=${S#*x}
+          t() { adb shell input tap $((W*$1/100)) $((H*$2/100)); sleep ${3:-5}; }
+          t 50 94 8; adb exec-out screencap -p > out/2.png
+          n=3; for x in 90 79 68 57 46 35; do t $x 94 6; adb exec-out screencap -p > out/$n.png; n=$((n+1)); done
+          t 90 94 3; for i in 1 2 3 4 5 6; do adb shell input swipe $((W/2)) $((H*7/10)) $((W/2)) $((H*2/10)) 250; sleep 1; done; adb exec-out screencap -p > out/9.png
+          adb shell pidof com.alemad.alemad && echo ALIVE || echo DEAD
+          adb logcat -d > out/log.txt
+          grep -E "FATAL|AndroidRuntime|E/flutter|flutter :" out/log.txt | head -60
+          X
+          chmod +x walk.sh
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          script: bash walk.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: walk
+          path: out
