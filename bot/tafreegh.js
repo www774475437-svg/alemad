@@ -2,7 +2,7 @@
 // Gemini key and the bot's token stay in this worker, the server only sends
 // the sound and gets the text back. Every call carries TRKEY.
 const G = 'https://generativelanguage.googleapis.com';
-const MODELS = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash'];
+const MODELS = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite'];
 const TG_METHODS = ['sendAudio', 'sendDocument', 'sendMessage'];
 const SPAN = 2000;
 const J = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
@@ -54,10 +54,10 @@ async function write(env, request, u) {
     for (const model of MODELS) {
       if (skip.includes(model)) continue;
       const r = await fetch(`${G}/v1beta/models/${model}:generateContent`, {
-        method: 'POST', headers: { ...key, 'content-type': 'application/json' }, signal: AbortSignal.timeout(280000),
+        method: 'POST', headers: { ...key, 'content-type': 'application/json' }, signal: AbortSignal.timeout(150000),
         body: JSON.stringify({
           contents: [{ parts: [{ file_data: { file_uri: f.uri, mime_type: type } }, { text: PROMPT }] }],
-          generationConfig: { temperature: 0, maxOutputTokens: 32000, responseMimeType: 'application/json',
+          generationConfig: { temperature: 0, maxOutputTokens: 32000, thinkingConfig: { thinkingLevel: 'low' }, responseMimeType: 'application/json',
             responseSchema: { type: 'ARRAY', items: { type: 'OBJECT', properties: { t: { type: 'STRING' }, x: { type: 'STRING' } }, required: ['t', 'x'], propertyOrdering: ['t', 'x'] } } },
         }),
       }).catch(e => ({ json: async () => ({ error: { code: 0, message: String(e) } }) }));
