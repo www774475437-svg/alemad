@@ -48,5 +48,10 @@ name = os.environ.get('NAME', '')
 rel = {'versionCodes': [str(vc)], 'status': STATUS, 'releaseNotes': [{'language': 'ar', 'text': NOTES}]}
 if name:
     rel['name'] = name
+if TRACK == 'production':
+    print('countries:', s.get(f'{B}/edits/{edit}/countryAvailability/production').text[:400])
+if STATUS == 'inProgress':  # a staged release can name its countries itself: all of them
+    rel['userFraction'] = 0.99
+    rel['countryTargeting'] = {'countries': [], 'includeRestOfWorld': True}
 ok(s.put(f'{B}/edits/{edit}/tracks/{TRACK}', json={'track': TRACK, 'releases': [rel]}), f'put on {TRACK} as {STATUS}')
 ok(s.post(f'{B}/edits/{edit}:commit'), 'commit (sent to Google)')
