@@ -11,7 +11,7 @@ jobs:
     timeout-minutes: 40
     strategy:
       matrix:
-        v: [old, new]
+        v: [new]
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -25,8 +25,8 @@ jobs:
           xcrun simctl boot $ID; xcrun simctl bootstatus $ID -b
           xcrun simctl install $ID build/ios/iphonesimulator/Runner.app
           mkdir -p ../out
-          (xcrun simctl launch --console-pty $ID com.alemad.alemad > ../out/log.txt 2>&1 &) ; sleep 60
-          xcrun simctl io $ID screenshot ../out/p.png; grep YTT ../out/log.txt | tail -8
+          (xcrun simctl launch --console-pty $ID com.alemad.alemad > ../out/log.txt 2>&1 &) ; sleep 50; xcrun simctl io $ID screenshot ../out/p0.png; sleep 25
+          xcrun simctl io $ID screenshot ../out/p.png; for v in r8uh4u2-hKY M7lc1UVf-VE; do curl -s -m 20 "https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=$v&format=json" | head -c 300; echo; curl -sL -m 20 -H 'Referer: https://com.alemad.alemad/' "https://www.youtube-nocookie.com/embed/$v" | grep -oE '"(status|reason|errorCode)[^,]{0,90}' | head -5; done
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: "ios-${{ matrix.v }}", path: out}
@@ -49,7 +49,7 @@ jobs:
           cd ..; cat > walk.sh <<'X'
           adb install -g app/build/app/outputs/flutter-apk/app-debug.apk
           adb shell monkey -p com.alemad.alemad -c android.intent.category.LAUNCHER 1
-          mkdir -p out; sleep 75; adb exec-out screencap -p > out/p.png
+          mkdir -p out; sleep 60; adb shell input keyevent KEYCODE_WAKEUP; adb shell am start -n com.alemad.alemad/.MainActivity; sleep 25; adb exec-out screencap -p > out/p.png
           adb logcat -d > out/log.txt; grep YTT out/log.txt | tail -8
           X
       - uses: reactivecircus/android-emulator-runner@v2
