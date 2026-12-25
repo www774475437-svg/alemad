@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'safe_prefs.dart';
 
 import '../config.dart';
+import 'day_stats.dart';
 import 'progress.dart';
 
 /// One thing to listen to: a recording of the channel, or a lesson.
@@ -22,6 +23,9 @@ class AudioItem {
   final String ref;
   const AudioItem(this.title, this.url, {this.by = '', this.telegram = '', this.ref = ''});
   String get key => '${url.hashCode}';
+
+  /// The live broadcast («live:») or the app's radio («radio:»): nothing to keep or to go back to.
+  bool get isLive => url.startsWith('live:') || url.startsWith('radio:');
 
   /// The second copy of a recording of the sheikh's site, kept as a GitHub
   /// release file; played when the site's own file does not open.
@@ -60,6 +64,10 @@ class AudioCenter extends ChangeNotifier {
     p.playerStateStream.listen((s) {
       if (s.processingState == ProcessingState.completed) {
         final done = current;
+        if (done != null && done.isLive) {
+          onLiveEnd?.call(done);
+          return;
+        }
         if (done != null) setHeard(done.key, true);
         _savePos(zero: true);
         _next();
@@ -83,6 +91,10 @@ class AudioCenter extends ChangeNotifier {
   /// Asks Telegram for the playable link of a voice note (set by the recordings page).
   static Future<String?> Function(int id)? voiceLink;
 
+  /// Where a live broadcast is heard now, and the second to begin at (set by the live service).
+  static Future<(Uri, Duration)?> Function(AudioItem it)? liveLink;
+  static void Function(AudioItem it)? onLiveEnd;
+
   /// Starts [items] at [start]; the next ones follow by themselves.
   Future<void> playQueue(List<AudioItem> items, int start) async {
     queue = List.of(items);
@@ -101,10 +113,14 @@ class AudioCenter extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       speed = prefs.safeDouble('audio_speed') ?? 1.0;
-      final local = await _localFile(it);
+      final local = it.isLive ? null : await _localFile(it);
       final tag = MediaItem(
           id: it.url, title: it.title, artist: it.by.isEmpty ? 'الشيخ سلمان بن صالح العماد' : it.by, album: 'سلمان العماد');
-      if (local != null) {
+      if (it.isLive) {
+        final at = await liveLink?.call(it);
+        if (at == null) throw Exception('not on air');
+        await player.setAudioSource(AudioSource.uri(at.$1, tag: tag), initialPosition: at.$2 > Duration.zero ? at.$2 : null);
+      } else if (local != null) {
         await player.setAudioSource(AudioSource.file(local, tag: tag));
       } else {
         var url = it.url;
@@ -121,9 +137,9 @@ class AudioCenter extends ChangeNotifier {
           await player.setAudioSource(AudioSource.uri(Uri.parse(copy), tag: tag));
         }
       }
-      final pos = prefs.safeInt('audio_pos_${it.key}') ?? 0;
+      final pos = it.isLive ? 0 : prefs.safeInt('audio_pos_${it.key}') ?? 0;
       if (pos > 3) await player.seek(Duration(seconds: pos - 2));
-      await player.setSpeed(speed);
+      await player.setSpeed(it.isLive ? 1 : speed);
       loading = false;
       notifyListeners();
       unawaited(player.play());
@@ -131,11 +147,14 @@ class AudioCenter extends ChangeNotifier {
       _saver?.cancel();
       _saver = Timer.periodic(const Duration(seconds: 10), (_) {
         _savePos();
-        if (playing) Progress.addListen(10);
+        if (playing) {
+          Progress.addListen(10);
+          DayStats.I.listened(10);
+        }
       });
     } catch (_) {
       loading = false;
-      error = 'تعذّر تشغيل التسجيل، تأكد من الاتصال بالإنترنت';
+      error = it.isLive ? 'تعذّر الوصول إلى البث، تأكد من الاتصال بالإنترنت' : 'تعذّر تشغيل التسجيل، تأكد من الاتصال بالإنترنت';
       notifyListeners();
     }
   }
@@ -232,7 +251,7 @@ class AudioCenter extends ChangeNotifier {
 
   Future<void> _savePos({bool zero = false}) async {
     final it = current;
-    if (it == null || _p == null) return;
+    if (it == null || _p == null || it.isLive) return;
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setInt('audio_pos_${it.key}', zero ? 0 : _p!.position.inSeconds);

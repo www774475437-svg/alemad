@@ -21,6 +21,8 @@ import 'transcript_screen.dart';
 import '../widgets/common.dart';
 import '../widgets/source_book.dart' show openBook;
 import 'audio_library.dart';
+import '../ui/cards.dart';
+import 'live_tab.dart' show DownloadDot;
 import '../ui/kit.dart' hide kTones;
 import '../ui/sf.dart';
 
@@ -263,11 +265,22 @@ class _TrackListScreenState extends State<TrackListScreen> {
     // where to go on: what plays now, or the first one not heard yet
     var go = all == null ? -1 : all.indexWhere((t) => !_heard.contains(_item(widget.list, t).key));
     if (go < 0) go = 0;
+    final repo = Repository.instance, seriesId = 'series:${widget.list.key}';
+    final lesson = widget.list.key.startsWith('c');
     return Scaffold(
       appBar: AppBar(actions: [
-        if (!kIsWeb && all != null && all.isNotEmpty)
-          TopAction(_dlDone >= 0 ? CupertinoIcons.stop_fill : CupertinoIcons.cloud_download,
-              tip: _dlDone >= 0 ? 'إيقاف التنزيل' : 'تنزيل الكل', onTap: () => _dlDone >= 0 ? _stop = true : _downloadAll(all)),
+        ListenableBuilder(
+          listenable: repo,
+          builder: (context, _) {
+            final on = repo.isFavorite(seriesId);
+            return TopAction(on ? CupertinoIcons.star_fill : CupertinoIcons.star,
+                tip: 'المفضلة', color: on ? const Color(0xFFFF9500) : null, onTap: () {
+              repo.toggleFavorite(seriesId);
+              toast(context, on ? 'أُزيلت من المفضلة' : 'أُضيفت إلى «المفضلة» في المكتبة');
+            });
+          },
+        ),
+        TopAction(CupertinoIcons.square_pencil, tip: 'ملاحظاتي', onTap: () => trackNote(context, seriesId, widget.list.name)),
       ]),
       body: all == null
           ? const Center(child: CircularProgressIndicator())
@@ -286,124 +299,169 @@ class _TrackListScreenState extends State<TrackListScreen> {
                             _load();
                           })),
                 ])
-              : CustomScrollView(slivers: [
+              : ListenableBuilder(
+                  listenable: Listenable.merge([repo, TrackNotes.I]),
+                  builder: (context, _) => CustomScrollView(slivers: [
                   SliverToBoxAdapter(
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-                      child: Row(children: [
-                        SeriesMark(widget.icon, size: 78, part: done / all.length),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(widget.list.name,
-                                style: TextStyle(fontFamily: kUiFont, fontSize: 20, fontWeight: FontWeight.w800, height: 1.45, color: inkOf(context))),
-                            const SizedBox(height: 3),
-                            Text(_by, style: TextStyle(fontFamily: kUiFont, fontSize: 13.5, fontWeight: FontWeight.w600, color: accentOf(context))),
-                            const SizedBox(height: 3),
-                            Text(done > 0 ? 'سمعت $done من ${all.length}' : '${all.length} تسجيلاً',
-                                style: TextStyle(fontFamily: kUiFont, fontSize: 13, color: mutedOf(context))),
-                          ]),
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Text(widget.list.name,
+                            style: TextStyle(fontFamily: kUiFont, fontSize: 27, fontWeight: FontWeight.w800, height: 1.4, color: inkOf(context))),
+                        const SizedBox(height: 14),
+                        Center(
+                          child: SizedBox(
+                            width: 108,
+                            height: 108,
+                            child: Stack(alignment: Alignment.center, children: [
+                              Container(
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: Pal.card(context),
+                                  border: Border.all(color: accentOf(context).withValues(alpha: .22), width: 2),
+                                  boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 16, offset: Offset(0, 5))],
+                                ),
+                              ),
+                              if (done > 0)
+                                SizedBox.expand(
+                                    child: CircularProgressIndicator(value: done / all.length, strokeWidth: 4, strokeCap: StrokeCap.round, color: accentOf(context))),
+                              ToneShade(child: Icon(widget.icon, size: 46, color: accentOf(context))),
+                            ]),
+                          ),
                         ),
+                        const SizedBox(height: 12),
+                        Text('${all.length} ${lesson ? 'درسًا' : 'تسجيلًا'}${done > 0 ? ' · سمعت $done' : ''} · الشيخ سلمان العماد',
+                            textAlign: TextAlign.center, style: TextStyle(fontFamily: kUiFont, fontSize: 13.8, color: mutedOf(context))),
+                        const SizedBox(height: 16),
+                        Row(children: [
+                          Expanded(
+                            child: SoftButton(
+                                height: 52,
+                                label: done > 0 && done < all.length ? 'تابع' : 'تشغيل',
+                                icon: CupertinoIcons.play_fill,
+                                onTap: () => playTracks(context, widget.list, all, go)),
+                          ),
+                          const SizedBox(width: 11),
+                          Expanded(
+                            child: lesson
+                                ? SoftButton(
+                                    height: 52, soft: true, label: 'من البداية', icon: CupertinoIcons.arrow_counterclockwise, onTap: () => playTracks(context, widget.list, all, 0))
+                                : SoftButton(
+                                    height: 52,
+                                    soft: true,
+                                    label: 'عشوائي',
+                                    icon: CupertinoIcons.shuffle,
+                                    onTap: () => playTracks(context, widget.list, [...all]..shuffle(), 0)),
+                          ),
+                        ]),
+                        const SizedBox(height: 22),
+                        Row(children: [
+                          Expanded(
+                              child: Text(lesson ? 'قائمة الدروس' : 'القائمة',
+                                  style: TextStyle(fontFamily: kUiFont, fontSize: 18, fontWeight: FontWeight.w800, color: inkOf(context)))),
+                          if (!kIsWeb)
+                            TextButton.icon(
+                              icon: Icon(_dlDone >= 0 ? CupertinoIcons.stop_circle_fill : CupertinoIcons.arrow_down_circle_fill, size: 20),
+                              label: Text(_dlDone >= 0 ? '$_dlDone من $_dlTotal · أوقف' : 'تحميل الكل'),
+                              onPressed: () => _dlDone >= 0 ? _stop = true : _downloadAll(all),
+                            ),
+                        ]),
+                        if (_dlDone >= 0) Padding(padding: const EdgeInsets.only(top: 4), child: ProgressLine(_dlTotal == 0 ? 0 : _dlDone / _dlTotal)),
                       ]),
                     ),
                   ),
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 18, 16, 4),
-                      child: SoftButton(
-                        label: done > 0 && done < all.length ? 'تابع الاستماع' : 'استمع من البداية',
-                        icon: CupertinoIcons.play_fill,
-                        onTap: () => playTracks(context, widget.list, all, go),
-                      ),
-                    ),
-                  ),
-                  if (_dlDone >= 0)
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(22, 12, 22, 0),
-                        child: Row(children: [
-                          Expanded(child: ProgressLine(_dlTotal == 0 ? 0 : _dlDone / _dlTotal)),
-                          const SizedBox(width: 12),
-                          Text('ينزل $_dlDone من $_dlTotal', style: TextStyle(fontFamily: kUiFont, fontSize: 12.5, color: mutedOf(context))),
-                        ]),
-                      ),
-                    ),
                   if (all.length > 8)
                     SliverToBoxAdapter(
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                         child: SearchPill(
                             controller: _ctl, autofocus: false, hint: 'ابحث في ${all.length} تسجيلاً', onChanged: (v) => setState(() => _q = v)),
                       ),
                     ),
-                  const SliverToBoxAdapter(child: SizedBox(height: 14)),
+                  const SliverToBoxAdapter(child: SizedBox(height: 12)),
                   if (list.isEmpty)
                     const SliverToBoxAdapter(child: EmptyState(icon: Sf.headphones_outlined, text: 'لا نتائج'))
                   else
                     SliverList.builder(
                       itemCount: list.length,
-                      itemBuilder: (context, i) {
-                        final t = list[i];
-                        final key = _item(widget.list, t).key;
-                        final heard = _heard.contains(key);
-                        final on = cur == t.url;
-                        return ListCell(
-                          first: i == 0,
-                          last: i == list.length - 1,
-                          indent: 64,
-                          child: InkWell(
-                            onTap: () {
-                              HapticFeedback.selectionClick();
-                              on ? AudioCenter.instance.toggle() : playTracks(context, widget.list, list, i);
-                            },
-                            child: Padding(
-                              padding: const EdgeInsetsDirectional.fromSTEB(14, 11, 4, 11),
-                              child: Row(children: [
-                                Container(
-                                  width: 38,
-                                  height: 38,
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                      shape: BoxShape.circle, gradient: toneGrad(context, alpha: on ? 1 : (isDark(context) ? .18 : .10))),
-                                  child: on
-                                      ? Icon(playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill,
-                                          size: 17, color: isDark(context) ? Colors.black : Colors.white)
-                                      : heard
-                                          ? Icon(CupertinoIcons.checkmark_alt, size: 18, color: accentOf(context))
-                                          : Text('${i + 1}',
-                                              textScaler: TextScaler.noScaling,
-                                              style: TextStyle(fontFamily: kUiFont, fontSize: 13, fontWeight: FontWeight.w700, color: accentOf(context))),
-                                ),
-                                const SizedBox(width: 13),
-                                Expanded(
-                                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                    Text(t.title,
-                                        maxLines: 3,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                            fontFamily: kUiFont,
-                                            fontSize: 15.5,
-                                            height: 1.45,
-                                            fontWeight: on ? FontWeight.w800 : FontWeight.w600,
-                                            color: on ? accentOf(context) : inkOf(context).withValues(alpha: heard ? .6 : 1))),
-                                    if (heard) Text('سمعته', style: TextStyle(fontFamily: kUiFont, fontSize: 12, color: mutedOf(context))),
-                                  ]),
-                                ),
-                                Builder(
-                                  builder: (b) => IconButton(
-                                    style: IconButton.styleFrom(backgroundColor: Colors.transparent),
-                                    icon: Icon(CupertinoIcons.ellipsis, size: 19, color: mutedOf(context)),
-                                    onPressed: () => _menu(b, list, i, heard),
-                                  ),
-                                ),
-                              ]),
-                            ),
-                          ),
-                        );
-                      },
+                      itemBuilder: (context, i) => _row(context, all, list, i, cur, playing),
                     ),
                   SliverToBoxAdapter(child: SizedBox(height: MediaQuery.paddingOf(context).bottom + 32)),
-                ]),
+                ])),
+    );
+  }
+
+  /// One lesson: its number (or what it is doing now), its name with his note, then the star, the
+  /// download, and the rest in a menu.
+  Widget _row(BuildContext context, List<SiteTrack> all, List<SiteTrack> list, int i, String? cur, bool playing) {
+    final t = list[i], it = _item(widget.list, t), heard = _heard.contains(it.key), on = cur == t.url;
+    final repo = Repository.instance, id = 'track:${it.ref}', star = repo.isFavorite(id), note = TrackNotes.I.of(id);
+    final tone = accentOf(context), soft = mutedOf(context);
+    return ListCell(
+      first: i == 0,
+      last: i == list.length - 1,
+      indent: 60,
+      child: InkWell(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          on ? AudioCenter.instance.toggle() : playTracks(context, widget.list, list, i);
+        },
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 9, 2, 9),
+          child: Row(children: [
+            Container(
+              width: 36,
+              height: 36,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: tone.withValues(alpha: on ? 1 : .11)),
+              child: on
+                  ? Icon(playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill, size: 16, color: isDark(context) ? Colors.black : Colors.white)
+                  : Text('${all.indexOf(t) + 1}',
+                      textScaler: TextScaler.noScaling, style: TextStyle(fontFamily: kUiFont, fontSize: 13, fontWeight: FontWeight.w700, color: tone)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(t.title,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontFamily: kUiFont,
+                        fontSize: 15.3,
+                        height: 1.45,
+                        fontWeight: on ? FontWeight.w800 : FontWeight.w600,
+                        color: on ? tone : inkOf(context).withValues(alpha: heard ? .6 : 1))),
+                if (heard) Text('سمعته', style: TextStyle(fontFamily: kUiFont, fontSize: 12, color: soft)),
+                if (note.isNotEmpty)
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Padding(padding: const EdgeInsets.only(top: 3), child: Icon(CupertinoIcons.square_pencil, size: 13, color: tone)),
+                    const SizedBox(width: 5),
+                    Expanded(
+                        child: Text(note, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: kUiFont, fontSize: 12.5, height: 1.5, color: soft))),
+                  ]),
+              ]),
+            ),
+            InkResponse(
+              radius: 22,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                repo.toggleFavorite(id);
+              },
+              child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 8),
+                  child: Icon(star ? CupertinoIcons.star_fill : CupertinoIcons.star, size: 20, color: star ? const Color(0xFFFF9500) : soft.withValues(alpha: .45))),
+            ),
+            if (!kIsWeb) DownloadDot(it, size: 27),
+            Builder(
+              builder: (b) => InkResponse(
+                radius: 22,
+                onTap: () => _menu(b, list, i, heard),
+                child: Padding(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8), child: Icon(CupertinoIcons.ellipsis, size: 19, color: soft)),
+              ),
+            ),
+          ]),
+        ),
+      ),
     );
   }
 
@@ -418,6 +476,7 @@ class _TrackListScreenState extends State<TrackListScreen> {
       const MenuItem('play', 'استمع', CupertinoIcons.play_fill),
       MenuItem('heard', heard ? 'لم أسمعه بعد' : 'علّمه مسموعًا', heard ? CupertinoIcons.circle : CupertinoIcons.checkmark_circle),
       if (!kIsWeb) MenuItem('down', have ? 'احذف التنزيل' : 'نزّله', have ? CupertinoIcons.trash : CupertinoIcons.cloud_download),
+      const MenuItem('note', 'ملاحظة على الدرس', CupertinoIcons.square_pencil),
       const MenuItem('text', 'قراءة التفريغ', CupertinoIcons.doc_text),
       const MenuItem('share', 'مشاركة', CupertinoIcons.share),
     ]);
@@ -437,6 +496,8 @@ class _TrackListScreenState extends State<TrackListScreen> {
           final err = await a.download(it);
           if (mounted) toast(context, err ?? 'نُزّل، تسمعه الآن بلا إنترنت', bad: err != null);
         }
+      case 'note':
+        await trackNote(context, 'track:${it.ref}', it.title);
       case 'text':
         pushPage<void>(context, TranscriptScreen(item: it));
       case 'share':
@@ -919,7 +980,83 @@ class MutunTab extends StatelessWidget {
       );
 }
 
-/// «مفتاح العلوم»: the whole set, then its seven levels.
+/// What each level holds, as printed on its own cover.
+const _mutunOf = <int, List<String>>{
+  1: ['ثلاثة الأصول وأدلتها', 'تحفة الأطفال', 'الأربعون النووية', 'المعين في ترتيب الأربعين'],
+  2: ['لامية شيخ الإسلام', 'نواقض الإسلام', 'القواعد الأربع', 'القصيدة الحائية', 'نظم المهمات في الوضوء والصلاة', 'البيقونية', 'الآجرومية'],
+  3: ['الجزرية', 'نخبة الفكر', 'الإدلاء بنظم قواعد الإملاء', 'نظم القواعد المثلى', 'منظومة القواعد الفقهية'],
+  4: ['كتاب التوحيد', 'المفيد في ترتيب أبواب التوحيد'],
+  5: ['نظم الورقات', 'الرحبية', 'فتح المغيث بنظم جمل المواريث', 'القصيدة السلفية'],
+  6: ['الطحاوية', 'تحفة الطلاب بنظم غرر الآداب', 'منظومة علم التفسير', 'الأرجوزة الميئية'],
+  7: ['بلغة البلاغة', 'الدليل إلى علمي الخليل', 'مفاتيح الشعر العربي', 'التعريف بأهم قواعد التصريف', 'نظم مثلث قطرب', 'تذكرة بأحوال الآخرة'],
+};
+const _levelTones = [toneMutun, toneAsk, toneQuran, toneStats, toneSeason, Color(0xFFA8433A), toneNight, Color(0xFF4F5B66)];
+
+/// «مفتاح العلوم» at the head of the home page: the first three levels, then «المزيد» with an arrow.
+class MutunHead extends StatelessWidget {
+  const MutunHead({super.key});
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: SiteData.instance,
+        builder: (context, _) {
+          final levels = SiteData.instance.levels;
+          if (levels.length < 3) return const SizedBox.shrink();
+          void all() => pushPage<void>(context, const MutunTab());
+          Widget cell(Widget top, String name, VoidCallback tap) => Expanded(
+                child: Pulse(
+                  low: .92,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      tap();
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        top,
+                        const SizedBox(height: 7),
+                        FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(name, maxLines: 1, style: TextStyle(fontFamily: kUiFont, fontSize: 13, height: 1.4, fontWeight: FontWeight.w700, color: inkOf(context)))),
+                      ]),
+                    ),
+                  ),
+                ),
+              );
+          return SoftCard(
+            margin: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+            tint: toneMutun,
+            radius: 28,
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+            onTap: all,
+            child: Column(children: [
+              Row(children: [
+                const Orb(CupertinoIcons.book_fill, toneMutun, size: 50),
+                const SizedBox(width: 13),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('مفتاح العلوم', style: TextStyle(fontFamily: kUiFont, fontSize: 19.5, height: 1.4, fontWeight: FontWeight.w800, color: inkOf(context))),
+                    Text('متون طالب العلم في سبعة مستويات', style: TextStyle(fontFamily: kUiFont, fontSize: 13, height: 1.5, color: mutedOf(context))),
+                  ]),
+                ),
+                Icon(CupertinoIcons.chevron_left, size: 18, color: accentOf(context)),
+              ]),
+              const SizedBox(height: 10),
+              Row(children: [
+                for (final b in levels.take(3)) cell(_level(b.level, 52), _levelNames[b.level.clamp(0, 7)], () => pushPage<void>(context, LevelScreen(b))),
+                cell(Orb(CupertinoIcons.arrow_left, _levelTones[7], size: 52), 'المزيد', all),
+              ]),
+            ]),
+          );
+        },
+      );
+}
+
+Widget _level(int n, double size) => Orb(null, _levelTones[(n - 1).clamp(0, 7)],
+    size: size, child: Text('$n', style: TextStyle(fontFamily: kUiFont, color: Colors.white, fontSize: size * .42, height: 1.2, fontWeight: FontWeight.w800)));
+
+/// «مفتاح العلوم»: the whole set, then its seven levels with what each one holds.
 class MutunBody extends StatelessWidget {
   const MutunBody({super.key});
   @override
@@ -927,58 +1064,137 @@ class MutunBody extends StatelessWidget {
     final levels = SiteData.instance.levels;
     final whole = SiteData.instance.wholeSet;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Sheet(
-        padding: const EdgeInsets.all(20),
-        onTap: whole == null ? null : () => openBook(context, whole),
-        child: Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('مفتاح العلوم', style: TextStyle(fontFamily: kUiFont, color: inkOf(context), fontSize: 23, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 6),
-              Text('سلّم المتون الذي رتّبه الشيخ لطالب العلم في سبعة مستويات، يُحفظ ويُدرس مستوى بعد مستوى.',
-                  style: TextStyle(fontFamily: kUiFont, color: mutedOf(context), height: 1.7, fontSize: 13.8)),
-              if (whole != null) ...[
-                const SizedBox(height: 10),
-                Text('اقرأ المجموع كاملًا (30 متنًا)', style: TextStyle(fontFamily: kUiFont, color: accentOf(context), fontSize: 14, fontWeight: FontWeight.w700)),
-              ],
-            ]),
-          ),
-          const SizedBox(width: 12),
-          const SeriesMark(CupertinoIcons.book_fill, size: 64),
-        ]),
-      ),
-      const SizedBox(height: 14),
-      RowsCard(children: [
-        for (final b in levels)
-          InkWell(
-            onTap: () => openBook(context, b),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              child: Row(children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), gradient: toneGrad(context, alpha: isDark(context) ? .20 : .11)),
-                  child: Text('${b.level}', style: TextStyle(fontFamily: kUiFont, fontSize: 19, fontWeight: FontWeight.w800, color: accentOf(context))),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('المستوى ${_levelNames[b.level.clamp(0, 7)]}',
-                        style: TextStyle(fontFamily: kUiFont, fontSize: 16.5, fontWeight: FontWeight.w700, color: inkOf(context))),
-                    Text('متون هذا المستوى', style: TextStyle(fontFamily: kUiFont, color: mutedOf(context), fontSize: 13)),
-                  ]),
-                ),
-                Icon(CupertinoIcons.chevron_left, size: 15, color: mutedOf(context).withValues(alpha: .5)),
+      SoftCard(
+        margin: const EdgeInsets.symmetric(horizontal: 16),
+        tint: toneMutun,
+        radius: 28,
+        padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            const Orb(CupertinoIcons.book_fill, toneMutun, size: 62),
+            const SizedBox(width: 15),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('مفتاح العلوم', style: TextStyle(fontFamily: kUiFont, color: inkOf(context), fontSize: 24, height: 1.4, fontWeight: FontWeight.w800)),
+                Text('سلّم المتون الذي رتّبه الشيخ لطالب العلم، يُحفظ ويُدرس مستوى بعد مستوى.',
+                    style: TextStyle(fontFamily: kUiFont, color: mutedOf(context), height: 1.65, fontSize: 13.5)),
               ]),
             ),
-          ),
-      ]),
+          ]),
+          if (whole != null) ...[
+            const SizedBox(height: 14),
+            SoftButton(label: 'اقرأ المجموع كاملًا · 30 متنًا', icon: CupertinoIcons.book_fill, height: 50, onTap: () => openBook(context, whole)),
+          ],
+        ]),
+      ),
+      for (final b in levels)
+        SoftCard(
+          margin: const EdgeInsets.fromLTRB(16, 11, 16, 0),
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+          onTap: () => pushPage<void>(context, LevelScreen(b)),
+          child: Row(children: [
+            _level(b.level, 50),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('المستوى ${_levelNames[b.level.clamp(0, 7)]}',
+                    style: TextStyle(fontFamily: kUiFont, fontSize: 17, height: 1.4, fontWeight: FontWeight.w800, color: inkOf(context))),
+                Text((_mutunOf[b.level] ?? const []).join(' · '),
+                    maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: kUiFont, color: mutedOf(context), height: 1.6, fontSize: 13)),
+              ]),
+            ),
+            const SizedBox(width: 6),
+            Icon(CupertinoIcons.chevron_left, size: 16, color: mutedOf(context).withValues(alpha: .6)),
+          ]),
+        ),
     ]);
   }
 }
 
+/// One level: its texts by name, and reading it.
+class LevelScreen extends StatelessWidget {
+  final Book book;
+  const LevelScreen(this.book, {super.key});
+  @override
+  Widget build(BuildContext context) {
+    final n = book.level, tone = _levelTones[(n - 1).clamp(0, 7)], names = _mutunOf[n] ?? const <String>[];
+    return Scaffold(
+      appBar: AppBar(title: const Text('مفتاح العلوم')),
+      body: ListView(padding: const EdgeInsets.fromLTRB(16, 6, 16, 40), children: [
+        SoftCard(
+          tint: tone,
+          radius: 28,
+          padding: const EdgeInsets.fromLTRB(18, 22, 18, 18),
+          child: Column(children: [
+            _level(n, 84),
+            const SizedBox(height: 12),
+            Text('المستوى ${_levelNames[n.clamp(0, 7)]}', style: TextStyle(fontFamily: kUiFont, fontSize: 24, height: 1.4, fontWeight: FontWeight.w800, color: inkOf(context))),
+            Text(names.length == 2 ? 'متنان' : '${names.length} متون', style: TextStyle(fontFamily: kUiFont, fontSize: 14, height: 1.7, color: mutedOf(context))),
+            const SizedBox(height: 14),
+            SoftButton(label: 'اقرأ المستوى', icon: CupertinoIcons.book_fill, onTap: () => openBook(context, book)),
+          ]),
+        ),
+        const SizedBox(height: 14),
+        RowsCard(margin: EdgeInsets.zero, indent: 58, children: [
+          for (var i = 0; i < names.length; i++)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+              child: Row(children: [
+                Container(
+                    width: 32,
+                    height: 32,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: tone.withValues(alpha: isDark(context) ? .3 : .13)),
+                    child: Text('${i + 1}',
+                        style: TextStyle(fontFamily: kUiFont, fontSize: 14, height: 1.2, fontWeight: FontWeight.w800, color: isDark(context) ? Color.lerp(tone, Colors.white, .5) : tone))),
+                const SizedBox(width: 13),
+                Expanded(child: Text(names[i], style: TextStyle(fontFamily: kUiFont, fontSize: 16, height: 1.5, fontWeight: FontWeight.w600, color: inkOf(context)))),
+              ]),
+            ),
+        ]),
+        for (final b in SiteData.instance.levels.where((b) => b.level == n + 1))
+          Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: SoftButton(
+                soft: true,
+                label: 'المستوى ${_levelNames[b.level.clamp(0, 7)]}',
+                icon: CupertinoIcons.arrow_left,
+                onTap: () => Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => LevelScreen(b)))),
+          ),
+      ]),
+    );
+  }
+}
+
+// ------------------------------------------------------------------ his notes on a lesson
+
+/// Short notes the listener writes on a lesson or a series, kept on his phone.
+class TrackNotes extends ChangeNotifier {
+  TrackNotes._() {
+    SharedPreferences.getInstance().then((p) {
+      try {
+        (jsonDecode(p.safeString('trackNotes') ?? '{}') as Map).forEach((k, v) => _m['$k'] = '$v');
+      } catch (_) {}
+      notifyListeners();
+    });
+  }
+  static final I = TrackNotes._();
+  final _m = <String, String>{};
+  String of(String id) => _m[id] ?? '';
+  Future<void> put(String id, String text) async {
+    text.trim().isEmpty ? _m.remove(id) : _m[id] = text.trim();
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setString('trackNotes', jsonEncode(_m));
+  }
+}
+
+Future<void> trackNote(BuildContext context, String id, String title) async {
+  final had = TrackNotes.I.of(id);
+  final t = await askText(context, 'ملاحظتك على «$title»', initial: had, hint: 'اكتب ما تريد تذكّره', lines: 5);
+  if (t == null) return;
+  await TrackNotes.I.put(id, t);
+  if (context.mounted && t.trim() != had) toast(context, t.trim().isEmpty ? 'حُذفت الملاحظة' : 'حُفظت الملاحظة');
+}
 
 /// Opens a shared moment: waits for the index, then the list plays it.
 class ClipOpener extends StatefulWidget {

@@ -512,46 +512,6 @@ String? youtubeId(String url) {
   return null;
 }
 
-/// Red home banner while the sheikh is live.
-class LiveBanner extends StatelessWidget {
-  const LiveBanner({super.key});
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Cloud.instance,
-        builder: (context, _) {
-          final c = Cloud.instance;
-          if (!c.liveOn || c.liveUrl.isEmpty) return const SizedBox.shrink();
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-            child: Material(
-              color: const Color(0xFFC62828),
-              borderRadius: BorderRadius.circular(16),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(16),
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LiveRoomScreen())),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Row(children: [
-                    const Icon(Sf.sensors, color: Colors.white),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        const Text('الشيخ في درس مباشر الآن',
-                            style: TextStyle(fontFamily: 'Tajawal', color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
-                        if (c.liveTitle.isNotEmpty) Text(c.liveTitle, style: const TextStyle(color: Colors.white70)),
-                      ]),
-                    ),
-                    const Text('ادخل', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                  ]),
-                ),
-              ),
-            ),
-          );
-        },
-      );
-}
-
 /// Staff: start or stop a live lesson.
 class LiveControlScreen extends StatefulWidget {
   const LiveControlScreen({super.key});
@@ -572,11 +532,11 @@ class _LiveControlScreenState extends State<LiveControlScreen> {
     }
     final room = on ? '${DateTime.now().millisecondsSinceEpoch}' : Cloud.instance.liveRoom;
     final err = await Cloud.instance.setConfig(
-        'live', {'on': on, 'url': _url.text.trim(), 'title': _title.text.trim(), 'room': room}, on ? 'بدء درس مباشر' : 'إنهاء الدرس المباشر');
+        'live', {'on': on, 'sound': false, 'url': _url.text.trim(), 'title': _title.text.trim(), 'room': room}, on ? 'بدء درس مباشر' : 'إنهاء الدرس المباشر');
     if (on && err == null && _announce) {
-      await TelegramOut.queueText('🔴 الشيخ في درس مباشر الآن${_title.text.trim().isEmpty ? '' : ': ${_title.text.trim()}'}\n\n${_url.text.trim()}');
+      await TelegramOut.queueText('الشيخ في درس مباشر الآن${_title.text.trim().isEmpty ? '' : ': ${_title.text.trim()}'}\n\n${_url.text.trim()}');
     }
-    if (mounted) _say(context, err ?? (on ? 'ظهر الشريط للناس' : 'انتهى الدرس'), ok: err == null);
+    if (mounted) _say(context, err ?? (on ? 'ظهر البث للناس' : 'انتهى الدرس'), ok: err == null);
     if (mounted) setState(() {});
   }
 
@@ -584,7 +544,7 @@ class _LiveControlScreenState extends State<LiveControlScreen> {
   Widget build(BuildContext context) {
     final on = Cloud.instance.liveOn;
     return Scaffold(
-      appBar: AppBar(title: const Text('درس مباشر')),
+      appBar: AppBar(title: const Text('بث مرئي من يوتيوب')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         TextField(controller: _url, decoration: const InputDecoration(labelText: 'رابط البث في يوتيوب', border: OutlineInputBorder())),
         const SizedBox(height: 10),
@@ -600,161 +560,12 @@ class _LiveControlScreenState extends State<LiveControlScreen> {
           style: FilledButton.styleFrom(
               minimumSize: const Size.fromHeight(52), backgroundColor: on ? Colors.grey.shade700 : const Color(0xFFC62828)),
           icon: Icon(on ? Sf.stop : Sf.sensors),
-          label: Text(on ? 'أنهِ الدرس المباشر' : 'ابدأ: أظهر الشريط للناس'),
+          label: Text(on ? 'أنهِ الدرس المباشر' : 'ابدأ: أظهر البث للناس'),
           onPressed: () => _set(!on),
         ),
         const SizedBox(height: 10),
-        const Text('يظهر للناس شريط أحمر في الرئيسية، فيدخلون البث داخل التطبيق ويكتبون تعليقاتهم تحته.',
+        const Text('يظهر للناس في «البث» وفي الرئيسية، فيدخلون البث داخل التطبيق ويكتبون تعليقاتهم تحته.',
             style: TextStyle(color: Colors.grey, height: 1.7)),
-      ]),
-    );
-  }
-}
-
-/// The live lesson inside the app, with comments below (one a minute).
-class LiveRoomScreen extends StatefulWidget {
-  const LiveRoomScreen({super.key});
-
-  @override
-  State<LiveRoomScreen> createState() => _LiveRoomScreenState();
-}
-
-class _LiveRoomScreenState extends State<LiveRoomScreen> {
-  YoutubePlayerController? _yt;
-  final _text = TextEditingController();
-  bool _hideName = false;
-  int _wait = 0;
-  Timer? _t;
-
-  @override
-  void initState() {
-    super.initState();
-    final id = youtubeId(Cloud.instance.liveUrl);
-    if (id != null) {
-      _yt = YoutubePlayerController.fromVideoId(videoId: id, autoPlay: true, params: const YoutubePlayerParams(showFullscreenButton: true));
-    }
-    SharedPreferences.getInstance().then((p) {
-      final last = p.safeInt('liveLast') ?? 0;
-      final left = 60 - (DateTime.now().millisecondsSinceEpoch - last) ~/ 1000;
-      if (left > 0) _countdown(left);
-      if (mounted) setState(() => _hideName = p.safeBool('liveHideName') ?? false);
-    });
-  }
-
-  void _countdown(int s) {
-    _wait = s;
-    _t?.cancel();
-    _t = Timer.periodic(const Duration(seconds: 1), (t) {
-      if (!mounted) return;
-      setState(() => _wait--);
-      if (_wait <= 0) t.cancel();
-    });
-  }
-
-  @override
-  void dispose() {
-    _t?.cancel();
-    _yt?.close();
-    super.dispose();
-  }
-
-  Future<void> _send() async {
-    final text = _text.text.trim();
-    final c = Cloud.instance;
-    if (text.isEmpty) return;
-    if (c.user == null) {
-      _say(context, 'سجّل الدخول من «المزيد» لتكتب تعليقاً', ok: false);
-      return;
-    }
-    if (_wait > 0) {
-      _say(context, 'انتظر دقيقة بين كل تعليق', ok: false);
-      return;
-    }
-    try {
-      final ms = DateTime.now().millisecondsSinceEpoch.toString().padLeft(14, '0');
-      await FirebaseFirestore.instance.collection('liveComments').doc('${ms}_${c.user!.uid}').set({
-        'room': c.liveRoom,
-        'uid': c.user!.uid,
-        'name': _hideName ? '' : (c.user!.displayName ?? ''),
-        'text': text.length > 400 ? text.substring(0, 400) : text,
-        'at': FieldValue.serverTimestamp(),
-      });
-      _text.clear();
-      (await SharedPreferences.getInstance()).setInt('liveLast', DateTime.now().millisecondsSinceEpoch);
-      _countdown(60);
-    } catch (_) {
-      if (mounted) _say(context, 'تعذّر الإرسال', ok: false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = Cloud.instance;
-    return Scaffold(
-      appBar: AppBar(title: Text(c.liveTitle.isEmpty ? 'مجلس العلم' : c.liveTitle)),
-      body: Column(children: [
-        if (_yt != null) YoutubePlayer(controller: _yt!, aspectRatio: 16 / 9),
-        Expanded(
-          child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-            stream: FirebaseFirestore.instance
-                .collection('liveComments')
-                .where('room', isEqualTo: c.liveRoom)
-                .orderBy(FieldPath.documentId)
-                .limitToLast(60)
-                .snapshots(),
-            builder: (context, snap) {
-              final docs = (snap.data?.docs ?? const []).reversed.toList();
-              if (docs.isEmpty) {
-                return const Center(child: Text('لا تعليقات بعد.', style: TextStyle(color: Colors.grey)));
-              }
-              return ListView.builder(
-                reverse: true,
-                padding: const EdgeInsets.all(10),
-                itemCount: docs.length,
-                itemBuilder: (context, i) {
-                  final m = docs[i].data();
-                  final name = '${m['name'] ?? ''}'.trim();
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Text.rich(TextSpan(children: [
-                      TextSpan(text: '${name.isEmpty ? 'متابع' : name}: ', style: const TextStyle(fontWeight: FontWeight.bold, color: kGoldChip)),
-                      TextSpan(text: '${m['text'] ?? ''}'),
-                    ]), style: const TextStyle(height: 1.6)),
-                  );
-                },
-              );
-            },
-          ),
-        ),
-        SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Row(children: [
-                Checkbox(
-                  value: _hideName,
-                  onChanged: (v) {
-                    setState(() => _hideName = v ?? false);
-                    SharedPreferences.getInstance().then((p) => p.setBool('liveHideName', _hideName));
-                  },
-                ),
-                const Text('أخفِ اسمي'),
-              ]),
-              Row(children: [
-                Expanded(
-                  child: TextField(
-                    controller: _text,
-                    maxLength: 400,
-                    decoration: const InputDecoration(counterText: '', hintText: 'اكتب تعليقك أو سؤالك', border: OutlineInputBorder(), isDense: true),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                FilledButton(onPressed: _wait > 0 ? null : _send, child: Text(_wait > 0 ? '$_wait' : 'إرسال')),
-              ]),
-            ]),
-          ),
-        ),
       ]),
     );
   }

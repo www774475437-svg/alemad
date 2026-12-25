@@ -1049,6 +1049,21 @@ class Cloud extends ChangeNotifier {
   bool liveOn = false;
   String liveUrl = '', liveTitle = '', liveRoom = '';
 
+  /// The broadcast from the sheikh's own phone (sound), not a YouTube one; how many listen; are comments open.
+  bool liveSound = false, liveTalk = true;
+  int liveEars = 0;
+
+  /// The next broadcast that was announced: (its title, its time), and the app's radio.
+  (String, DateTime)? liveNext;
+  Map<String, dynamic> radio = const {};
+
+  /// How many listen now: written quietly, without a line in the log.
+  Future<void> liveCount(int n) async {
+    try {
+      await _db.doc('config/live').update({'n': n});
+    } catch (_) {}
+  }
+
   /// «حاسبة الزكاة»: shown to readers after the sheikh approves it.
   bool zakatOn = false;
   String zakatNote = '';
@@ -1297,6 +1312,12 @@ class Cloud extends ChangeNotifier {
       liveUrl = '${c['live']?['url'] ?? ''}';
       liveTitle = '${c['live']?['title'] ?? ''}';
       liveRoom = '${c['live']?['room'] ?? ''}';
+      liveSound = c['live']?['sound'] == true;
+      liveTalk = c['live']?['talk'] != false;
+      liveEars = (c['live']?['n'] as num?)?.toInt() ?? 0;
+      final next = (c['livenext']?['at'] as num?)?.toInt() ?? 0;
+      liveNext = next > DateTime.now().millisecondsSinceEpoch - 3 * 3600000 ? ('${c['livenext']?['title'] ?? ''}', DateTime.fromMillisecondsSinceEpoch(next)) : null;
+      radio = c['radio'] is Map ? Map<String, dynamic>.from(c['radio'] as Map) : const {};
       zakatOn = c['zakat']?['on'] == true;
       zakatNote = '${c['zakat']?['note'] ?? ''}';
       subs = {

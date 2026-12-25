@@ -35,6 +35,10 @@ on:
         description: 'Refresh the website only (no new APK)'
         type: boolean
         default: false
+      store_only:
+        description: 'Only the file for Google Play (no new website, and the APK of the site stays as it is)'
+        type: boolean
+        default: false
   # Every day: refresh the site with the sheikh's newest channel posts.
 permissions:
   contents: write
@@ -136,7 +140,8 @@ jobs:
         with:
           tag_name: build-${{ github.run_number }}
           name: سلمان العماد — نسخة ${{ github.run_number }}
-          make_latest: true
+          make_latest: ${{ inputs.store_only != true }}
+          prerelease: ${{ inputs.store_only == true }}
           files: |
             alemad.apk
             alemad-play.aab
@@ -144,7 +149,7 @@ jobs:
   website:
     needs: [data, android]
     # Runs after the APK (or without it on the daily refresh).
-    if: always() && needs.data.result == 'success'
+    if: always() && needs.data.result == 'success' && inputs.store_only != true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

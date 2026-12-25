@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../services/day_stats.dart';
 import '../services/safe_prefs.dart';
 
 import '../data/mushaf.dart';
@@ -478,6 +479,7 @@ class _QuranScreenState extends State<QuranScreen> {
                   onPageChanged: (i) async {
                     setState(() => _page = i + 1);
                     Mushaf.I.around(i + 1);
+                    DayStats.I.page(i + 1);
                     final p = await SharedPreferences.getInstance();
                     p.setInt('quranPage', i + 1);
                     p.setInt('quranReadAt', DateTime.now().millisecondsSinceEpoch);

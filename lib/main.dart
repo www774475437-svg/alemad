@@ -38,7 +38,8 @@ import 'widgets/common.dart' show openFatwa, openUrl;
 import 'screens/account_screens.dart' show AdminScreen;
 import 'screens/ask_screen.dart' show AskScreen;
 import 'screens/quran_screen.dart' show QuranScreen;
-import 'screens/tools_screens.dart' show LiveRoomScreen;
+import 'screens/live_tab.dart' show LiveRoomScreen;
+import 'services/live.dart';
 import 'services/push.dart';
 import 'ui/sf.dart';
 
@@ -68,6 +69,7 @@ Future<void> main() async {
   runApp(const AlemadApp());
   Cloud.instance.init().then((_) {
     Push.I.onOpen = _openFromPush;
+    Live.I.start();
     // a little after the first page, so the phone's question does not cover it
     Future.delayed(const Duration(seconds: 5), Push.I.start);
   });

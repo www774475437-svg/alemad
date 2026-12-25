@@ -19,6 +19,7 @@ import 'home_tab.dart';
 import 'more_tab.dart';
 import '../ui/nav.dart';
 import '../ui/sf.dart';
+import 'live_tab.dart';
 import 'quran_tab.dart';
 
 class HomeShell extends StatefulWidget {
@@ -46,7 +47,7 @@ class _HomeShellState extends State<HomeShell> {
     setState(() => _tab = id);
   }
 
-  final Map<String, ScrollController> _tops = {for (final id in ['home', 'lessons', 'quran', 'library', 'more']) id: ScrollController()};
+  final Map<String, ScrollController> _tops = {for (final id in ['home', 'lessons', 'live', 'quran', 'library', 'more']) id: ScrollController()};
 
   void _search() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EverythingSearchScreen()));
 
@@ -120,7 +121,7 @@ class _HomeShellState extends State<HomeShell> {
         }
         final staff = cloud.ready && cloud.isAdmin;
         // «الإدارة» exists only for the developer, the sheikh, admins and editors.
-        final ids = ['home', 'lessons', 'quran', 'library', if (staff) 'admin', 'more'];
+        final ids = ['home', 'lessons', 'live', 'quran', 'library', if (staff) 'admin', 'more'];
         var index = ids.indexOf(_tab);
         if (index < 0) index = 0;
         _opened.add(ids[index]);
@@ -130,6 +131,7 @@ class _HomeShellState extends State<HomeShell> {
           return switch (id) {
             'home' => HomeTab(controller: _tops[id]!, onOpenSearch: _search, onOpen: _goTo),
             'lessons' => LessonsTab(controller: _tops[id]!),
+            'live' => LiveTab(controller: _tops[id]!),
             'quran' => QuranTab(controller: _tops[id]!),
             'library' => LibraryTab(controller: _tops[id]!),
             'admin' => const AdminScreen(),
@@ -140,6 +142,7 @@ class _HomeShellState extends State<HomeShell> {
         (IconData, String, int) dest(String id) => switch (id) {
               'home' => (CupertinoIcons.house_fill, 'الرئيسية', 0),
               'lessons' => (CupertinoIcons.mic_fill, 'الدروس', 0),
+              'live' => (CupertinoIcons.dot_radiowaves_left_right, 'البث', cloud.liveOn ? -1 : 0),
               'quran' => (CupertinoIcons.book_fill, 'المصحف', 0),
               'library' => (CupertinoIcons.bookmark_fill, 'المكتبة', 0),
               'admin' => (CupertinoIcons.slider_horizontal_3, 'الإدارة', cloud.newQuestions),
@@ -331,7 +334,7 @@ class _SideNav extends StatelessWidget {
                                   fontWeight: i == index ? FontWeight.bold : FontWeight.w600,
                                   color: i == index ? accent : Pal.ink(context))),
                         ),
-                        if (items[i].$3 > 0) Badge(label: Text('${items[i].$3}')),
+                        if (items[i].$3 != 0) Badge(smallSize: 9, label: items[i].$3 < 0 ? null : Text('${items[i].$3}')),
                       ]),
                     ),
                   ),

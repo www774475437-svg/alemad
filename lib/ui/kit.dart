@@ -521,21 +521,39 @@ class IconSquare extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(c, Colors.white, 0.14)!, c]),
+        gradient: LinearGradient(
+            begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(c, Colors.white, 0.22)!.withValues(alpha: 0.90), c.withValues(alpha: 0.80)]),
         borderRadius: BorderRadius.circular(size * 0.27),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.28), width: 0.8),
       ),
       child: Icon(icon, color: Colors.white, size: size * 0.58),
     );
   }
 }
 
-/// Each row's tile takes its own colour from one family, the same for the same icon wherever it
-/// shows, so a page of rows is not all one colour. Red stays for what deletes.
-Color rowTint(BuildContext context, IconData icon) {
-  const tones = [0xFFFF9500, 0xFF34C759, 0xFF00C7BE, 0xFF30B0C7, 0xFF32ADE6, 0xFF007AFF, 0xFF5856D6, 0xFFAF52DE, 0xFFFF2D55, 0xFF8E8E93, 0xFFA2845E];
-  final h = ((icon.codePoint * 2654435761) & 0x7fffffff) >> 7;
-  return Color(tones[h % tones.length]);
-}
+/// Each kind of thing has one colour of the phone's own settings, the same wherever it shows: worship is
+/// indigo and green, reading teal, listening pink, time and alerts red-orange, people and accounts grey.
+/// Pages of rows are then calm, and a thing is known by its colour. Red stays for what deletes.
+const _blue = 0xFF007AFF, _green = 0xFF34C759, _indigo = 0xFF5856D6, _orange = 0xFFFF9500, _pink = 0xFFFF2D55, _purple = 0xFFAF52DE;
+const _teal = 0xFF30B0C7, _grey = 0xFF8E8E93, _brown = 0xFFA2845E, _cyan = 0xFF32ADE6;
+final Map<int, int> _tints = {
+  // worship
+  for (final i in [Sf.mosque, Sf.mosque_outlined, Sf.mosque_rounded, CupertinoIcons.moon_fill, Sf.nightlight_outlined, Sf.dark_mode_outlined]) i.codePoint: _indigo,
+  for (final i in [CupertinoIcons.leaf_arrow_circlepath, CupertinoIcons.checkmark_seal_fill, Sf.verified_outlined, CupertinoIcons.chat_bubble_2_fill, CupertinoIcons.phone_fill]) i.codePoint: _green,
+  for (final i in [CupertinoIcons.sun_max_fill, CupertinoIcons.sunrise_fill, CupertinoIcons.sunset_fill, CupertinoIcons.lightbulb_fill, Sf.lightbulb_outline, Sf.local_fire_department_outlined, CupertinoIcons.flame_fill, Sf.palette_outlined, CupertinoIcons.paintbrush_fill, CupertinoIcons.question_circle_fill, CupertinoIcons.star_fill]) i.codePoint: _orange,
+  // reading
+  for (final i in [CupertinoIcons.book_fill, Sf.auto_stories, Sf.menu_book, CupertinoIcons.bookmark_fill, Sf.font_download_outlined, Sf.format_size, Sf.text_increase, CupertinoIcons.textformat_size, CupertinoIcons.textformat, CupertinoIcons.eyeglasses, CupertinoIcons.text_alignright, CupertinoIcons.doc_text_fill]) i.codePoint: _teal,
+  for (final i in [CupertinoIcons.pencil_outline, CupertinoIcons.square_pencil_fill, CupertinoIcons.shield_fill, CupertinoIcons.person_2_fill, CupertinoIcons.folder_fill]) i.codePoint: _brown,
+  // listening and seeing
+  for (final i in [CupertinoIcons.mic_fill, CupertinoIcons.waveform, CupertinoIcons.headphones, CupertinoIcons.speaker_2_fill, CupertinoIcons.play_rectangle_fill, CupertinoIcons.dot_radiowaves_left_right]) i.codePoint: _pink,
+  // time and alerts
+  for (final i in [Sf.notifications_active_outlined, CupertinoIcons.bell_fill, CupertinoIcons.calendar, CupertinoIcons.calendar_today]) i.codePoint: 0xFFFF6B4A,
+  for (final i in [CupertinoIcons.antenna_radiowaves_left_right, CupertinoIcons.clock_fill, Sf.schedule, Sf.new_releases_outlined, CupertinoIcons.chart_bar_fill, Sf.widgets_outlined, CupertinoIcons.plus_slash_minus]) i.codePoint: _purple,
+  // sending and getting
+  for (final i in [CupertinoIcons.paperplane_fill, CupertinoIcons.link, CupertinoIcons.share_up, Sf.qr_code_2, CupertinoIcons.globe, Sf.privacy_tip_outlined, CupertinoIcons.hand_raised_fill]) i.codePoint: _blue,
+  for (final i in [CupertinoIcons.cloud_download_fill, Sf.download_for_offline_outlined, Sf.backup_outlined, CupertinoIcons.arrow_down_circle_fill]) i.codePoint: _cyan,
+};
+Color rowTint(BuildContext context, IconData icon) => Color(_tints[icon.codePoint] ?? _grey);
 
 /// A small rounded button with a word, for the tops of pages, all of one look.
 class TopPill extends StatelessWidget {

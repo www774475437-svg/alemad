@@ -12,7 +12,12 @@ import 'tools_screens.dart';
 import 'profile_screen.dart';
 import 'compose_screen.dart';
 import 'latest_screen.dart';
-import 'hijri_screen.dart' show OccasionCard;
+import 'hijri_screen.dart' show HijriScreen;
+import 'live_tab.dart';
+import 'more_tab.dart' show NotificationsScreen;
+import '../services/audio_center.dart';
+import '../services/live.dart';
+import '../ui/cards.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -190,14 +195,40 @@ class _HomeTabState extends State<HomeTab> {
         slivers: [
           SliverToBoxAdapter(child: _Header(onOpenSearch: onOpenSearch)),
           const SliverToBoxAdapter(child: HomeAnnouncement(place: 'top')),
-          const SliverToBoxAdapter(child: LiveBanner()),
+          SliverToBoxAdapter(
+            child: ListenableBuilder(
+              listenable: Listenable.merge([Cloud.instance, AudioCenter.instance]),
+              builder: (context, _) => Column(children: [
+                if (Cloud.instance.liveOn)
+                  const LiveNowCard(margin: EdgeInsets.fromLTRB(16, 14, 16, 0))
+                else if (Cloud.instance.liveNext case final n?)
+                  SoftCard(
+                    margin: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                    tint: toneLive,
+                    onTap: () => widget.onOpen('live'),
+                    child: CardHead(
+                        icon: CupertinoIcons.dot_radiowaves_left_right,
+                        color: rowTint(context, CupertinoIcons.dot_radiowaves_left_right),
+                        title: n.$1.isEmpty ? 'بث الشيخ القادم' : n.$1,
+                        line: 'بث مباشر · ${liveDay(n.$2)} ${liveHour(n.$2)}'),
+                  ),
+              ]),
+            ),
+          ),
+          // «مفتاح العلوم» stands at the head of the page: its first three levels, and the way to the rest.
+          const SliverToBoxAdapter(child: MutunHead()),
           const SliverToBoxAdapter(child: FridayKhutbaCard()),
           const SliverToBoxAdapter(child: ContinueListeningCard()),
           // The sections of the sheikh's site, in its own order.
           const SliverToBoxAdapter(child: SiteSectionsGrid()),
-          // The mushaf and the verse of the day, right under the sections.
-          const SliverToBoxAdapter(
-              child: Padding(padding: EdgeInsets.fromLTRB(16, 14, 16, 0), child: _QuranPromo())),
+          // The large cards of the day: adhkar and mushaf, the coming season and the question to the sheikh.
+          SliverToBoxAdapter(child: _Doors(onOpen: widget.onOpen)),
+          SliverToBoxAdapter(child: PrayerCard(onTap: () => openPrayer(context))),
+          SliverToBoxAdapter(
+              child: ListenableBuilder(
+                  listenable: Listenable.merge([Cloud.instance, AudioCenter.instance]),
+                  builder: (context, _) => Live.radioOn ? const RadioCard() : const SizedBox.shrink())),
+          const SliverToBoxAdapter(child: StatCards()),
           const SliverToBoxAdapter(child: _DailyVerse()),
           if (_updateAt != null)
             SliverToBoxAdapter(
@@ -209,7 +240,6 @@ class _HomeTabState extends State<HomeTab> {
                 url: AppConfig.apkUrl,
               ),
             ),
-          const SliverToBoxAdapter(child: OccasionCard()),
           // Then «جديد …», row after row, as the site's home page has them.
           const SliverToBoxAdapter(child: NewAudioRow(listKey: 's1', title: 'جديد التلاوات', group: 'التلاوات')),
           const SliverToBoxAdapter(
@@ -357,8 +387,7 @@ class _Header extends StatelessWidget {
           GlassButton(dark ? CupertinoIcons.sun_max_fill : CupertinoIcons.moon_fill,
               size: 44, tip: dark ? 'الوضع الفاتح' : 'الوضع الداكن', onTap: () => repo.setThemeMode(dark ? ThemeMode.light : ThemeMode.dark)),
           const SizedBox(width: 8),
-          GlassButton(CupertinoIcons.globe,
-              size: 44, tip: 'موقع الشيخ', onTap: () => launchUrl(Uri.parse('https://sh-salman.com'), mode: LaunchMode.externalApplication)),
+          GlassButton(CupertinoIcons.bell_fill, size: 44, tip: 'الإشعارات', onTap: () => pushPage<void>(context, const NotificationsScreen())),
         ]),
         const SizedBox(height: 16),
         Pulse(
@@ -690,6 +719,76 @@ class _ResumeState extends State<_Resume> {
 }
 
 /// «آية اليوم»: one verse a day from the bundled mushaf; opens its page.
+/// Four large cards, two by two.
+class _Doors extends StatelessWidget {
+  final ValueChanged<String> onOpen;
+  const _Doors({required this.onOpen});
+  @override
+  Widget build(BuildContext context) {
+    final h = DateTime.now().hour, night = h >= 15 || h < 3;
+    final coming = HijriScreen.coming(), now = Hijri.from(DateTime.now());
+    final first = coming.isEmpty ? null : coming.first, next = coming.length > 1 ? coming[1] : null;
+    final name = first == null ? 'التقويم' : first.$1.replaceFirst('أول رمضان', 'رمضان').replaceFirst('شهر ', '');
+    String days(int n) => n == 1 ? 'يوم' : (n == 2 ? 'يومان' : (n <= 10 ? '$n أيام' : '$n يومًا'));
+    return Column(children: [
+      doorPair(
+        Door(
+          title: 'الأذكار',
+          line: h >= 21 || h < 3 ? 'اقرأ أذكار النوم' : (night ? 'اقرأ أذكار المساء' : 'اقرأ أذكار الصباح'),
+          note: 'حصن المسلم كاملًا وعدّاد التسبيح',
+          tone: night ? toneNight : toneAdhkar,
+          art: AdhkarArt(night: night),
+          onTap: () => pushPage<void>(context, const AdhkarScreen()),
+        ),
+        FutureBuilder<SharedPreferences>(
+          future: SharedPreferences.getInstance(),
+          builder: (context, snap) {
+            final page = snap.data?.safeInt('quranPage') ?? 0;
+            final ink = isDark(context) ? Color.lerp(toneQuran, Colors.white, .5)! : toneQuran;
+            return Door(
+              title: 'المصحف',
+              line: page < 1 ? 'ابدأ القراءة' : 'أكمل من صفحة $page',
+              note: 'مصحف المدينة برواية حفص، بلا إنترنت',
+              tone: toneQuran,
+              art: RingArt(value: page / 604, color: ink, child: Icon(CupertinoIcons.book_fill, size: 27, color: ink)),
+              onTap: () => pushPage<void>(context, const QuranScreen()),
+            );
+          },
+        ),
+      ),
+      doorPair(
+        Door(
+          title: name,
+          line: first == null ? '' : (first.$3 == 0 ? 'اليوم' : 'بقي ${days(first.$3)}'),
+          note: '${now.day} ${Hijri.months[(now.month - 1).clamp(0, 11)]} ${now.year} هـ${next == null ? '' : '\nثم ${next.$1} ${HijriScreen.left(next.$3)}'}',
+          tone: toneSeason,
+          art: TwoOrbs(
+            front: Orb(null, toneSeason,
+                size: 58,
+                child: Text('${first?.$3 ?? now.day}', style: const TextStyle(fontFamily: kUiFont, color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800, height: 1.2))),
+            back: const Orb(CupertinoIcons.moon_fill, toneAdhkar, size: 44),
+          ),
+          onTap: () => pushPage<void>(context, const HijriScreen()),
+        ),
+        ListenableBuilder(
+          listenable: Cloud.instance,
+          builder: (context, _) {
+            final n = Cloud.instance.unseenReplies;
+            return Door(
+              title: 'اسأل الشيخ',
+              line: n > 0 ? (n == 1 ? 'وصلك جواب جديد' : 'وصلك $n أجوبة') : 'اكتب سؤالك',
+              note: 'يصلك الجواب بإشعار، في محادثة خاصة بك',
+              tone: toneAsk,
+              art: Center(child: Badge(isLabelVisible: n > 0, label: Text('$n'), child: const Orb(CupertinoIcons.chat_bubble_2_fill, toneAsk, size: 62))),
+              onTap: () => pushPage<void>(context, const AskScreen()),
+            );
+          },
+        ),
+      ),
+    ]);
+  }
+}
+
 class _DailyVerse extends StatelessWidget {
   const _DailyVerse();
 

@@ -97,18 +97,22 @@ class _NavBarState extends State<NavBar> {
               duration: const Duration(milliseconds: 180),
               child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                 Badge(
-                  isLabelVisible: items[i].$3 > 0,
-                  label: Text('${items[i].$3}'),
+                  // -1 is a dot alone: something is on now
+                  isLabelVisible: items[i].$3 != 0,
+                  smallSize: 9,
+                  label: items[i].$3 < 0 ? null : Text('${items[i].$3}'),
                   child: _Mark(icon: items[i].$1, color: on ? tone : idle, bump: i == cur ? _gen + 1 : 0),
                 ),
                 const SizedBox(height: 2),
-                FittedBox(
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 1.5),
+                  child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(items[i].$2,
                       maxLines: 1,
                       textScaler: TextScaler.noScaling,
-                      style: TextStyle(fontFamily: kUiFont, fontSize: 12, fontWeight: on ? FontWeight.w700 : FontWeight.w600, color: on ? tone : idle)),
-                ),
+                      style: TextStyle(fontFamily: kUiFont, fontSize: items.length > 6 ? 9.6 : (items.length > 5 ? 11 : 12), fontWeight: on ? FontWeight.w700 : FontWeight.w600, color: on ? tone : idle)),
+                )),
               ]),
             ),
           ),

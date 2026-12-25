@@ -13,6 +13,10 @@ on:
         description: 'completed, or draft while the store page is not finished'
         type: string
         default: 'completed'
+      tag:
+        description: 'the build to send, e.g. build-120 (empty: the latest one)'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -31,8 +35,10 @@ jobs:
       - name: Get the file
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
         run: |
-          tag=$(gh release list --limit 20 --json tagName,isLatest -q '.[]|select(.isLatest)|.tagName')
+          tag="$TAG"
+          [ -n "$tag" ] || tag=$(gh release list --limit 20 --json tagName,isLatest -q '.[]|select(.isLatest)|.tagName')
           echo "release $tag"
           gh release download "$tag" -p alemad-play.aab -D "$RUNNER_TEMP" && ls -la "$RUNNER_TEMP"
       - name: Send

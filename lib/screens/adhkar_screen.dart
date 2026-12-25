@@ -5,11 +5,13 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart' hide Icon;
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../services/day_stats.dart';
 import '../services/safe_prefs.dart';
 
 import '../data/repository.dart' show normalizeArabic;
 import '../services/notifications.dart';
 import '../theme.dart';
+import '../ui/cards.dart';
 import '../ui/kit.dart';
 import '../ui/sf.dart';
 
@@ -91,21 +93,22 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
             final h = DateTime.now().hour;
             // The everyday chapters; the one that suits the hour comes first, wide.
             final four = <(String, IconData, Color, _Category?, String)>[
-              ('أذكار الصباح', CupertinoIcons.sun_max_fill, const Color(0xFFFF9500), at(0), 'morning'),
-              ('أذكار المساء', CupertinoIcons.sunset_fill, const Color(0xFFFF6B4A), at(0), 'evening'),
-              ('أذكار النوم', CupertinoIcons.moon_fill, const Color(0xFF5856D6), at(1), 'sleep'),
-              ('بعد الصلاة', Sf.mosque, const Color(0xFF30B0C7), at(26), 'salah'),
+              ('أذكار الصباح', CupertinoIcons.sun_max_fill, toneAdhkar, at(0), 'morning'),
+              ('أذكار المساء', CupertinoIcons.sunset_fill, const Color(0xFFB5603A), at(0), 'evening'),
+              ('أذكار النوم', CupertinoIcons.moon_fill, toneNight, at(1), 'sleep'),
+              ('بعد الصلاة', Sf.mosque, toneAsk, at(26), 'salah'),
             ];
             final now = h >= 3 && h < 12 ? 0 : (h >= 14 && h < 21 ? 1 : (h >= 21 || h < 3 ? 2 : 3));
             Widget card(int i, {bool wide = false}) {
               final (name, icon, color, c, key) = four[i];
               final total = c?.items.length ?? 0, done = _doneToday(key).clamp(0, total);
-              return Sheet(
-                margin: EdgeInsets.zero,
+              return SoftCard(
+                tint: color,
+                radius: 26,
                 padding: EdgeInsets.all(wide ? 20 : 15),
                 onTap: c == null ? null : () => open(c, key, name == 'بعد الصلاة' ? null : name),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  if (!wide) ...[IconSquare(icon, color: color, size: 32), const SizedBox(height: 9)],
+                  if (!wide) ...[Orb(icon, color, size: 44), const SizedBox(height: 10)],
                   Row(children: [
                     Expanded(
                       child: Text(wide ? name : name.replaceFirst('أذكار ', ''),
@@ -113,7 +116,7 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(fontFamily: kUiFont, color: inkOf(context), fontSize: wide ? 23 : 15, fontWeight: FontWeight.w800, height: 1.4)),
                     ),
-                    if (wide) IconSquare(icon, color: color, size: 46),
+                    if (wide) Orb(icon, color, size: 60),
                   ]),
                   SizedBox(height: wide ? 14 : 10),
                   ProgressLine(total == 0 ? 0 : done / total, height: 4),
@@ -259,6 +262,7 @@ class _CategoryScreenState extends State<_CategoryScreen> {
       return;
     }
     HapticFeedback.mediumImpact();
+    DayStats.I.dhikr();
     final key = widget.progressKey;
     if (key != null) {
       final done = _left.where((n) => n <= 0).length;
@@ -422,6 +426,9 @@ class _TasbihScreenState extends State<TasbihScreen> {
 
 
 /// Morning and evening reminders: off until the user turns them on.
+/// The sheet of the reminders, opened also from «الإشعارات».
+void adhkarReminder(BuildContext context) => showModalBottomSheet(context: context, builder: (_) => const _ReminderSheet());
+
 class _ReminderSheet extends StatefulWidget {
   const _ReminderSheet();
 

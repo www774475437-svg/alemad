@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart' hide Icon;
 
 import '../data/models.dart';
@@ -5,7 +6,10 @@ import '../data/repository.dart';
 import '../services/cloud.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../ui/kit.dart' hide kTones;
 import '../ui/sf.dart';
+import 'site_screens.dart' show SeriesRow, playTracks, fieldIcon;
+import '../services/site_data.dart';
 
 /// Saved answers, «اقرأ لاحقاً», and the reader's own folders.
 class FavoritesTab extends StatelessWidget {
@@ -15,13 +19,15 @@ class FavoritesTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final repo = Repository.instance;
     return DefaultTabController(
-      length: 3,
+      length: 4,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('المحفوظات'),
           bottom: const TabBar(
+            tabAlignment: TabAlignment.fill,
             tabs: [
-              Tab(icon: Icon(Sf.bookmark), text: 'المحفوظات'),
+              Tab(icon: Icon(CupertinoIcons.star_fill), text: 'الدروس'),
+              Tab(icon: Icon(Sf.bookmark), text: 'الأجوبة'),
               Tab(icon: Icon(Sf.watch_later), text: 'اقرأ لاحقاً'),
               Tab(icon: Icon(Sf.folder), text: 'مجلداتي'),
             ],
@@ -31,6 +37,7 @@ class FavoritesTab extends StatelessWidget {
           listenable: repo,
           builder: (context, _) => TabBarView(
             children: [
+              const StarredLessons(),
               _List(
                 edited: true,
                 items: repo.favoriteFatwas,
@@ -259,5 +266,70 @@ class TagScreen extends StatelessWidget {
         },
       ),
     );
+  }
+}
+
+
+/// The series and the lessons he marked with a star.
+class StarredLessons extends StatefulWidget {
+  const StarredLessons({super.key});
+  @override
+  State<StarredLessons> createState() => _StarredLessonsState();
+}
+
+class _StarredLessonsState extends State<StarredLessons> {
+  final _lists = <String, List<SiteTrack>>{};
+  final _asked = <String>{};
+
+  void _want(String key) {
+    if (!_asked.add(key)) return;
+    SiteData.instance.tracks(key).then((t) {
+      if (mounted) setState(() => _lists[key] = t);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final repo = Repository.instance, site = SiteData.instance;
+    final series = [
+      for (final f in repo.favorites)
+        if (f.startsWith('series:')) if (site.listOf(f.substring(7)) case final l?) l
+    ];
+    final tracks = <(SiteList, List<SiteTrack>, int)>[];
+    var waiting = false;
+    for (final f in repo.favorites) {
+      if (!f.startsWith('track:')) continue;
+      final p = f.substring(6).split('/');
+      final l = p.length == 2 ? site.listOf(p[0]) : null;
+      if (l == null) continue;
+      _want(l.key);
+      final t = _lists[l.key];
+      if (t == null) {
+        waiting = true;
+        continue;
+      }
+      final i = t.indexWhere((x) => '${x.id}' == p[1]);
+      if (i >= 0) tracks.add((l, t, i));
+    }
+    if (series.isEmpty && tracks.isEmpty) {
+      return waiting
+          ? const Center(child: CircularProgressIndicator())
+          : const EmptyState(icon: CupertinoIcons.star, text: 'لا دروس في المفضلة بعد.\nاضغط النجمة بجانب أي درس أو سلسلة لتجدها هنا.');
+    }
+    return ListView(padding: const EdgeInsets.only(top: 6, bottom: 40), children: [
+      if (series.isNotEmpty) GroupCard(title: 'السلاسل', children: [for (final l in series) SeriesRow(list: l, icon: fieldIcon(l.name), lessons: l.key.startsWith('c'))]),
+      if (tracks.isNotEmpty)
+        GroupCard(title: 'الدروس', children: [
+          for (final (l, t, i) in tracks)
+            GroupTile(
+              icon: CupertinoIcons.mic_fill,
+              title: t[i].title,
+              subtitle: l.name,
+              trailing: InkResponse(
+                  onTap: () => repo.toggleFavorite('track:${l.key}/${t[i].id}'), child: const Icon(CupertinoIcons.star_fill, size: 20, color: Color(0xFFFF9500))),
+              onTap: () => playTracks(context, l, t, i),
+            ),
+        ]),
+    ]);
   }
 }
