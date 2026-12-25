@@ -1,42 +1,31 @@
-name: Transcription check
+name: Words check
 on: {push: {branches: [yt-test]}}
 permissions: {contents: read}
 jobs:
   t:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 10
+    env: {CLOUDFLARE_API_TOKEN: "${{ secrets.CLOUDFLARE_API_TOKEN }}"}
     steps:
       - uses: actions/checkout@v4
-        with: {ref: main, path: code, sparse-checkout: "tool\nbot"}
-      - uses: actions/checkout@v4
         with: {ref: site, path: site}
-      - env: {ALEMAD_BOT_TOKEN: "${{ secrets.TELEGRAM_BOT_TOKEN }}", K: "${{ secrets.GEMINI_KEY }}"}
-        run: |
-          mkdir out; cat > t.py <<'P'
-          import sys, json, time, re, os, base64, urllib.request, threading; sys.path.insert(0, 'code/tool')
-          import tafreegh as t
-          print(t.ask('state'), flush=True)
-          prompt = re.search(r'PROMPT = `(.*?)`', open('code/bot/tafreegh.js').read(), re.S).group(1)
-          it = [i for i in t.all_items('site') if i['name'] == 'c77_2233'][0]
-          b = urllib.request.urlopen(urllib.request.Request(it['url'], headers={'User-Agent': 'Mozilla/5.0'})).read(); print(len(b), t.parts(b)[1], flush=True)
-          K = os.environ['K'].strip()
-          def go(model, name, cfg):
-              a = time.time()
-              body = {'contents': [{'parts': [{'inline_data': {'mime_type': 'audio/mpeg', 'data': base64.b64encode(b).decode()}}, {'text': prompt}]}], 'generationConfig': dict({'temperature': 0, 'maxOutputTokens': 32000}, **cfg)}
-              try:
-                  j = json.load(urllib.request.urlopen(urllib.request.Request('https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent' % model, data=json.dumps(body).encode(), headers={'content-type': 'application/json', 'x-goog-api-key': K}), timeout=400))
-                  c = j['candidates'][0]; x = ''.join(p.get('text', '') for p in c.get('content', {}).get('parts', []) if not p.get('thought'))
-                  u = j['usageMetadata']; print(model, name, c.get('finishReason'), len(x), round(time.time() - a), {k: v for k, v in u.items() if isinstance(v, int)}, flush=True); open('out/%s-%s.txt' % (model, name), 'w').write(x)
-              except urllib.error.HTTPError as e: print(model, name, e.code, re.sub(r'\s+', ' ', e.read().decode())[:330], round(time.time() - a), flush=True)
-              except Exception as e: print(model, name, repr(e)[:100], round(time.time() - a), flush=True)
-          S = {'responseMimeType': 'application/json', 'responseSchema': {'type': 'ARRAY', 'items': {'type': 'OBJECT', 'properties': {'t': {'type': 'STRING'}, 'x': {'type': 'STRING'}}, 'required': ['t', 'x'], 'propertyOrdering': ['t', 'x']}}}
-          jobs = [(m, 'json', S) for m in ('gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-pro-latest')]
-          jobs += [('gemini-3.8-flash', 'low', dict(S, thinkingConfig={'thinkingLevel': 'low'})), ('gemini-3.5-flash', 'low', dict(S, thinkingConfig={'thinkingLevel': 'low'})), ('gemini-2.5-flash', 'nothink', dict(S, thinkingConfig={'thinkingBudget': 0})), ('gemini-3.5-flash-lite', 'plain', {})]
-          T = [threading.Thread(target=go, args=j) for j in jobs]
-          [x.start() for x in T]; [x.join() for x in T]
-          a = time.time(); r = t.ask('write?type=audio/mpeg', b, 'audio/mpeg'); print('worker', {k: (v if k != 'text' else len(v)) for k, v in r.items()}, round(time.time() - a), flush=True)
+      - run: |
+          which ffmpeg || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)
+          python3 - <<'P'
+          import json, subprocess, base64, os, urllib.request
+          u = [i['u'] for i in json.load(open('site/lists/c77.json'))['items'] if i['id'] == 2233][0]
+          subprocess.run(['curl', '-fsSL', '-A', 'Mozilla/5.0', '-o', 'a.mp3', u], check=True)
+          subprocess.run('ffmpeg -v error -y -i a.mp3 -t 300 -ac 1 -ar 44100 -c:a aac -b:a 64k a.aac', shell=True, check=True)
+          H = {'authorization': 'Bearer ' + os.environ['CLOUDFLARE_API_TOKEN'].strip(), 'content-type': 'application/json'}
+          def call(p, b=None):
+              try: return json.load(urllib.request.urlopen(urllib.request.Request('https://api.cloudflare.com/client/v4' + p, data=b and json.dumps(b).encode(), headers=H), timeout=200))
+              except urllib.error.HTTPError as e: return {'err': e.code, 'x': e.read().decode()[:400]}
+          acc = call('/accounts')['result'][0]['id']
+          r = call(f'/accounts/{acc}/ai/run/@cf/openai/whisper-large-v3-turbo', {'audio': base64.b64encode(open('a.aac', 'rb').read()).decode(), 'language': 'ar'})
+          if 'result' in r:
+              s = r['result']; print('RES keys', list(s), len(s.get('segments') or [])); print('RES', json.dumps(s['segments'][1], ensure_ascii=False)[:600]); print('RES end', s['segments'][-1]['end']); json.dump(s, open('w.json', 'w'), ensure_ascii=False)
+          else: print('RES', r)
           P
-          python3 t.py
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: out, path: out}
+        with: {name: w, path: w.json}
