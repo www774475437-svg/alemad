@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       track:
-        description: 'alpha (closed testing) or production'
+        description: 'alpha (closed testing), production, or pictures (the store page only)'
         type: string
         default: 'alpha'
       status:
@@ -32,7 +32,14 @@ jobs:
         with:
           workload_identity_provider: projects/581548975960/locations/global/workloadIdentityPools/github/providers/github
           service_account: play-upload@muntaqayat.iam.gserviceaccount.com
+      - name: Pictures of the store page
+        if: inputs.track == 'pictures'
+        run: |
+          python3 -m pip install google-auth requests -q
+          git fetch -q --depth 1 origin shots && git archive FETCH_HEAD play | tar x
+          python3 tool/play_images.py play
       - name: Get the file
+        if: inputs.track != 'pictures'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
@@ -42,6 +49,7 @@ jobs:
           echo "release $tag"
           gh release download "$tag" -p alemad-play.aab -D "$RUNNER_TEMP" && ls -la "$RUNNER_TEMP"
       - name: Send
+        if: inputs.track != 'pictures'
         env:
           TRACK: ${{ inputs.track }}
           STATUS: ${{ inputs.status }}

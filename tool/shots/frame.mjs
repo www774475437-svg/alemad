@@ -1,36 +1,28 @@
-// Store pictures: each screen in a phone, tilted right then left, with a heading above it.
+// Store pictures in the manner of «تبيان القرآن»: each screen in a tilted phone, right then left, the next one behind it.
+// node frame.mjs raw out 1440 2560   (Google wants no more than 2:1; Apple 1290 2796)
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import path from 'node:path';
-const raw = process.argv[2] || 'raw', out = process.argv[3] || 'final';
+const [raw = 'raw', out = 'final', w = '1440', h = '2560'] = process.argv.slice(2);
 fs.mkdirSync(out, { recursive: true });
-const items = [
-  ['01_home', 'التطبيق الرسمي', 'دروس الشيخ سلمان بن صالح العماد وخطبه ومؤلفاته في مكان واحد'],
-  ['02_quran', 'المصحف الشريف', 'مصحف المدينة برواية حفص، يعمل بلا إنترنت'],
-  ['03_home_more', 'جديد الدروس والخطب', 'التلاوات والخطب والمحاضرات والردود، بضغطة واحدة'],
-  ['04_lessons', 'السلاسل العلمية', 'الدروس مرتبة على الفنون، مع ما أنجزته من كل سلسلة'],
-  ['05_mutun', 'المتون العلمية', '«مفتاح العلوم» بمستوياته السبعة التي رتّبها الشيخ'],
-  ['06_library', 'المكتبة', 'كتب الشيخ ومؤلفاته ومحفوظاتك، تُقرأ داخل التطبيق'],
-  ['07_more', 'كل ما تحتاجه', 'الأذكار ومواقيت الصلاة والقبلة، واسأل الشيخ'],
+const items = [ // screen, title, dark, what the screen's own ground is
+  ['home', 'دروس الشيخ وخطبه|وكتبه في مكان واحد', 0, 'l'],
+  ['live', 'استمع إلى الشيخ مباشرة|وشارك في المجلس', 1, 'l'],
+  ['words', 'كلام الشيخ مكتوب|يمشي مع صوته', 0, 'l'],
+  ['mutun', 'متون «مفتاح العلوم»|في سبعة مستويات', 0, 'l'],
+  ['lessons', 'السلاسل العلمية|مرتبة على الفنون', 0, 'l'],
+  ['quran', 'مصحف المدينة|مع الاستماع والتفسير', 0, 'q'],
+  ['more', 'الأذكار ومواقيت الصلاة|واسأل الشيخ', 0, 'l'],
+  ['dark', 'يريح عينك|في الوضع الداكن', 1, 'd'],
 ];
-const kick = ['فتاوى · دروس · خطب', 'كلام الله', 'علم نافع', 'على منهج السلف', 'طريق طالب العلم', 'مكتبة الشيخ', 'رفيقك كل يوم'];
-const bgs = [
-  ['radial-gradient(circle at 50% 30%,#7A2531,#4A121B 55%,#240709)', '#D9B45E', '#4A121B'],
-  ['radial-gradient(circle at 50% 30%,#245566,#123139 55%,#071519)', '#E2BE6A', '#123139'],
-];
-const b = await chromium.launch();
-const p = await b.newPage({ viewport: { width: 1290, height: 2796 } });
-let i = 0;
-for (const [n, h, s] of items) {
-  const img = path.resolve(raw, n + '.png');
-  if (!fs.existsSync(img)) continue;
-  const [bg, glow, bgc] = bgs[i % 2];
-  const nx = items[(items.findIndex(x => x[0] === n) + 1) % items.length][0];
-  const img2 = path.resolve(raw, nx + '.png');
-  const u = 'file://' + path.resolve('tool/shots/frame.html') + '?' + new URLSearchParams({ k: kick[i % kick.length], h, s, img: 'file://' + img,
-    img2: fs.existsSync(img2) ? 'file://' + img2 : '', bg, glow, bgc, side: i % 2 ? 'l' : 'r' });
-  await p.goto(u); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(900);
+const f = n => 'file://' + path.resolve(raw, n + '.png');
+const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, args: ['--no-sandbox'] } : {});
+const p = await b.newPage({ viewport: { width: +w, height: +h } });
+for (const [i, [n, t, d, k]] of items.entries()) {
+  const nx = items[(i + 1) % items.length];
+  await p.goto('file://' + path.resolve('tool/shots/frame.html') + '?' + new URLSearchParams({ h: t, d, side: i % 2 ? 'l' : 'r', i1: f(n), k1: k, i2: f(nx[0]), k2: nx[3],
+    ic: 'file://' + path.resolve('tool/web_icons/Icon-512.png'), t: +h / +w > 2 ? 26 : 27.5 }));
+  await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(500);
   await p.screenshot({ path: `${out}/${String(i + 1).padStart(2, '0')}.png` });
-  console.log('framed', n); i++;
 }
 await b.close();
