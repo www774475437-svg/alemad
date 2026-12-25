@@ -549,7 +549,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
     final c = Cloud.instance;
     final id = c.liveSound ? null : youtubeId(c.liveUrl);
     if (id != null) {
-      _yt = YoutubePlayerController.fromVideoId(videoId: id, autoPlay: true, params: const YoutubePlayerParams(showFullscreenButton: true));
+      _yt = YoutubePlayerController.fromVideoId(videoId: id, autoPlay: true, params: const YoutubePlayerParams(origin: kYoutubeOrigin, showFullscreenButton: true));
     } else if (Live.onAir && AudioCenter.instance.current?.url != 'live:' && !LiveMic.I.busy) {
       WidgetsBinding.instance.addPostFrameCallback((_) => Live.I.listen(Live.now));
     }

@@ -21,7 +21,7 @@ Future<void> openBook(BuildContext context, Book b, {int? startPage}) async {
   if (kIsWeb) {
     // A book of the sheikh's site is read here, inside the website.
     if (b.url.isNotEmpty) {
-      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => WebBookScreen(book: b)));
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => WebBookScreen(book: b, startPage: startPage)));
     } else {
       openUrl(context, b.previewUrl);
     }
@@ -33,7 +33,8 @@ Future<void> openBook(BuildContext context, Book b, {int? startPage}) async {
 /// The book's pages on the website, without leaving it.
 class WebBookScreen extends StatefulWidget {
   final Book book;
-  const WebBookScreen({super.key, required this.book});
+  final int? startPage;
+  const WebBookScreen({super.key, required this.book, this.startPage});
 
   @override
   State<WebBookScreen> createState() => _WebBookScreenState();
@@ -58,6 +59,7 @@ class _WebBookScreenState extends State<WebBookScreen> {
         ),
         body: PdfViewer.uri(
           Uri.parse(widget.book.url),
+          initialPageNumber: widget.startPage ?? 1,
           params: PdfViewerParams(
             loadingBannerBuilder: (context, bytesDownloaded, totalBytes) => Center(
               child: Column(mainAxisSize: MainAxisSize.min, children: [

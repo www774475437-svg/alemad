@@ -289,7 +289,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   late final YoutubePlayerController _c = YoutubePlayerController.fromVideoId(
     videoId: widget.video.id,
     autoPlay: true,
-    params: const YoutubePlayerParams(showFullscreenButton: true, strictRelatedVideos: true),
+    params: const YoutubePlayerParams(origin: kYoutubeOrigin, showFullscreenButton: true, strictRelatedVideos: true),
   );
 
   @override

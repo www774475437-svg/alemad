@@ -16,6 +16,9 @@ const kTealDark = Color(0xFF6A4220);
 /// font the reader chose in the settings).
 const kUiFont = 'Tajawal';
 
+/// Who shows the video: YouTube refuses to play without it (errors 152 and 153).
+const kYoutubeOrigin = 'https://com.alemad.alemad';
+
 /// Soft colours of the current palette, in the spirit of «منتقيات الشعر»:
 /// a calm background, cards a shade deeper with a thin line, one accent.
 class Pal {

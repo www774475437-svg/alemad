@@ -980,17 +980,94 @@ class MutunTab extends StatelessWidget {
       );
 }
 
-/// What each level holds, as printed on its own cover.
-const _mutunOf = <int, List<String>>{
-  1: ['ثلاثة الأصول وأدلتها', 'تحفة الأطفال', 'الأربعون النووية', 'المعين في ترتيب الأربعين'],
-  2: ['لامية شيخ الإسلام', 'نواقض الإسلام', 'القواعد الأربع', 'القصيدة الحائية', 'نظم المهمات في الوضوء والصلاة', 'البيقونية', 'الآجرومية'],
-  3: ['الجزرية', 'نخبة الفكر', 'الإدلاء بنظم قواعد الإملاء', 'نظم القواعد المثلى', 'منظومة القواعد الفقهية'],
-  4: ['كتاب التوحيد', 'المفيد في ترتيب أبواب التوحيد'],
-  5: ['نظم الورقات', 'الرحبية', 'فتح المغيث بنظم جمل المواريث', 'القصيدة السلفية'],
-  6: ['الطحاوية', 'تحفة الطلاب بنظم غرر الآداب', 'منظومة علم التفسير', 'الأرجوزة الميئية'],
-  7: ['بلغة البلاغة', 'الدليل إلى علمي الخليل', 'مفاتيح الشعر العربي', 'التعريف بأهم قواعد التصريف', 'نظم مثلث قطرب', 'تذكرة بأحوال الآخرة'],
+/// One text of a level: its name, who wrote it as printed on its title page, and the page it begins at.
+typedef Matn = (String name, String by, int page);
+const _sh = 'الشيخ سلمان العماد', _mw = 'الإمام محمد بن عبد الوهاب';
+
+/// What each level holds, as printed in it.
+const _mutunOf = <int, List<Matn>>{
+  1: [('ثلاثة الأصول وأدلتها', _mw, 11), ('تحفة الأطفال', 'سليمان الجمزوري', 53), ('الأربعون النووية', 'يحيى بن شرف النووي', 75), ('المعين في ترتيب الأربعين', '', 138)],
+  2: [
+    ('القصيدة اللامية', 'منسوبة لشيخ الإسلام ابن تيمية', 10),
+    ('نواقض الإسلام', _mw, 16),
+    ('القواعد الأربع', _mw, 24),
+    ('المنظومة الحائية', 'أبو بكر بن أبي داود السجستاني', 35),
+    ('نظم المهمات في الوضوء والصلاة', _sh, 46),
+    ('المنظومة البيقونية', 'عمر بن محمد البيقوني', 72),
+    ('المقدمة الآجرومية', 'محمد بن محمد الصنهاجي', 81),
+  ],
+  3: [
+    ('المقدمة الجزرية', 'محمد بن محمد ابن الجزري', 9),
+    ('نخبة الفكر', 'الحافظ ابن حجر', 53),
+    ('الإدلاء بنظم قواعد الإملاء', _sh, 81),
+    ('نظم القواعد المثلى', _sh, 100),
+    ('منظومة القواعد الفقهية', 'عبد الرحمن بن ناصر السعدي', 111),
+  ],
+  4: [('كتاب التوحيد', _mw, 9), ('المفيد في ترتيب أبواب التوحيد', '', 203)],
+  5: [
+    ('تسهيل الطرقات في نظم الورقات', 'شرف الدين العمريطي', 10),
+    ('متن الرحبية', 'محمد بن علي الرحبي', 80),
+    ('فتح المغيث بنظم جمل المواريث', _sh, 129),
+    ('القصيدة السلفية', _sh, 160),
+  ],
+  6: [
+    ('العقيدة الطحاوية', 'أبو جعفر الطحاوي', 10),
+    ('تحفة الطلاب بنظم غرر الآداب', _sh, 52),
+    ('منظومة التفسير', 'عبد العزيز الزمزمي', 77),
+    ('الأرجوزة الميئية', 'ابن أبي العز الحنفي', 153),
+  ],
+  7: [
+    ('بلغة البلاغة', _sh, 10),
+    ('الدليل إلى علمي الخليل', _sh, 60),
+    ('مفاتيح الشعر', 'عبد العزيز بن سرايا الحلي', 86),
+    ('التعريف بأهم قواعد التصريف', _sh, 93),
+    ('نظم مثلث قطرب', 'عبد الوهاب المهلبي', 137),
+    ('تذكرة بأحوال الآخرة', _sh, 158),
+  ],
 };
-const _levelTones = [toneMutun, toneAsk, toneQuran, toneStats, toneSeason, Color(0xFFA8433A), toneNight, Color(0xFF4F5B66)];
+String _mutunCount(int n) => n == 2 ? 'متنان' : '$n متون';
+
+/// The mark of «مفتاح العلوم»: the icon of «مكتبة العلماء السلفية», as it is.
+class MiftahMark extends StatelessWidget {
+  final double size;
+  const MiftahMark({super.key, this.size = 56});
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        clipBehavior: Clip.antiAlias,
+        decoration: ShapeDecoration(
+          color: const Color(0xFFFCF9F2),
+          shape: ContinuousRectangleBorder(borderRadius: BorderRadius.circular(size * .5), side: BorderSide(color: Colors.black.withValues(alpha: isDark(context) ? 0 : .08))),
+          shadows: [BoxShadow(color: Colors.black.withValues(alpha: isDark(context) ? .3 : .1), blurRadius: size * .2, offset: Offset(0, size * .06))],
+        ),
+        child: Image.asset('assets/images/miftah.webp', fit: BoxFit.cover, filterQuality: FilterQuality.medium),
+      );
+}
+
+/// The number of a level, all in the paper and ink of the mark.
+class _LevelMark extends StatelessWidget {
+  final int n;
+  final double size;
+  final IconData? icon;
+  const _LevelMark(this.n, {this.size = 44, this.icon});
+  @override
+  Widget build(BuildContext context) {
+    final dark = isDark(context), ink = dark ? const Color(0xFFF2E9D8) : const Color(0xFF1B1A18);
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: ShapeDecoration(
+        color: dark ? const Color(0xFF3A352C) : const Color(0xFFF5EEDF),
+        shape: ContinuousRectangleBorder(borderRadius: BorderRadius.circular(size * .5)),
+      ),
+      child: icon != null
+          ? Icon(icon, size: size * .42, color: ink)
+          : Text('$n', textScaler: TextScaler.noScaling, style: TextStyle(fontFamily: kUiFont, color: ink, fontSize: size * .44, height: 1.2, fontWeight: FontWeight.w800)),
+    );
+  }
+}
 
 /// «مفتاح العلوم» at the head of the home page: the first three levels, then «المزيد» with an arrow.
 class MutunHead extends StatelessWidget {
@@ -1004,15 +1081,15 @@ class MutunHead extends StatelessWidget {
           void all() => pushPage<void>(context, const MutunTab());
           Widget cell(Widget top, String name, VoidCallback tap) => Expanded(
                 child: Pulse(
-                  low: .92,
+                  low: .94,
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: BorderRadius.circular(16),
                     onTap: () {
                       HapticFeedback.selectionClick();
                       tap();
                     },
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      padding: const EdgeInsets.symmetric(vertical: 8),
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
                         top,
                         const SizedBox(height: 7),
@@ -1026,26 +1103,25 @@ class MutunHead extends StatelessWidget {
               );
           return SoftCard(
             margin: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-            tint: toneMutun,
-            radius: 28,
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+            radius: 26,
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             onTap: all,
             child: Column(children: [
               Row(children: [
-                const Orb(CupertinoIcons.book_fill, toneMutun, size: 50),
-                const SizedBox(width: 13),
+                const MiftahMark(size: 58),
+                const SizedBox(width: 14),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('مفتاح العلوم', style: TextStyle(fontFamily: kUiFont, fontSize: 19.5, height: 1.4, fontWeight: FontWeight.w800, color: inkOf(context))),
-                    Text('متون طالب العلم في سبعة مستويات', style: TextStyle(fontFamily: kUiFont, fontSize: 13, height: 1.5, color: mutedOf(context))),
+                    Text('مفتاح العلوم', style: TextStyle(fontFamily: kUiFont, fontSize: 20, height: 1.4, fontWeight: FontWeight.w800, color: inkOf(context))),
+                    Text('ثلاثون متنًا في سبعة مستويات', style: TextStyle(fontFamily: kUiFont, fontSize: 13.5, height: 1.5, color: mutedOf(context))),
                   ]),
                 ),
-                Icon(CupertinoIcons.chevron_left, size: 18, color: accentOf(context)),
+                Icon(CupertinoIcons.chevron_left, size: 17, color: mutedOf(context).withValues(alpha: .6)),
               ]),
-              const SizedBox(height: 10),
+              const Padding(padding: EdgeInsets.only(top: 14, bottom: 4), child: RowLine(indent: 0)),
               Row(children: [
-                for (final b in levels.take(3)) cell(_level(b.level, 52), _levelNames[b.level.clamp(0, 7)], () => pushPage<void>(context, LevelScreen(b))),
-                cell(Orb(CupertinoIcons.arrow_left, _levelTones[7], size: 52), 'المزيد', all),
+                for (final b in levels.take(3)) cell(_LevelMark(b.level, size: 50), _levelNames[b.level.clamp(0, 7)], () => pushPage<void>(context, LevelScreen(b))),
+                cell(const _LevelMark(0, size: 50, icon: CupertinoIcons.arrow_left), 'المزيد', all),
               ]),
             ]),
           );
@@ -1053,10 +1129,19 @@ class MutunHead extends StatelessWidget {
       );
 }
 
-Widget _level(int n, double size) => Orb(null, _levelTones[(n - 1).clamp(0, 7)],
-    size: size, child: Text('$n', style: TextStyle(fontFamily: kUiFont, color: Colors.white, fontSize: size * .42, height: 1.2, fontWeight: FontWeight.w800)));
+TextStyle _mt(BuildContext c, double size, FontWeight w, {bool muted = false, double h = 1.45}) =>
+    TextStyle(fontFamily: kUiFont, fontSize: size, height: h, fontWeight: w, color: muted ? mutedOf(c) : inkOf(c));
 
-/// «مفتاح العلوم»: the whole set, then its seven levels with what each one holds.
+/// A small heading over a card.
+class _Over extends StatelessWidget {
+  final String text;
+  const _Over(this.text);
+  @override
+  Widget build(BuildContext context) =>
+      Padding(padding: const EdgeInsets.fromLTRB(28, 22, 28, 8), child: Text(text, style: _mt(context, 14, FontWeight.w700, muted: true)));
+}
+
+/// «مفتاح العلوم»: the whole set, then its seven levels in one list.
 class MutunBody extends StatelessWidget {
   const MutunBody({super.key});
   @override
@@ -1066,101 +1151,149 @@ class MutunBody extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SoftCard(
         margin: const EdgeInsets.symmetric(horizontal: 16),
-        tint: toneMutun,
-        radius: 28,
-        padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+        radius: 26,
+        padding: const EdgeInsets.fromLTRB(18, 24, 18, 18),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            const Orb(CupertinoIcons.book_fill, toneMutun, size: 62),
-            const SizedBox(width: 15),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('مفتاح العلوم', style: TextStyle(fontFamily: kUiFont, color: inkOf(context), fontSize: 24, height: 1.4, fontWeight: FontWeight.w800)),
-                Text('سلّم المتون الذي رتّبه الشيخ لطالب العلم، يُحفظ ويُدرس مستوى بعد مستوى.',
-                    style: TextStyle(fontFamily: kUiFont, color: mutedOf(context), height: 1.65, fontSize: 13.5)),
-              ]),
-            ),
-          ]),
+          const Center(child: MiftahMark(size: 92)),
+          const SizedBox(height: 14),
+          Text('مفتاح العلوم', textAlign: TextAlign.center, style: _mt(context, 25, FontWeight.w800, h: 1.4)),
+          const SizedBox(height: 2),
+          Text('سلّم المتون الذي رتّبه الشيخ لطالب العلم،\nيُحفظ ويُدرس مستوى بعد مستوى.', textAlign: TextAlign.center, style: _mt(context, 14, FontWeight.w400, muted: true, h: 1.7)),
           if (whole != null) ...[
-            const SizedBox(height: 14),
-            SoftButton(label: 'اقرأ المجموع كاملًا · 30 متنًا', icon: CupertinoIcons.book_fill, height: 50, onTap: () => openBook(context, whole)),
+            const SizedBox(height: 16),
+            SoftButton(label: 'اقرأ المجموع كاملًا', icon: CupertinoIcons.book, height: 50, onTap: () => openBook(context, whole)),
           ],
         ]),
       ),
-      for (final b in levels)
-        SoftCard(
-          margin: const EdgeInsets.fromLTRB(16, 11, 16, 0),
-          padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
-          onTap: () => pushPage<void>(context, LevelScreen(b)),
-          child: Row(children: [
-            _level(b.level, 50),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('المستوى ${_levelNames[b.level.clamp(0, 7)]}',
-                    style: TextStyle(fontFamily: kUiFont, fontSize: 17, height: 1.4, fontWeight: FontWeight.w800, color: inkOf(context))),
-                Text((_mutunOf[b.level] ?? const []).join(' · '),
-                    maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: kUiFont, color: mutedOf(context), height: 1.6, fontSize: 13)),
+      const _Over('المستويات'),
+      RowsCard(indent: 74, children: [
+        for (final b in levels)
+          InkWell(
+            onTap: () => pushPage<void>(context, LevelScreen(b)),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
+              child: Row(children: [
+                _LevelMark(b.level, size: 46),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Expanded(child: Text('المستوى ${_levelNames[b.level.clamp(0, 7)]}', style: _mt(context, 16.5, FontWeight.w800, h: 1.4))),
+                      Text(_mutunCount((_mutunOf[b.level] ?? const []).length), style: _mt(context, 13, FontWeight.w500, muted: true)),
+                    ]),
+                    Text([for (final m in _mutunOf[b.level] ?? const <Matn>[]) m.$1].join('، '), maxLines: 1, overflow: TextOverflow.ellipsis, style: _mt(context, 13, FontWeight.w400, muted: true, h: 1.6)),
+                  ]),
+                ),
+                const SizedBox(width: 8),
+                Icon(CupertinoIcons.chevron_left, size: 15, color: mutedOf(context).withValues(alpha: .55)),
               ]),
             ),
-            const SizedBox(width: 6),
-            Icon(CupertinoIcons.chevron_left, size: 16, color: mutedOf(context).withValues(alpha: .6)),
-          ]),
-        ),
+          ),
+      ]),
     ]);
   }
 }
 
-/// One level: its texts by name, and reading it.
-class LevelScreen extends StatelessWidget {
+/// One level: reading it from where he stopped, and its texts, each opening at its own page.
+class LevelScreen extends StatefulWidget {
   final Book book;
   const LevelScreen(this.book, {super.key});
   @override
+  State<LevelScreen> createState() => _LevelScreenState();
+}
+
+class _LevelScreenState extends State<LevelScreen> {
+  int _at = 0;
+  @override
+  void initState() {
+    super.initState();
+    _where();
+  }
+
+  Future<void> _where() async {
+    final p = await SharedPreferences.getInstance();
+    if (mounted) setState(() => _at = p.safeInt('book_page_${widget.book.id}') ?? 0);
+  }
+
+  Future<void> _read([int? page]) async {
+    await openBook(context, widget.book, startPage: page);
+    if (mounted) _where();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final n = book.level, tone = _levelTones[(n - 1).clamp(0, 7)], names = _mutunOf[n] ?? const <String>[];
+    final n = widget.book.level, mutun = _mutunOf[n] ?? const <Matn>[];
+    Book? near(int d) {
+      for (final b in SiteData.instance.levels) {
+        if (b.level == n + d) return b;
+      }
+      return null;
+    }
+
+    final prev = near(-1), next = near(1), resumed = _at > 1;
+    Widget go(Book b, bool forward) => Expanded(
+          child: SoftButton(
+              soft: true,
+              height: 50,
+              label: 'المستوى ${_levelNames[b.level.clamp(0, 7)]}',
+              icon: forward ? CupertinoIcons.arrow_left : CupertinoIcons.arrow_right,
+              onTap: () => Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => LevelScreen(b)))),
+        );
     return Scaffold(
-      appBar: AppBar(title: const Text('مفتاح العلوم')),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 6, 16, 40), children: [
+      appBar: AppBar(title: Text('المستوى ${_levelNames[n.clamp(0, 7)]}')),
+      body: ListView(padding: const EdgeInsets.fromLTRB(0, 6, 0, 40), children: [
         SoftCard(
-          tint: tone,
-          radius: 28,
-          padding: const EdgeInsets.fromLTRB(18, 22, 18, 18),
+          margin: const EdgeInsets.symmetric(horizontal: 16),
+          radius: 26,
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
           child: Column(children: [
-            _level(n, 84),
-            const SizedBox(height: 12),
-            Text('المستوى ${_levelNames[n.clamp(0, 7)]}', style: TextStyle(fontFamily: kUiFont, fontSize: 24, height: 1.4, fontWeight: FontWeight.w800, color: inkOf(context))),
-            Text(names.length == 2 ? 'متنان' : '${names.length} متون', style: TextStyle(fontFamily: kUiFont, fontSize: 14, height: 1.7, color: mutedOf(context))),
-            const SizedBox(height: 14),
-            SoftButton(label: 'اقرأ المستوى', icon: CupertinoIcons.book_fill, onTap: () => openBook(context, book)),
+            Row(children: [
+              const MiftahMark(size: 66),
+              const SizedBox(width: 15),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('مفتاح العلوم', style: _mt(context, 13.5, FontWeight.w600, muted: true)),
+                  Text('المستوى ${_levelNames[n.clamp(0, 7)]}', style: _mt(context, 22, FontWeight.w800, h: 1.4)),
+                  Text(_mutunCount(mutun.length), style: _mt(context, 13.5, FontWeight.w400, muted: true)),
+                ]),
+              ),
+            ]),
+            const SizedBox(height: 16),
+            SoftButton(label: resumed ? 'أكمل من صفحة $_at' : 'اقرأ المستوى', icon: CupertinoIcons.book, height: 50, onTap: _read),
           ]),
         ),
-        const SizedBox(height: 14),
-        RowsCard(margin: EdgeInsets.zero, indent: 58, children: [
-          for (var i = 0; i < names.length; i++)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-              child: Row(children: [
-                Container(
-                    width: 32,
-                    height: 32,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: tone.withValues(alpha: isDark(context) ? .3 : .13)),
-                    child: Text('${i + 1}',
-                        style: TextStyle(fontFamily: kUiFont, fontSize: 14, height: 1.2, fontWeight: FontWeight.w800, color: isDark(context) ? Color.lerp(tone, Colors.white, .5) : tone))),
-                const SizedBox(width: 13),
-                Expanded(child: Text(names[i], style: TextStyle(fontFamily: kUiFont, fontSize: 16, height: 1.5, fontWeight: FontWeight.w600, color: inkOf(context)))),
-              ]),
+        const _Over('متون هذا المستوى'),
+        RowsCard(indent: 56, children: [
+          for (var i = 0; i < mutun.length; i++)
+            InkWell(
+              onTap: () => _read(mutun[i].$3),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 13, 14, 13),
+                child: Row(children: [
+                  SizedBox(width: 26, child: Text('${i + 1}', textAlign: TextAlign.center, style: _mt(context, 17, FontWeight.w700, muted: true))),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(mutun[i].$1, style: _mt(context, 16, FontWeight.w700)),
+                      if (mutun[i].$2.isNotEmpty) Text(mutun[i].$2, style: _mt(context, 13, FontWeight.w400, muted: true, h: 1.6)),
+                    ]),
+                  ),
+                  const SizedBox(width: 10),
+                  Text('صفحة ${mutun[i].$3}', style: _mt(context, 12.5, FontWeight.w500, muted: true)),
+                  const SizedBox(width: 7),
+                  Icon(CupertinoIcons.chevron_left, size: 14, color: mutedOf(context).withValues(alpha: .55)),
+                ]),
+              ),
             ),
         ]),
-        for (final b in SiteData.instance.levels.where((b) => b.level == n + 1))
-          Padding(
-            padding: const EdgeInsets.only(top: 14),
-            child: SoftButton(
-                soft: true,
-                label: 'المستوى ${_levelNames[b.level.clamp(0, 7)]}',
-                icon: CupertinoIcons.arrow_left,
-                onTap: () => Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => LevelScreen(b)))),
-          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+          child: Row(children: [
+            if (prev != null) go(prev, false),
+            if (prev != null && next != null) const SizedBox(width: 10),
+            if (next != null) go(next, true),
+          ]),
+        ),
       ]),
     );
   }
