@@ -43,6 +43,9 @@ jobs:
           python3 tool/fetch_youtube.py || true
           python3 tool/fetch_scholars.py || true
 
+      - name: Apple's own symbols for the iPhone
+        run: swift tool/sym_atlas.swift tool/sym_names.txt assets/sym/sym.bin || echo "not drawn; the open glyphs stay"
+
       - run: flutter pub get
 
       - name: App icon
@@ -90,8 +93,9 @@ jobs:
           PL
           xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
             -destination 'generic/platform=iOS' \
-            -archivePath build/Runner.xcarchive archive \
-            DEVELOPMENT_TEAM=$TEAM CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tail -5
+            -archivePath build/Runner.xcarchive archive 2>&1 | grep -E "error:|ARCHIVE|BUILD" | tail -30
+          test -d build/Runner.xcarchive
+          echo "what the app is allowed:"; codesign -d --entitlements :- build/Runner.xcarchive/Products/Applications/Runner.app 2>/dev/null | grep -oE "aps-environment|applesignin|appattest-environment" | sort -u
           xcodebuild -exportArchive -archivePath build/Runner.xcarchive \
             -exportOptionsPlist ExportOptions.plist -exportPath build/ipa \
             -authenticationKeyPath "$HOME/private_keys/AuthKey_$KEYID.p8" -authenticationKeyID "$KEYID" -authenticationKeyIssuerID "$ISSUER" 2>&1 | tee export.log | tail -60

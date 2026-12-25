@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/challenge.dart';
@@ -11,6 +11,7 @@ import '../services/quiz.dart';
 import '../services/site_files.dart';
 import '../theme.dart';
 import 'challenge_screens.dart' show ChallengePlay;
+import '../ui/sf.dart';
 
 /// «تحدّي اليوم»: the same five questions for every reader each day (by
 /// Mecca's date), once a day. The result goes with the reader's profile; the
@@ -119,7 +120,7 @@ class _DailyScreenState extends State<DailyScreen> {
                   gradient: const LinearGradient(colors: [Color(0xFF0B1230), Color(0xFF1B2A5C), Color(0xFF3A2E6B)]),
                 ),
                 child: Column(children: [
-                  const Icon(Icons.today, color: kGold, size: 42),
+                  const Icon(Sf.today, color: kGold, size: 42),
                   const Text('خمسة أسئلة، هي نفسها لكل القرّاء اليوم',
                       textAlign: TextAlign.center,
                       style: TextStyle(fontFamily: 'Tajawal', color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17)),
@@ -133,7 +134,7 @@ class _DailyScreenState extends State<DailyScreen> {
                   else
                     FilledButton.icon(
                       style: FilledButton.styleFrom(backgroundColor: kGold, foregroundColor: Colors.black),
-                      icon: const Icon(Icons.play_arrow),
+                      icon: const Icon(Sf.play_arrow),
                       label: const Text('ابدأ تحدّي اليوم'),
                       onPressed: _play,
                     ),

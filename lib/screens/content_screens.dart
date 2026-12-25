@@ -1,5 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 import 'package:share_plus/share_plus.dart';
 
 import '../config.dart';
@@ -10,6 +10,7 @@ import '../data/repository.dart';
 import '../services/cloud.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../ui/sf.dart';
 
 /// One series of answers (e.g. «أحكام رمضان»).
 class SeriesScreen extends StatelessWidget {
@@ -28,7 +29,7 @@ class SeriesScreen extends StatelessWidget {
           if (x.id == seriesId) s = x;
         }
         if (s == null) {
-          return Scaffold(appBar: AppBar(), body: const EmptyState(icon: Icons.info_outline, text: 'السلسلة غير موجودة'));
+          return Scaffold(appBar: AppBar(), body: const EmptyState(icon: Sf.info_outline, text: 'السلسلة غير موجودة'));
         }
         final series = s;
         final items = <Fatwa>[
@@ -43,14 +44,14 @@ class SeriesScreen extends StatelessWidget {
             actions: [
               IconButton(
                 tooltip: 'مشاركة السلسلة',
-                icon: const Icon(Icons.share),
+                icon: const Icon(Sf.share),
                 onPressed: () => Share.share('سلسلة «${series.title}» من أجوبة الشيخ سلمان بن صالح العماد (${items.length} جواباً):\n'
                     '${AppConfig.siteUrl}#/s/${series.id}'),
               ),
               if (cloud.isAdmin)
                 IconButton(
                   tooltip: 'حذف السلسلة',
-                  icon: const Icon(Icons.delete_outline),
+                  icon: const Icon(Sf.delete_outline),
                   onPressed: () async {
                     await cloud.deleteSeries(series.id);
                     if (context.mounted) Navigator.of(context).pop();
@@ -59,7 +60,7 @@ class SeriesScreen extends StatelessWidget {
             ],
           ),
           body: items.isEmpty
-              ? const EmptyState(icon: Icons.collections_bookmark_outlined, text: 'لا توجد أجوبة هنا بعد')
+              ? const EmptyState(icon: Sf.collections_bookmark_outlined, text: 'لا توجد أجوبة هنا بعد')
               : ListView.builder(
                   itemCount: items.length + (series.track ? 1 : 0),
                   itemBuilder: (context, index) {
@@ -95,7 +96,7 @@ class SeriesScreen extends StatelessWidget {
                                 radius: 14,
                                 backgroundColor: read.contains(items[i].id) ? Colors.green : kGold,
                                 child: read.contains(items[i].id)
-                                    ? const Icon(Icons.check, size: 16, color: Colors.white)
+                                    ? const Icon(Sf.check, size: 16, color: Colors.white)
                                     : Text('${i + 1}',
                                         style: const TextStyle(color: Colors.white, fontSize: 13)),
                               ),
@@ -111,7 +112,7 @@ class SeriesScreen extends StatelessWidget {
                           bottom: 8,
                           child: IconButton(
                             tooltip: 'إزالة من السلسلة',
-                            icon: const Icon(Icons.remove_circle_outline, color: Colors.red, size: 20),
+                            icon: const Icon(Sf.remove_circle_outline, color: Colors.red, size: 20),
                             onPressed: () => cloud.removeFromSeries(series.id, items[i].id),
                           ),
                         ),
@@ -189,7 +190,7 @@ class VideosScreen extends StatelessWidget {
           appBar: AppBar(title: const Text('المرئيات')),
           floatingActionButton: staff
               ? FloatingActionButton.extended(
-                  icon: const Icon(Icons.add),
+                  icon: const Icon(Sf.add),
                   label: const Text('إضافة مقطع'),
                   onPressed: () => _add(context),
                 )
@@ -199,7 +200,7 @@ class VideosScreen extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.play_circle_outline, size: 64, color: kGold),
+                      const Icon(Sf.play_circle_outline, size: 64, color: kGold),
                       const SizedBox(height: 12),
                       const YouTubeButton(url: 'https://youtube.com/@salmanalimad', label: 'فتح قناة الشيخ في يوتيوب'),
                     ],
@@ -228,7 +229,7 @@ class VideosScreen extends StatelessWidget {
                               end: 6,
                               child: IconButton.filledTonal(
                                 tooltip: 'حذف المقطع',
-                                icon: const Icon(Icons.delete_outline),
+                                icon: const Icon(Sf.delete_outline),
                                 onPressed: () => cloud.setVideos(
                                     cloud.extraVideos.where((x) => x.id != v.id).toList(), 'حذف مقطع'),
                               ),
@@ -264,7 +265,7 @@ class YouTubeButton extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.smart_display, color: Colors.white),
+              const Icon(Sf.smart_display, color: Colors.white),
               const SizedBox(width: 8),
               Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
             ],
@@ -363,7 +364,7 @@ class VideoCard extends StatelessWidget {
                           color: Colors.black.withValues(alpha: 0.55),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.play_arrow, color: Colors.white, size: 32),
+                        child: const Icon(Sf.play_arrow, color: Colors.white, size: 32),
                       ),
                     ),
                   ],
@@ -442,24 +443,24 @@ class ScholarsScreen extends StatelessWidget {
         floatingActionButton: cloud.isAdmin
             ? FloatingActionButton.extended(
                 onPressed: () => _add(context),
-                icon: const Icon(Icons.add),
+                icon: const Icon(Sf.add),
                 label: const Text('إضافة شيخ'),
               )
             : null,
         body: !cloud.ready
             ? const EmptyState(
-                icon: Icons.groups_outlined, text: 'تظهر هذه القائمة عند الاتصال بالإنترنت.')
+                icon: Sf.groups_outlined, text: 'تظهر هذه القائمة عند الاتصال بالإنترنت.')
             : StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                 stream: cloud.scholarsStream(),
                 builder: (context, snap) {
                   if (snap.hasError) {
-                    return const EmptyState(icon: Icons.error_outline, text: 'تعذّر تحميل القائمة');
+                    return const EmptyState(icon: Sf.error_outline, text: 'تعذّر تحميل القائمة');
                   }
                   if (!snap.hasData) return const Center(child: CircularProgressIndicator());
                   final docs = snap.data!.docs;
                   if (docs.isEmpty) {
                     return const EmptyState(
-                        icon: Icons.groups_outlined, text: 'ستُضاف القائمة هنا قريباً بإذن الله.');
+                        icon: Sf.groups_outlined, text: 'ستُضاف القائمة هنا قريباً بإذن الله.');
                   }
                   return ListView.builder(
                     padding: const EdgeInsets.fromLTRB(12, 12, 12, 90),
@@ -480,10 +481,10 @@ class ScholarsScreen extends StatelessWidget {
                           subtitle: note.isEmpty ? null : Text(note),
                           trailing: cloud.isAdmin
                               ? IconButton(
-                                  icon: const Icon(Icons.delete_outline, color: Colors.red),
+                                  icon: const Icon(Sf.delete_outline, color: Colors.red),
                                   onPressed: () => cloud.deleteScholar(docs[i].id),
                                 )
-                              : (url.isEmpty ? null : const Icon(Icons.open_in_new)),
+                              : (url.isEmpty ? null : const Icon(Sf.open_in_new)),
                           onTap: url.isEmpty ? null : () => openUrl(context, url),
                         ),
                       );

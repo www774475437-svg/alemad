@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/ai.dart';
@@ -7,6 +7,7 @@ import '../services/lesson_search.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'transcript_screen.dart';
+import '../ui/sf.dart';
 
 /// «اسأل الدروس»: one question, and the places in the sheikh's recordings
 /// (with the minute) and articles where he spoke about it. The AI widens the
@@ -110,8 +111,8 @@ class _LessonsSearchScreenState extends State<LessonsSearchScreen> {
           onSubmitted: (_) => _go(),
           decoration: InputDecoration(
             hintText: 'مثل: رد الشيخ على محمد الإمام',
-            prefixIcon: const Icon(Icons.search_rounded),
-            suffixIcon: IconButton(onPressed: _go, icon: const Icon(Icons.arrow_back_rounded)),
+            prefixIcon: const Icon(Sf.search_rounded),
+            suffixIcon: IconButton(onPressed: _go, icon: const Icon(Sf.arrow_back_rounded)),
           ),
         ),
         if (Ai.supported)
@@ -134,14 +135,14 @@ class _LessonsSearchScreenState extends State<LessonsSearchScreen> {
           ),
         if (!_busy && hits == null)
           const EmptyState(
-              icon: Icons.search_rounded,
+              icon: Sf.search_rounded,
               text: 'اكتب ما تبحث عنه\nيجد لك الدقيقة التي تكلّم فيها الشيخ، ولو لم يكن في عنوان الدرس'),
         if (_offline)
           const EmptyState(
-              icon: Icons.cloud_off_rounded,
+              icon: Sf.cloud_off_rounded,
               text: 'خدمة البحث غير جاهزة الآن، أو لا يوجد اتصال.\nجرّب بعد قليل.'),
         if (!_busy && hits != null && hits.isEmpty && !_offline)
-          const EmptyState(icon: Icons.search_off_rounded, text: 'لم أجد شيئاً.\nجرّب كلمات أقل أو لفظاً آخر.'),
+          const EmptyState(icon: Sf.search_off_rounded, text: 'لم أجد شيئاً.\nجرّب كلمات أقل أو لفظاً آخر.'),
         if (hits != null && hits.isNotEmpty) ...[
           if ((_answer ?? '').isNotEmpty)
             Card(
@@ -150,7 +151,7 @@ class _LessonsSearchScreenState extends State<LessonsSearchScreen> {
                 padding: const EdgeInsets.all(16),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
-                    Icon(Icons.lightbulb_outline_rounded, color: Pal.accent(context), size: 20),
+                    Icon(Sf.lightbulb_outline_rounded, color: Pal.accent(context), size: 20),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text('من كلام الشيخ في «$_asked»',
@@ -216,20 +217,20 @@ class _LessonsSearchScreenState extends State<LessonsSearchScreen> {
                     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('بدأ التشغيل')));
                   }
                 },
-                icon: const Icon(Icons.play_arrow_rounded),
+                icon: const Icon(Sf.play_arrow_rounded),
                 label: Text(h.at >= 0 ? 'استمع من ${_time(h.at)}' : 'استمع'),
               ),
             if (h.audio)
               TextButton.icon(
                 onPressed: () =>
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => TranscriptScreen(item: _item(h)))),
-                icon: const Icon(Icons.article_outlined),
+                icon: const Icon(Sf.article_outlined),
                 label: const Text('قراءة التفريغ'),
               ),
             if (!h.audio && h.url.startsWith('http'))
               TextButton.icon(
                 onPressed: () => launchUrl(Uri.parse(h.url), mode: LaunchMode.externalApplication),
-                icon: const Icon(Icons.open_in_new_rounded),
+                icon: const Icon(Sf.open_in_new_rounded),
                 label: const Text('المقالة كاملة'),
               ),
           ]),

@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 
 import '../services/home_widgets.dart';
 import '../theme.dart';
+import '../ui/sf.dart';
 
 /// «ويدجت الشاشة الرئيسية»: every widget with a small preview and «أضف».
 class WidgetsScreen extends StatelessWidget {
@@ -9,20 +10,20 @@ class WidgetsScreen extends StatelessWidget {
 
   static const _colors = {
     'prayer': [Color(0xFF070B1E), Color(0xFF1B2A5C), Color(0xFF3A86C8)],
-    'answer': [Color(0xFF2A0C12), Color(0xFF5E1B24), Color(0xFF8C2F39)],
+    'answer': [Color(0xFF4A3220), Color(0xFF6A4220), Color(0xFF8B5A27)],
     'dhikr': [Color(0xFF082E22), Color(0xFF14532D), Color(0xFF2F7A4D)],
     'read': [Color(0xFF3A2A0C), Color(0xFF7A5A22), Color(0xFFC9A54C)],
     'quiz': [Color(0xFF0B1230), Color(0xFF1B2A5C), Color(0xFF3A2E6B)],
-    'tour': [Color(0xFF2A0C12), Color(0xFF5E1B24), Color(0xFF8C2F39)],
+    'tour': [Color(0xFF4A3220), Color(0xFF6A4220), Color(0xFF8B5A27)],
   };
 
   static const _icons = {
-    'prayer': Icons.mosque_outlined,
-    'answer': Icons.article_outlined,
-    'dhikr': Icons.spa_outlined,
-    'read': Icons.auto_stories_outlined,
-    'quiz': Icons.quiz_outlined,
-    'tour': Icons.emoji_events_outlined,
+    'prayer': Sf.mosque_outlined,
+    'answer': Sf.article_outlined,
+    'dhikr': Sf.spa_outlined,
+    'read': Sf.auto_stories_outlined,
+    'quiz': Sf.quiz_outlined,
+    'tour': Sf.emoji_events_outlined,
   };
 
   @override

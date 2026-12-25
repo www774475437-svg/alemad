@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -7,6 +7,7 @@ import '../data/repository.dart';
 import '../services/cloud.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../ui/sf.dart';
 
 /// Posts from the sheikh's Telegram channel, word for word, with search.
 class ChannelScreen extends StatefulWidget {
@@ -27,7 +28,7 @@ class _ChannelScreenState extends State<ChannelScreen> {
       appBar: AppBar(title: Text('من قناة الشيخ (${repo.channel.length})')),
       body: repo.channel.isEmpty
           ? const EmptyState(
-              icon: Icons.campaign_outlined,
+              icon: Sf.campaign_outlined,
               text: 'تظهر هنا منشورات قناة الشيخ على تيليجرام بعد التحديث القادم بإذن الله.')
           : Column(
               children: [
@@ -37,7 +38,7 @@ class _ChannelScreenState extends State<ChannelScreen> {
                     onChanged: (v) => setState(() => _q = v),
                     decoration: InputDecoration(
                       hintText: 'ابحث في منشورات القناة',
-                      prefixIcon: const Icon(Icons.search),
+                      prefixIcon: const Icon(Sf.search),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                       isDense: true,
                     ),
@@ -79,7 +80,7 @@ class _PostCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.campaign_outlined, color: kGold, size: 18),
+                  const Icon(Sf.campaign_outlined, color: kGold, size: 18),
                   const SizedBox(width: 6),
                   Text(friendlyDate(post.date), style: const TextStyle(color: Colors.grey, fontSize: 12)),
                 ],
@@ -119,7 +120,7 @@ class ChannelPostScreen extends StatelessWidget {
         actions: [
           IconButton(
             tooltip: 'نسخ',
-            icon: const Icon(Icons.copy),
+            icon: const Icon(Sf.copy),
             onPressed: () {
               Clipboard.setData(ClipboardData(text: '${post.text}\n\n${post.link}'));
               ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('نُسخ النص')));
@@ -127,7 +128,7 @@ class ChannelPostScreen extends StatelessWidget {
           ),
           IconButton(
             tooltip: 'مشاركة',
-            icon: const Icon(Icons.share),
+            icon: const Icon(Sf.share),
             onPressed: () => Share.share('${post.text}\n\n${post.link}'),
           ),
         ],
@@ -138,14 +139,14 @@ class ChannelPostScreen extends StatelessWidget {
           SelectableText(post.text, style: const TextStyle(fontSize: 18, height: 2)),
           const SizedBox(height: 20),
           OutlinedButton.icon(
-            icon: const Icon(Icons.open_in_new),
+            icon: const Icon(Sf.open_in_new),
             label: const Text('فتح المنشور في تيليجرام'),
             onPressed: () => openUrl(context, post.link),
           ),
           if (cloud.ready && cloud.isAdmin) ...[
             const SizedBox(height: 10),
             FilledButton.tonalIcon(
-              icon: const Icon(Icons.drafts_outlined),
+              icon: const Icon(Sf.drafts_outlined),
               label: const Text('حوّله إلى مسودة جواب'),
               onPressed: () async {
                 final repo = Repository.instance;

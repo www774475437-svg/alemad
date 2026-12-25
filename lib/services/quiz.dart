@@ -4,7 +4,7 @@ import 'dart:math' as math;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/services.dart' show rootBundle;
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'safe_prefs.dart';
 
@@ -14,6 +14,7 @@ import 'day_log.dart';
 import 'profiles.dart';
 import 'progress.dart';
 import 'site_files.dart';
+import '../ui/sf.dart';
 
 /// One category of questions (a button in «الأسئلة»), named by the sheikh.
 class QuizCat {
@@ -228,7 +229,7 @@ class Quiz extends ChangeNotifier {
   static const levelNames = {1: 'مبتدئ', 2: 'متوسط', 3: 'متقدم'};
   static const defaultCats = [
     ('العقيدة', 'i_shield_outlined', 0xFF1F5E3B),
-    ('الطهارة', 'i_water_drop_outlined', 0xFF8C2F39),
+    ('الطهارة', 'i_water_drop_outlined', 0xFF8B5A27),
     ('الصلاة', 'i_mosque_outlined', 0xFF145A32),
     ('الزكاة', 'i_volunteer_activism_outlined', 0xFF8E6B1E),
     ('الصيام', 'i_nightlight_round', 0xFF3B4A8C),
@@ -618,13 +619,13 @@ class Quiz extends ChangeNotifier {
   /// Small rewards, all worked out from the reader's own answers.
   List<(String, IconData)> get badges {
     final out = <(String, IconData)>[];
-    if (marks.isNotEmpty) out.add(('أول جواب', Icons.flag_outlined));
-    if (right >= 20) out.add(('20 جواباً صحيحاً', Icons.military_tech_outlined));
-    if (right >= 100) out.add(('100 جواب صحيح', Icons.emoji_events_outlined));
-    if (streak >= 7) out.add(('أسبوع متواصل', Icons.local_fire_department_outlined));
+    if (marks.isNotEmpty) out.add(('أول جواب', Sf.flag_outlined));
+    if (right >= 20) out.add(('20 جواباً صحيحاً', Sf.military_tech_outlined));
+    if (right >= 100) out.add(('100 جواب صحيح', Sf.emoji_events_outlined));
+    if (streak >= 7) out.add(('أسبوع متواصل', Sf.local_fire_department_outlined));
     for (final c in cats) {
       final n = liveIn(c.id);
-      if (n >= 5 && answeredIn(c.id) == n) out.add(('أتممت ${c.name}', Icons.workspace_premium_outlined));
+      if (n >= 5 && answeredIn(c.id) == n) out.add(('أتممت ${c.name}', Sf.workspace_premium_outlined));
     }
     return out;
   }

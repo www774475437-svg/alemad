@@ -1,5 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 
 import '../data/hijri.dart';
 import '../services/cloud.dart';
@@ -7,6 +7,7 @@ import '../services/members.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'admin_extra.dart' show AskerChatScreen, askerLabel;
+import '../ui/sf.dart';
 
 String _date(DateTime? d) {
   if (d == null) return '—';
@@ -72,14 +73,14 @@ class _MembersTabState extends State<MembersTab> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
                     child: Row(children: [
-                      _Stat('المسجّلون', '${ms.list.length}', Icons.groups, const Color(0xFF4A1620)),
+                      _Stat('المسجّلون', '${ms.list.length}', Sf.groups, const Color(0xFF5C3D22)),
                       const SizedBox(width: 8),
-                      _Stat('جدد اليوم', '${ms.joinedSince(today)}', Icons.person_add, const Color(0xFF2E7D32)),
+                      _Stat('جدد اليوم', '${ms.joinedSince(today)}', Sf.person_add, const Color(0xFF2E7D32)),
                       const SizedBox(width: 8),
-                      _Stat('هذا الأسبوع', '${ms.joinedSince(today.subtract(const Duration(days: 6)))}', Icons.date_range,
+                      _Stat('هذا الأسبوع', '${ms.joinedSince(today.subtract(const Duration(days: 6)))}', Sf.date_range,
                           const Color(0xFF8E6B1E)),
                       const SizedBox(width: 8),
-                      _Stat('نشطون اليوم', '$activeToday', Icons.bolt, const Color(0xFF7A1F1F)),
+                      _Stat('نشطون اليوم', '$activeToday', Sf.bolt, const Color(0xFF7A1F1F)),
                     ]),
                   ),
                   Padding(
@@ -88,7 +89,7 @@ class _MembersTabState extends State<MembersTab> {
                       controller: _q,
                       onChanged: (_) => setState(() {}),
                       decoration: const InputDecoration(
-                        prefixIcon: Icon(Icons.search),
+                        prefixIcon: Icon(Sf.search),
                         hintText: 'ابحث برقم التسجيل أو رقم السائل أو الاسم',
                         border: OutlineInputBorder(),
                         isDense: true,
@@ -107,7 +108,7 @@ class _MembersTabState extends State<MembersTab> {
                       else
                         IconButton(
                           tooltip: 'تحديث الآن',
-                          icon: const Icon(Icons.refresh),
+                          icon: const Icon(Sf.refresh),
                           onPressed: () => ms.load(force: true),
                         ),
                     ]),
@@ -168,7 +169,7 @@ class _MemberTile extends StatelessWidget {
     ];
     return ListTile(
       leading: CircleAvatar(
-        backgroundColor: m.seq <= 3 ? kGold : const Color(0xFF4A1620),
+        backgroundColor: m.seq <= 3 ? kGold : const Color(0xFF5C3D22),
         child: FittedBox(
           child: Padding(
             padding: const EdgeInsets.all(4),
@@ -189,11 +190,11 @@ class _MemberTile extends StatelessWidget {
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         IconButton(
           tooltip: 'راسله',
-          icon: const Icon(Icons.chat_bubble_outline, color: Color(0xFF2E7D32)),
+          icon: const Icon(Sf.chat_bubble_outline, color: Color(0xFF2E7D32)),
           onPressed: () => Navigator.of(context).push(MaterialPageRoute(
               builder: (_) => AskerChatScreen(uid: m.uid, label: askerLabel({'uid': m.uid, 'name': m.name})))),
         ),
-        const Icon(Icons.chevron_left),
+        const Icon(Sf.chevron_left),
       ]),
       onTap: () => openMember(context, m.uid),
     );
@@ -251,14 +252,14 @@ class _MemberScreenState extends State<MemberScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : m == null
-              ? const EmptyState(icon: Icons.person_off_outlined, text: 'لم يُعثر على هذا الشخص')
+              ? const EmptyState(icon: Sf.person_off_outlined, text: 'لم يُعثر على هذا الشخص')
               : ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 40), children: [
                   Container(
                     padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(20),
                       gradient: const LinearGradient(
-                          begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF4A1620), Color(0xFF8C2F39)]),
+                          begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF5C3D22), Color(0xFF8B5A27)]),
                     ),
                     child: Column(children: [
                       CircleAvatar(
@@ -295,16 +296,16 @@ class _MemberScreenState extends State<MemberScreen> {
                       crossAxisSpacing: 8,
                       childAspectRatio: 1.15,
                       children: [
-                        _Box('أيام متتالية', m.n('days'), Icons.local_fire_department, const Color(0xFFB0602A)),
-                        _Box('أجوبة قرأها', m.n('reads'), Icons.menu_book, const Color(0xFF4A1620)),
-                        _Box('قرأ هذا الشهر', m.n('month'), Icons.calendar_month, const Color(0xFF8C2F39)),
-                        _Box('أسئلة صحيحة', m.n('right'), Icons.check_circle, const Color(0xFF2E7D32)),
-                        _Box('أسئلة خاطئة', m.n('wrong'), Icons.cancel, const Color(0xFFC62828)),
-                        _Box('نقاطه', m.n('pts'), Icons.stars, const Color(0xFF8E6B1E)),
-                        _Box('تحديات لعبها', m.n('chPlayed'), Icons.bolt, const Color(0xFF7A1F1F)),
-                        _Box('فاز فيها', m.n('chWins'), Icons.emoji_events, const Color(0xFF9C7A1E)),
-                        _Box('تسجيلات سمعها', m.n('listens'), Icons.headphones, const Color(0xFF3B4A8C)),
-                        _Box('صفحات حفظها', m.n('hifz'), Icons.auto_stories, const Color(0xFF145A32)),
+                        _Box('أيام متتالية', m.n('days'), Sf.local_fire_department, const Color(0xFFB0602A)),
+                        _Box('أجوبة قرأها', m.n('reads'), Sf.menu_book, const Color(0xFF5C3D22)),
+                        _Box('قرأ هذا الشهر', m.n('month'), Sf.calendar_month, const Color(0xFF8B5A27)),
+                        _Box('أسئلة صحيحة', m.n('right'), Sf.check_circle, const Color(0xFF2E7D32)),
+                        _Box('أسئلة خاطئة', m.n('wrong'), Sf.cancel, const Color(0xFFC62828)),
+                        _Box('نقاطه', m.n('pts'), Sf.stars, const Color(0xFF8E6B1E)),
+                        _Box('تحديات لعبها', m.n('chPlayed'), Sf.bolt, const Color(0xFF7A1F1F)),
+                        _Box('فاز فيها', m.n('chWins'), Sf.emoji_events, const Color(0xFF9C7A1E)),
+                        _Box('تسجيلات سمعها', m.n('listens'), Sf.headphones, const Color(0xFF3B4A8C)),
+                        _Box('صفحات حفظها', m.n('hifz'), Sf.auto_stories, const Color(0xFF145A32)),
                       ],
                     ),
                     const SizedBox(height: 14),
@@ -316,7 +317,7 @@ class _MemberScreenState extends State<MemberScreen> {
                     else
                       Wrap(spacing: 6, runSpacing: 6, children: [
                         for (final b in m.badges)
-                          Chip(avatar: const Icon(Icons.military_tech, color: kGold, size: 18), label: Text(b)),
+                          Chip(avatar: const Icon(Sf.military_tech, color: kGold, size: 18), label: Text(b)),
                       ]),
                     const SizedBox(height: 10),
                     const Text('تصل بياناته من جهازه مرة كل 6 ساعات.', style: TextStyle(color: Colors.grey, fontSize: 12)),

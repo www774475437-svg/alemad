@@ -1,12 +1,13 @@
 name: alemad
 description: "تطبيق سلمان العماد — فتاوى ومقالات وكتب الشيخ سلمان بن صالح العماد"
 publish_to: 'none'
-version: 1.8.0+10
+version: 1.9.0+16
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
 
 dependencies:
+  cupertino_icons: ^1.0.8
   flutter:
     sdk: flutter
   flutter_localizations:
@@ -24,12 +25,14 @@ dependencies:
   timezone: ^0.10.0
   qr_flutter: ^4.1.0
   path_provider: ^2.1.4
+  archive: ^4.0.0
   pdfrx: ^2.0.0
   firebase_core: ^4.0.0
   firebase_auth: ^6.0.0
   google_sign_in: ^7.0.0
   cloud_firestore: ^6.0.0
   firebase_database: ^12.0.0
+  firebase_messaging: ^16.0.0
   firebase_app_check: any
   firebase_ai: any
   workmanager: ^0.10.0
@@ -56,6 +59,8 @@ flutter:
   assets:
     - assets/data/
     - assets/icon/
+    - assets/sym/
+    - assets/images/
   fonts:
     - family: Amiri
       fonts:

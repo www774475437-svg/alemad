@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 
 import '../data/models.dart';
 import '../data/repository.dart';
@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import 'chapter_screen.dart';
 import 'trusted_screens.dart';
+import '../ui/sf.dart';
 
 /// Common topics shown in «الفهرس» (tap to search).
 const kIndexTopics = [
@@ -164,7 +165,7 @@ class _SearchTabState extends State<SearchTab> {
         actions: [
           TextButton.icon(
             onPressed: _openIndex,
-            icon: const Icon(Icons.list_alt, color: kGold),
+            icon: const Icon(Sf.list_alt, color: kGold),
             label: const Text('الفهرس', style: TextStyle(color: kGold)),
           ),
         ],
@@ -185,13 +186,13 @@ class _SearchTabState extends State<SearchTab> {
               },
               decoration: InputDecoration(
                 hintText: 'اكتب سؤالك أو المسألة… مثل: هل يجوز النمص',
-                prefixIcon: const Icon(Icons.search),
+                prefixIcon: const Icon(Sf.search),
                 suffixIcon: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (_query.isNotEmpty)
                       IconButton(
-                        icon: const Icon(Icons.close),
+                        icon: const Icon(Sf.close),
                         onPressed: () => setState(() {
                           _controller.clear();
                           _query = '';
@@ -199,7 +200,7 @@ class _SearchTabState extends State<SearchTab> {
                       ),
                     IconButton(
                       tooltip: 'بحث صوتي',
-                      icon: Icon(_listening ? Icons.mic : Icons.mic_none, color: _listening ? Colors.red : null),
+                      icon: Icon(_listening ? Sf.mic : Sf.mic_none, color: _listening ? Colors.red : null),
                       onPressed: _voice,
                     ),
                   ],
@@ -215,7 +216,7 @@ class _SearchTabState extends State<SearchTab> {
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(
                     backgroundColor: const Color(0xFF2E7D32), foregroundColor: Colors.white),
-                icon: const Icon(Icons.manage_search),
+                icon: const Icon(Sf.manage_search),
                 label: const Text('بحث الفتاوى من كتب الثقات بالذكاء الاصطناعي'),
                 onPressed: () => Navigator.of(context)
                     .push(MaterialPageRoute(builder: (_) => TrustedFatwaScreen(initial: _query.trim()))),
@@ -249,7 +250,7 @@ class _SearchTabState extends State<SearchTab> {
                       ),
                     ),
                   FilterChip(
-                    avatar: const Icon(Icons.lightbulb, size: 16),
+                    avatar: const Icon(Sf.lightbulb, size: 16),
                     label: const Text('بحث بالمعنى'),
                     selected: _byMeaning,
                     onSelected: (v) => setState(() => _byMeaning = v),
@@ -262,7 +263,7 @@ class _SearchTabState extends State<SearchTab> {
                 ? _EmptySearch(onPick: _search, onIndex: _openIndex)
                 : rows.isEmpty
                     ? const EmptyState(
-                        icon: Icons.search_off,
+                        icon: Sf.search_off,
                         text: 'لا توجد نتائج. جرّب كلمة أخرى، أو فعّل «بحث بالمعنى»، أو أرسل سؤالك من «اسأل الشيخ».')
                     : ListView.builder(
                         itemCount: rows.length,
@@ -311,7 +312,7 @@ class _Suggestions extends StatelessWidget {
             Padding(
               padding: const EdgeInsetsDirectional.only(end: 6),
               child: ActionChip(
-                avatar: const Icon(Icons.north_west, size: 16),
+                avatar: const Icon(Sf.north_west, size: 16),
                 label: Text(w),
                 onPressed: () => onPick(w),
               ),
@@ -352,7 +353,7 @@ class _EmptySearch extends StatelessWidget {
                     onTap: () => onPick(repo.recentSearches[i]),
                     trailing: IconButton(
                       tooltip: 'حذف',
-                      icon: const Icon(Icons.close, size: 20),
+                      icon: const Icon(Sf.close, size: 20),
                       onPressed: () => repo.removeRecentSearch(repo.recentSearches[i]),
                     ),
                   ),
@@ -363,12 +364,12 @@ class _EmptySearch extends StatelessWidget {
           ],
           OutlinedButton.icon(
             onPressed: onIndex,
-            icon: const Icon(Icons.list_alt),
+            icon: const Icon(Sf.list_alt),
             label: const Text('افتح الفهرس: الأبواب والمسائل الشائعة'),
           ),
           const SizedBox(height: 24),
           const EmptyState(
-            icon: Icons.manage_search,
+            icon: Sf.manage_search,
             text: 'ابحث في جميع أجوبة الشيخ ومقالاته.\nالبحث لا يتأثر بالتشكيل ولا بالهمزات.',
           ),
         ],

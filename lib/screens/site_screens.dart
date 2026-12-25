@@ -1,5 +1,14 @@
+import 'dart:convert';
+
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
+import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../config.dart';
+import '../services/safe_prefs.dart';
 
 import '../data/models.dart';
 import '../data/repository.dart';
@@ -8,9 +17,12 @@ import '../services/books_store.dart';
 import '../services/site_data.dart';
 import '../theme.dart';
 import 'lessons_search_screen.dart';
+import 'transcript_screen.dart';
 import '../widgets/common.dart';
 import '../widgets/source_book.dart' show openBook;
 import 'audio_library.dart';
+import '../ui/kit.dart' hide kTones;
+import '../ui/sf.dart';
 
 const _by = 'الشيخ سلمان بن صالح العماد';
 
@@ -30,6 +42,126 @@ void playTracks(BuildContext context, SiteList list, List<SiteTrack> tracks, int
 String _size(int bytes) =>
     bytes >= 1024 * 1024 ? '${(bytes / 1024 / 1024).toStringAsFixed(1)} م.ب' : '${(bytes / 1024).round()} ك.ب';
 
+/// How many recordings of each list were heard to the end, kept beside the lists so their rows show it at once.
+class SeriesProgress extends ChangeNotifier {
+  SeriesProgress._();
+  static final SeriesProgress I = SeriesProgress._();
+  Map<String, int> _done = {};
+  bool _read = false;
+
+  int of(String key) {
+    if (!_read) {
+      _read = true;
+      SharedPreferences.getInstance().then((p) {
+        try {
+          final m = jsonDecode(p.safeString('series_done') ?? '{}') as Map;
+          _done = {for (final e in m.entries) '${e.key}': (e.value as num).toInt(), ..._done};
+          notifyListeners();
+        } catch (_) {}
+      });
+    }
+    return _done[key] ?? 0;
+  }
+
+  Future<void> put(String key, int n) async {
+    if (_done[key] == n || (n == 0 && !_done.containsKey(key))) return;
+    _done[key] = n;
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setString('series_done', jsonEncode(_done));
+  }
+}
+
+/// The sign of a field of knowledge.
+IconData fieldIcon(String f) => f.contains('عقيدة') || f.contains('توحيد')
+    ? CupertinoIcons.shield_lefthalf_fill
+    : f.contains('تجويد') || f.contains('قرآن') || f.contains('تلاو')
+        ? CupertinoIcons.book_fill
+        : f.contains('فقه')
+            ? CupertinoIcons.compass_fill
+            : f.contains('حديث')
+                ? CupertinoIcons.quote_bubble_fill
+                : f.contains('سيرة')
+                    ? CupertinoIcons.moon_fill
+                    : f.contains('نحو') || f.contains('بلاغة')
+                        ? CupertinoIcons.pencil_outline
+                        : f.contains('آداب')
+                            ? CupertinoIcons.heart_fill
+                            : f.contains('زهد')
+                                ? CupertinoIcons.drop_fill
+                                : f.contains('تراجم')
+                                    ? CupertinoIcons.person_crop_circle_fill
+                                    : f.contains('رد')
+                                        ? CupertinoIcons.shield_fill
+                                        : CupertinoIcons.mic_fill;
+
+/// The tile of a series: the sign of its field, and round it a line of how much was heard.
+class SeriesMark extends StatelessWidget {
+  final IconData icon;
+  final double size, part;
+  const SeriesMark(this.icon, {super.key, this.size = 50, this.part = 0});
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: size,
+        height: size,
+        child: Stack(alignment: Alignment.center, children: [
+          if (part > 0)
+            SizedBox.expand(
+                child: CircularProgressIndicator(
+                    value: part, strokeWidth: size * .055, strokeCap: StrokeCap.round, color: accentOf(context), backgroundColor: accentOf(context).withValues(alpha: .14))),
+          Container(
+            width: size * (part > 0 ? .80 : 1),
+            height: size * (part > 0 ? .80 : 1),
+            decoration: part > 0
+                ? BoxDecoration(shape: BoxShape.circle, gradient: toneGrad(context, alpha: isDark(context) ? .20 : .11))
+                : BoxDecoration(borderRadius: BorderRadius.circular(size * .3), gradient: toneGrad(context, alpha: isDark(context) ? .20 : .11)),
+            child: Icon(icon, size: size * .42, color: accentOf(context)),
+          ),
+        ]),
+      );
+}
+
+/// A series as a row: its name, how many lessons, and what was heard of it.
+class SeriesRow extends StatelessWidget {
+  final SiteList list;
+  final IconData icon;
+  final bool lessons;
+  const SeriesRow({super.key, required this.list, required this.icon, this.lessons = true});
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: SeriesProgress.I,
+        builder: (context, _) {
+          final done = SeriesProgress.I.of(list.key);
+          return InkWell(
+            onTap: () {
+              HapticFeedback.selectionClick();
+              pushPage<void>(context, TrackListScreen(list: list, icon: icon));
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              child: Row(children: [
+                SeriesMark(icon, part: list.count == 0 ? 0 : (done / list.count).clamp(0.0, 1.0)),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(list.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontFamily: kUiFont, fontSize: 16, fontWeight: FontWeight.w700, height: 1.45, color: inkOf(context))),
+                    const SizedBox(height: 1),
+                    Text(
+                        [lessons ? '${list.count} درساً' : '${list.count} تسجيلاً', if (done > 0) done >= list.count ? 'أتممتها' : 'سمعت $done'].join(' · '),
+                        style: TextStyle(fontFamily: kUiFont, fontSize: 13, color: mutedOf(context))),
+                  ]),
+                ),
+                const SizedBox(width: 6),
+                Icon(CupertinoIcons.chevron_left, size: 15, color: mutedOf(context).withValues(alpha: .5)),
+              ]),
+            ),
+          );
+        },
+      );
+}
+
 /// One list of recordings (a section, or a lesson series): read when opened,
 /// with a search box, what was heard of it, and «download all».
 class TrackListScreen extends StatefulWidget {
@@ -37,7 +169,8 @@ class TrackListScreen extends StatefulWidget {
 
   /// Opens playing this recording (a shared moment), from [startSecond].
   final int? startId, startSecond;
-  const TrackListScreen({super.key, required this.list, this.startId, this.startSecond});
+  final IconData icon;
+  const TrackListScreen({super.key, required this.list, this.startId, this.startSecond, this.icon = CupertinoIcons.mic_fill});
 
   @override
   State<TrackListScreen> createState() => _TrackListScreenState();
@@ -66,8 +199,16 @@ class _TrackListScreenState extends State<TrackListScreen> {
 
   void _refreshHeard() {
     AudioCenter.instance.heard().then((h) {
-      if (mounted && h.length != _heard.length) setState(() => _heard = {...h});
+      if (!mounted) return;
+      setState(() => _heard = {...h});
+      _count();
     });
+  }
+
+  void _count() {
+    final all = _all;
+    if (all == null || all.isEmpty) return;
+    SeriesProgress.I.put(widget.list.key, all.where((t) => _heard.contains(_item(widget.list, t).key)).length);
   }
 
   Future<void> _load() async {
@@ -78,6 +219,7 @@ class _TrackListScreenState extends State<TrackListScreen> {
       _all = list;
       _heard = {...heard};
     });
+    _count();
     final id = widget.startId;
     if (id != null) {
       final at = list.indexWhere((t) => t.id == id);
@@ -103,8 +245,7 @@ class _TrackListScreenState extends State<TrackListScreen> {
     }
     if (!mounted) return;
     setState(() => _dlDone = -1);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(failed == 0 ? 'نُزّلت السلسلة، وتُسمع الآن بلا إنترنت' : 'تعذّر تنزيل $failed، أعد المحاولة لاحقاً')));
+    toast(context, failed == 0 ? 'نُزّلت السلسلة، وتُسمع الآن بلا إنترنت' : 'تعذّر تنزيل $failed، أعد المحاولة لاحقاً', bad: failed > 0);
   }
 
   @override
@@ -117,212 +258,190 @@ class _TrackListScreenState extends State<TrackListScreen> {
             ? all
             : all.where((t) => SiteData.norm(t.title).contains(q)).toList();
     final done = all == null ? 0 : all.where((t) => _heard.contains(_item(widget.list, t).key)).length;
+    final cur = AudioCenter.instance.current?.url;
+    final playing = AudioCenter.instance.playing;
+    // where to go on: what plays now, or the first one not heard yet
+    var go = all == null ? -1 : all.indexWhere((t) => !_heard.contains(_item(widget.list, t).key));
+    if (go < 0) go = 0;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.list.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      appBar: AppBar(actions: [
+        if (!kIsWeb && all != null && all.isNotEmpty)
+          TopAction(_dlDone >= 0 ? CupertinoIcons.stop_fill : CupertinoIcons.cloud_download,
+              tip: _dlDone >= 0 ? 'إيقاف التنزيل' : 'تنزيل الكل', onTap: () => _dlDone >= 0 ? _stop = true : _downloadAll(all)),
+      ]),
       body: all == null
           ? const Center(child: CircularProgressIndicator())
           : all.isEmpty
               ? Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                   const EmptyState(
-                      icon: Icons.wifi_off_rounded, text: 'تعذّر تحميل القائمة.\nتأكد من اتصالك بالإنترنت ثم أعد المحاولة.'),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                      onPressed: () {
-                        setState(() => _all = null);
-                        _load();
-                      },
-                      child: const Text('إعادة المحاولة')),
+                      icon: Sf.wifi_off_rounded, text: 'تعذّر تحميل القائمة.\nتأكد من اتصالك بالإنترنت ثم أعد المحاولة.'),
+                  SizedBox(
+                      width: 190,
+                      child: SoftButton(
+                          label: 'أعد المحاولة',
+                          soft: true,
+                          height: 48,
+                          onTap: () {
+                            setState(() => _all = null);
+                            _load();
+                          })),
                 ])
-              : Column(children: [
-                  // What was heard of this list.
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
-                    child: Row(children: [
-                      Expanded(
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(6),
-                          child: LinearProgressIndicator(
-                              value: all.isEmpty ? 0 : done / all.length,
-                              minHeight: 8,
-                              color: kGold,
-                              backgroundColor: kGold.withValues(alpha: .18)),
+              : CustomScrollView(slivers: [
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+                      child: Row(children: [
+                        SeriesMark(widget.icon, size: 78, part: done / all.length),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(widget.list.name,
+                                style: TextStyle(fontFamily: kUiFont, fontSize: 20, fontWeight: FontWeight.w800, height: 1.45, color: inkOf(context))),
+                            const SizedBox(height: 3),
+                            Text(_by, style: TextStyle(fontFamily: kUiFont, fontSize: 13.5, fontWeight: FontWeight.w600, color: accentOf(context))),
+                            const SizedBox(height: 3),
+                            Text(done > 0 ? 'سمعت $done من ${all.length}' : '${all.length} تسجيلاً',
+                                style: TextStyle(fontFamily: kUiFont, fontSize: 13, color: mutedOf(context))),
+                          ]),
                         ),
-                      ),
-                      const SizedBox(width: 10),
-                      Text('سمعت $done من ${all.length}', style: TextStyle(color: Pal.muted(context), fontSize: 13)),
-                    ]),
+                      ]),
+                    ),
                   ),
-                  if (all.length > 8)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-                      child: TextField(
-                        onChanged: (v) => setState(() => _q = v),
-                        decoration: InputDecoration(
-                          hintText: 'ابحث في ${all.length} تسجيلاً',
-                          prefixIcon: const Icon(Icons.search),
-                          isDense: true,
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
-                        ),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 18, 16, 4),
+                      child: SoftButton(
+                        label: done > 0 && done < all.length ? 'تابع الاستماع' : 'استمع من البداية',
+                        icon: CupertinoIcons.play_fill,
+                        onTap: () => playTracks(context, widget.list, all, go),
                       ),
                     ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-                    child: Row(children: [
-                      Expanded(
-                        child: FilledButton.icon(
-                          icon: const Icon(Icons.play_arrow_rounded),
-                          label: Text('تشغيل الكل (${list.length})'),
-                          onPressed: list.isEmpty ? null : () => playTracks(context, widget.list, list, 0),
-                        ),
+                  ),
+                  if (_dlDone >= 0)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(22, 12, 22, 0),
+                        child: Row(children: [
+                          Expanded(child: ProgressLine(_dlTotal == 0 ? 0 : _dlDone / _dlTotal)),
+                          const SizedBox(width: 12),
+                          Text('ينزل $_dlDone من $_dlTotal', style: TextStyle(fontFamily: kUiFont, fontSize: 12.5, color: mutedOf(context))),
+                        ]),
                       ),
-                      if (!kIsWeb) ...[
-                        const SizedBox(width: 8),
-                        _dlDone >= 0
-                            ? OutlinedButton.icon(
-                                icon: const SizedBox(
-                                    width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-                                label: Text('$_dlDone/$_dlTotal · إيقاف'),
-                                onPressed: () => _stop = true,
-                              )
-                            : OutlinedButton.icon(
-                                icon: const Icon(Icons.download_rounded),
-                                label: const Text('تنزيل الكل'),
-                                onPressed: () => _downloadAll(all),
-                              ),
-                      ],
-                    ]),
-                  ),
-                  Expanded(
-                    child: list.isEmpty
-                        ? const EmptyState(icon: Icons.headphones_outlined, text: 'لا نتائج')
-                        : ListView.builder(
-                            padding: const EdgeInsets.fromLTRB(12, 10, 12, 120),
-                            itemCount: list.length,
-                            itemBuilder: (context, i) {
-                              final key = _item(widget.list, list[i]).key;
-                              final heard = _heard.contains(key);
-                              return Card(
-                                margin: const EdgeInsets.only(bottom: 8),
-                                child: ListTile(
-                                  leading: CircleAvatar(
-                                    backgroundColor: heard ? const Color(0xFF2E7D32) : kGold.withValues(alpha: .18),
-                                    child: heard
-                                        ? const Icon(Icons.check, color: Colors.white, size: 20)
-                                        : Text('${i + 1}',
-                                            style: const TextStyle(
-                                                color: kGoldChip, fontWeight: FontWeight.bold, fontSize: 13)),
-                                  ),
-                                  title: Text(list[i].title,
-                                      maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(height: 1.5)),
-                                  subtitle: heard ? const Text('تمّ الاستماع') : null,
-                                  trailing: IconButton(
-                                    tooltip: heard ? 'إزالة علامة «تمّ»' : 'علّمه «تمّ»',
-                                    icon: Icon(heard ? Icons.check_circle : Icons.check_circle_outline,
-                                        color: heard ? const Color(0xFF2E7D32) : null),
-                                    onPressed: () async {
-                                      await AudioCenter.instance.setHeard(key, !heard);
-                                      _refreshHeard();
-                                    },
-                                  ),
-                                  onTap: () => playTracks(context, widget.list, list, i),
-                                ),
-                              );
+                    ),
+                  if (all.length > 8)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                        child: SearchPill(
+                            controller: _ctl, autofocus: false, hint: 'ابحث في ${all.length} تسجيلاً', onChanged: (v) => setState(() => _q = v)),
+                      ),
+                    ),
+                  const SliverToBoxAdapter(child: SizedBox(height: 14)),
+                  if (list.isEmpty)
+                    const SliverToBoxAdapter(child: EmptyState(icon: Sf.headphones_outlined, text: 'لا نتائج'))
+                  else
+                    SliverList.builder(
+                      itemCount: list.length,
+                      itemBuilder: (context, i) {
+                        final t = list[i];
+                        final key = _item(widget.list, t).key;
+                        final heard = _heard.contains(key);
+                        final on = cur == t.url;
+                        return ListCell(
+                          first: i == 0,
+                          last: i == list.length - 1,
+                          indent: 64,
+                          child: InkWell(
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              on ? AudioCenter.instance.toggle() : playTracks(context, widget.list, list, i);
                             },
+                            child: Padding(
+                              padding: const EdgeInsetsDirectional.fromSTEB(14, 11, 4, 11),
+                              child: Row(children: [
+                                Container(
+                                  width: 38,
+                                  height: 38,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                      shape: BoxShape.circle, gradient: toneGrad(context, alpha: on ? 1 : (isDark(context) ? .18 : .10))),
+                                  child: on
+                                      ? Icon(playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill,
+                                          size: 17, color: isDark(context) ? Colors.black : Colors.white)
+                                      : heard
+                                          ? Icon(CupertinoIcons.checkmark_alt, size: 18, color: accentOf(context))
+                                          : Text('${i + 1}',
+                                              textScaler: TextScaler.noScaling,
+                                              style: TextStyle(fontFamily: kUiFont, fontSize: 13, fontWeight: FontWeight.w700, color: accentOf(context))),
+                                ),
+                                const SizedBox(width: 13),
+                                Expanded(
+                                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                    Text(t.title,
+                                        maxLines: 3,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                            fontFamily: kUiFont,
+                                            fontSize: 15.5,
+                                            height: 1.45,
+                                            fontWeight: on ? FontWeight.w800 : FontWeight.w600,
+                                            color: on ? accentOf(context) : inkOf(context).withValues(alpha: heard ? .6 : 1))),
+                                    if (heard) Text('سمعته', style: TextStyle(fontFamily: kUiFont, fontSize: 12, color: mutedOf(context))),
+                                  ]),
+                                ),
+                                Builder(
+                                  builder: (b) => IconButton(
+                                    style: IconButton.styleFrom(backgroundColor: Colors.transparent),
+                                    icon: Icon(CupertinoIcons.ellipsis, size: 19, color: mutedOf(context)),
+                                    onPressed: () => _menu(b, list, i, heard),
+                                  ),
+                                ),
+                              ]),
+                            ),
                           ),
-                  ),
+                        );
+                      },
+                    ),
+                  SliverToBoxAdapter(child: SizedBox(height: MediaQuery.paddingOf(context).bottom + 32)),
                 ]),
     );
   }
-}
 
-/// A list you browse in place: press it and its recordings open under it,
-/// press one and it plays. No page in between.
-class SiteListCard extends StatefulWidget {
-  final SiteList list;
-  final IconData icon;
-  const SiteListCard({super.key, required this.list, required this.icon});
+  final _ctl = TextEditingController();
 
-  @override
-  State<SiteListCard> createState() => SiteListCardState();
-}
-
-class SiteListCardState extends State<SiteListCard> {
-  static const _first = 25;
-  bool _open = false;
-  List<SiteTrack>? _tracks;
-
-  void _toggle() {
-    setState(() => _open = !_open);
-    if (_open && _tracks == null) {
-      SiteData.instance.tracks(widget.list.key).then((t) {
-        if (mounted) setState(() => _tracks = t);
-      });
+  Future<void> _menu(BuildContext from, List<SiteTrack> list, int i, bool heard) async {
+    final it = _item(widget.list, list[i]);
+    final a = AudioCenter.instance;
+    final have = !kIsWeb && await a.isDownloaded(it);
+    if (!from.mounted) return;
+    final v = await showGlassMenuFrom<String>(from, [
+      const MenuItem('play', 'استمع', CupertinoIcons.play_fill),
+      MenuItem('heard', heard ? 'لم أسمعه بعد' : 'علّمه مسموعًا', heard ? CupertinoIcons.circle : CupertinoIcons.checkmark_circle),
+      if (!kIsWeb) MenuItem('down', have ? 'احذف التنزيل' : 'نزّله', have ? CupertinoIcons.trash : CupertinoIcons.cloud_download),
+      const MenuItem('text', 'قراءة التفريغ', CupertinoIcons.doc_text),
+      const MenuItem('share', 'مشاركة', CupertinoIcons.share),
+    ]);
+    if (!mounted || v == null) return;
+    switch (v) {
+      case 'play':
+        playTracks(context, widget.list, list, i);
+      case 'heard':
+        await a.setHeard(it.key, !heard);
+        _refreshHeard();
+      case 'down':
+        if (have) {
+          await a.removeDownload(it);
+          if (mounted) toast(context, 'حُذف التنزيل');
+        } else {
+          toast(context, 'بدأ التنزيل');
+          final err = await a.download(it);
+          if (mounted) toast(context, err ?? 'نُزّل، تسمعه الآن بلا إنترنت', bad: err != null);
+        }
+      case 'text':
+        pushPage<void>(context, TranscriptScreen(item: it));
+      case 'share':
+        Share.share('${it.title}\n$_by\n${AppConfig.siteUrl}#/p/${it.ref}/0');
     }
-  }
-
-  void _whole() =>
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => TrackListScreen(list: widget.list)));
-
-  @override
-  Widget build(BuildContext context) {
-    final list = widget.list, t = _tracks;
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      clipBehavior: Clip.antiAlias,
-      child: Column(children: [
-        ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          leading: CircleAvatar(
-              radius: 24, backgroundColor: kGold.withValues(alpha: .18), child: Icon(widget.icon, color: kGoldChip)),
-          title: Text(list.name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontFamily: kUiFont, fontWeight: FontWeight.bold, fontSize: 15.5, height: 1.5)),
-          subtitle: Text(widget.icon == Icons.school_rounded ? '${list.count} درساً' : '${list.count} تسجيلاً'),
-          trailing: Icon(_open ? Icons.expand_less : Icons.expand_more),
-          onTap: _toggle,
-        ),
-        if (_open && t == null)
-          const Padding(padding: EdgeInsets.all(18), child: Center(child: CircularProgressIndicator())),
-        if (_open && t != null && t.isEmpty)
-          const Padding(padding: EdgeInsets.all(16), child: Text('تعذّر التحميل، تأكد من الإنترنت ثم أعد المحاولة.')),
-        if (_open && t != null && t.isNotEmpty) ...[
-          const Divider(height: 1),
-          for (var i = 0; i < t.length && i < _first; i++)
-            ListTile(
-              dense: true,
-              leading: CircleAvatar(
-                  radius: 14,
-                  backgroundColor: kGold.withValues(alpha: .15),
-                  child: Text('${i + 1}', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold))),
-              title: Text(t[i].title,
-                  maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14.5, height: 1.5)),
-              trailing: const Icon(Icons.play_circle_outline_rounded),
-              onTap: () => playTracks(context, list, t, i),
-            ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-            child: Row(children: [
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: () => playTracks(context, list, t, 0),
-                  icon: const Icon(Icons.play_arrow_rounded),
-                  label: const Text('تشغيل الكل'),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _whole,
-                  icon: const Icon(Icons.list_rounded),
-                  label: Text(t.length > _first ? 'الكل (${t.length})' : 'بحث وتنزيل'),
-                ),
-              ),
-            ]),
-          ),
-        ],
-      ]),
-    );
   }
 }
 
@@ -375,13 +494,13 @@ class _EverythingSearchScreenState extends State<EverythingSearchScreen> {
         ),
       ),
       body: q.length < 2
-          ? const EmptyState(icon: Icons.search, text: 'اكتب كلمة أو أكثر\nيبحث في عناوين الصوتيات والدروس، وفي الكتب، وفي المقالات والأجوبة')
+          ? const EmptyState(icon: Sf.search, text: 'اكتب كلمة أو أكثر\nيبحث في عناوين الصوتيات والدروس، وفي الكتب، وفي المقالات والأجوبة')
           : ListView(padding: const EdgeInsets.fromLTRB(12, 0, 12, 120), children: [
               if (!_ready) const Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator()),
               Card(
                 margin: const EdgeInsets.only(top: 8, bottom: 2),
                 child: ListTile(
-                  leading: const Icon(Icons.lightbulb_outline_rounded, color: kGoldChip),
+                  leading: const Icon(Sf.lightbulb_outline_rounded, color: kGoldChip),
                   title: Text('ابحث داخل الدروس عن «$q»', maxLines: 1, overflow: TextOverflow.ellipsis),
                   subtitle: const Text('يجد الدقيقة التي ورد فيها الكلام'),
                   onTap: () => Navigator.of(context)
@@ -394,7 +513,7 @@ class _EverythingSearchScreenState extends State<EverythingSearchScreen> {
                   margin: const EdgeInsets.only(bottom: 6),
                   child: ListTile(
                     dense: true,
-                    leading: const Icon(Icons.play_circle_outline, color: kGoldChip),
+                    leading: const Icon(Sf.play_circle_outline, color: kGoldChip),
                     title: Text(h.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, height: 1.5)),
                     subtitle: Text(h.list.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                     onTap: () async {
@@ -410,7 +529,7 @@ class _EverythingSearchScreenState extends State<EverythingSearchScreen> {
                   margin: const EdgeInsets.only(bottom: 6),
                   child: ListTile(
                     dense: true,
-                    leading: const Icon(Icons.menu_book_rounded, color: kGoldChip),
+                    leading: const Icon(Sf.menu_book_rounded, color: kGoldChip),
                     title: Text(b.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, height: 1.5)),
                     onTap: () => openBook(context, b),
                   ),
@@ -421,13 +540,13 @@ class _EverythingSearchScreenState extends State<EverythingSearchScreen> {
                   margin: const EdgeInsets.only(bottom: 6),
                   child: ListTile(
                     dense: true,
-                    leading: const Icon(Icons.article_outlined, color: kGoldChip),
+                    leading: const Icon(Sf.article_outlined, color: kGoldChip),
                     title: Text(f.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, height: 1.5)),
                     onTap: () => openFatwa(context, f),
                   ),
                 ),
               if (_ready && hits.isEmpty && books.isEmpty && texts.isEmpty)
-                const Padding(padding: EdgeInsets.only(top: 60), child: EmptyState(icon: Icons.search_off, text: 'لا نتائج')),
+                const Padding(padding: EdgeInsets.only(top: 60), child: EmptyState(icon: Sf.search_off, text: 'لا نتائج')),
             ]),
     );
   }
@@ -500,7 +619,7 @@ class _StorageScreenState extends State<StorageScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('المساحة')),
       body: kIsWeb
-          ? const EmptyState(icon: Icons.sd_storage_outlined, text: 'التنزيل للاستماع بلا إنترنت في تطبيق الجوال.\nفي الموقع لا يُحفظ شيء على جهازك.')
+          ? const EmptyState(icon: Sf.sd_storage_outlined, text: 'التنزيل للاستماع بلا إنترنت في تطبيق الجوال.\nفي الموقع لا يُحفظ شيء على جهازك.')
           : audio == null
               ? const Center(child: CircularProgressIndicator())
               : ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 120), children: [
@@ -515,7 +634,7 @@ class _StorageScreenState extends State<StorageScreen> {
                         if (total > 0) ...[
                           const SizedBox(height: 10),
                           OutlinedButton.icon(
-                              icon: const Icon(Icons.delete_sweep_outlined), label: const Text('حذف الكل'), onPressed: _clear),
+                              icon: const Icon(Sf.delete_sweep_outlined), label: const Text('حذف الكل'), onPressed: _clear),
                         ],
                       ]),
                     ),
@@ -524,7 +643,7 @@ class _StorageScreenState extends State<StorageScreen> {
                     const Padding(
                       padding: EdgeInsets.only(top: 50),
                       child: EmptyState(
-                          icon: Icons.sd_storage_outlined,
+                          icon: Sf.sd_storage_outlined,
                           text: 'لم تنزّل شيئاً بعد.\nالتطبيق لا يحفظ على هاتفك إلا ما تنزّله أنت.'),
                     ),
                   if (audio.isNotEmpty)
@@ -535,12 +654,12 @@ class _StorageScreenState extends State<StorageScreen> {
                     Card(
                       margin: const EdgeInsets.only(bottom: 6),
                       child: ListTile(
-                        leading: const Icon(Icons.headphones_rounded, color: kGoldChip),
+                        leading: const Icon(Sf.headphones_rounded, color: kGoldChip),
                         title: Text(a.$2, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(height: 1.5)),
                         subtitle: Text(_size(a.$3)),
                         trailing: IconButton(
                           tooltip: 'حذف',
-                          icon: const Icon(Icons.delete_outline),
+                          icon: const Icon(Sf.delete_outline),
                           onPressed: () async {
                             await AudioCenter.instance.removeDownloadKey(a.$1);
                             _load();
@@ -556,12 +675,12 @@ class _StorageScreenState extends State<StorageScreen> {
                     Card(
                       margin: const EdgeInsets.only(bottom: 6),
                       child: ListTile(
-                        leading: const Icon(Icons.menu_book_rounded, color: kGoldChip),
+                        leading: const Icon(Sf.menu_book_rounded, color: kGoldChip),
                         title: Text(_bookTitle(b.$1), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(height: 1.5)),
                         subtitle: Text(_size(b.$2)),
                         trailing: IconButton(
                           tooltip: 'حذف',
-                          icon: const Icon(Icons.delete_outline),
+                          icon: const Icon(Sf.delete_outline),
                           onPressed: () async {
                             await BooksStore.deleteId(b.$1);
                             _load();
@@ -598,22 +717,32 @@ class _ContinueListeningCardState extends State<ContinueListeningCard> {
     final l = _last;
     if (l == null) return const SizedBox.shrink();
     final at = PlayerSheet.fmt(Duration(seconds: l.$2));
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-      child: Card(
-        margin: EdgeInsets.zero,
-        child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          leading: const CircleAvatar(backgroundColor: kGold, child: Icon(Icons.play_arrow_rounded, color: Colors.black)),
-          title: const Text('أكمل الاستماع', style: TextStyle(fontFamily: kUiFont, fontWeight: FontWeight.bold)),
-          subtitle: Text('${l.$1.title}\nتوقفت عند $at', maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(height: 1.5)),
-          isThreeLine: true,
-          onTap: () {
-            AudioCenter.instance.play(l.$1);
-            PlayerSheet.open(context);
-          },
+    return Sheet(
+      margin: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+      padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
+      onTap: () {
+        AudioCenter.instance.play(l.$1);
+        PlayerSheet.open(context);
+      },
+      child: Row(children: [
+        Container(
+          width: 46,
+          height: 46,
+          decoration: BoxDecoration(shape: BoxShape.circle, gradient: toneGrad(context)),
+          child: Icon(CupertinoIcons.play_fill, size: 20, color: isDark(context) ? Colors.black : Colors.white),
         ),
-      ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('أكمل الاستماع', style: TextStyle(fontFamily: kUiFont, fontSize: 12.8, fontWeight: FontWeight.w700, color: accentOf(context))),
+            Text(l.$1.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontFamily: kUiFont, fontSize: 16, height: 1.5, fontWeight: FontWeight.w700, color: inkOf(context))),
+            Text('توقفت عند $at', style: TextStyle(fontFamily: kUiFont, fontSize: 12.8, color: mutedOf(context))),
+          ]),
+        ),
+      ]),
     );
   }
 }
@@ -629,40 +758,26 @@ class FridayKhutbaCard extends StatelessWidget {
           final k = SiteData.instance.khutba;
           final list = SiteData.instance.listOf('s6');
           if (k == null || list == null || DateTime.now().weekday != DateTime.friday) return const SizedBox.shrink();
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-            child: Material(
-              color: kTealDark,
-              borderRadius: BorderRadius.circular(22),
-              clipBehavior: Clip.antiAlias,
-              child: Ink(
-                decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                        begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF8C2F39), Color(0xFF3E1017)])),
-                child: InkWell(
-                onTap: () => playTracks(context, list, [k], 0),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(children: [
-                    const Icon(Icons.mosque_rounded, color: kGold, size: 36),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        const Text('خطبة الجمعة', style: TextStyle(color: kGold, fontWeight: FontWeight.bold, fontSize: 13)),
-                        const SizedBox(height: 4),
-                        Text(k.title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontFamily: kUiFont, color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16.5, height: 1.5)),
-                      ]),
-                    ),
-                    const Icon(Icons.play_circle_fill_rounded, color: kGold, size: 38),
-                  ]),
-                ),
+          return Sheet(
+            margin: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+            padding: const EdgeInsets.all(18),
+            onTap: () => playTracks(context, list, [k], 0),
+            child: Row(children: [
+              const IconSquare(Sf.mosque_rounded, color: Color(0xFF34C759), size: 46),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('خطبة الجمعة', style: TextStyle(fontFamily: kUiFont, color: accentOf(context), fontWeight: FontWeight.w700, fontSize: 13)),
+                  const SizedBox(height: 3),
+                  Text(k.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontFamily: kUiFont, color: inkOf(context), fontWeight: FontWeight.w800, fontSize: 16.5, height: 1.5)),
+                ]),
               ),
-              ),
-            ),
+              const SizedBox(width: 10),
+              Icon(CupertinoIcons.play_circle_fill, color: accentOf(context), size: 38),
+            ]),
           );
         },
       );
@@ -674,10 +789,10 @@ class SiteAudioTab extends StatelessWidget {
   const SiteAudioTab({super.key});
 
   static IconData _icon(String group) => group.contains('تلاو')
-      ? Icons.menu_book_rounded
+      ? Sf.menu_book_rounded
       : group.contains('رد')
-          ? Icons.shield_outlined
-          : Icons.mic_rounded;
+          ? Sf.shield_outlined
+          : Sf.mic_rounded;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -687,18 +802,18 @@ class SiteAudioTab extends StatelessWidget {
           final channel = Row(mainAxisSize: MainAxisSize.min, children: [
             IconButton(
               tooltip: 'بحث',
-              icon: const Icon(Icons.search_rounded),
+              icon: const Icon(Sf.search_rounded),
               onPressed: () =>
                   Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EverythingSearchScreen())),
             ),
             IconButton(
               tooltip: 'المساحة',
-              icon: const Icon(Icons.sd_storage_outlined),
+              icon: const Icon(Sf.sd_storage_outlined),
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StorageScreen())),
             ),
             IconButton(
               tooltip: 'تسجيلات القناة',
-              icon: const Icon(Icons.send_rounded),
+              icon: const Icon(Sf.send_rounded),
               onPressed: () =>
                   Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AudioLibraryScreen())),
             ),
@@ -707,7 +822,7 @@ class SiteAudioTab extends StatelessWidget {
             return Scaffold(
               appBar: AppBar(title: const Text('الصوتيات'), actions: [channel]),
               body: const EmptyState(
-                  icon: Icons.headphones_outlined, text: 'تُحمَّل قائمة الصوتيات…\nتأكد من اتصالك بالإنترنت ثم عُد بعد قليل.'),
+                  icon: Sf.headphones_outlined, text: 'تُحمَّل قائمة الصوتيات…\nتأكد من اتصالك بالإنترنت ثم عُد بعد قليل.'),
             );
           }
           return DefaultTabController(
@@ -720,8 +835,8 @@ class SiteAudioTab extends StatelessWidget {
               ),
               body: TabBarView(children: [
                 for (final g in groups)
-                  ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 120), children: [
-                    for (final l in g.lists) SiteListCard(list: l, icon: _icon(g.name)),
+                  ListView(padding: const EdgeInsets.fromLTRB(0, 14, 0, 40), children: [
+                    RowsCard(indent: 78, children: [for (final l in g.lists) SeriesRow(list: l, icon: _icon(g.name), lessons: false)]),
                   ]),
               ]),
             ),
@@ -750,37 +865,28 @@ class _SiteLessonsViewState extends State<SiteLessonsView> {
         builder: (context, _) {
           final fields = SiteData.instance.lessons;
           if (fields.isEmpty) {
-            return const EmptyState(icon: Icons.school_outlined, text: 'تُحمَّل قائمة الدروس…');
+            return const EmptyState(icon: Sf.school_outlined, text: 'تُحمَّل قائمة الدروس…');
           }
-          final at = _at < fields.length ? _at : 0;
+          final at = _at.clamp(0, fields.length - 1);
           final f = fields[at];
           return Column(children: [
-            SizedBox(
-              height: 56,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-                itemCount: fields.length,
-                separatorBuilder: (context, i) => const SizedBox(width: 8),
-                itemBuilder: (context, i) => ChoiceChip(
-                  label: Text('${fields[i].name} (${fields[i].lists.length})',
-                      style: const TextStyle(fontFamily: kUiFont, fontWeight: FontWeight.bold)),
-                  selected: i == at,
-                  onSelected: (_) => setState(() => _at = i),
-                ),
-              ),
-            ),
+            const SizedBox(height: 6),
+            Pills<int>(
+                scroll: true,
+                values: [for (var i = 0; i < fields.length; i++) i],
+                selected: at,
+                label: (i) => fields[i].name,
+                onChanged: (i) => setState(() => _at = i)),
             Expanded(
               child: ListView(
                 key: ValueKey(f.name),
-                padding: const EdgeInsets.fromLTRB(12, 6, 12, 120),
+                padding: const EdgeInsets.only(top: 10, bottom: 40),
                 children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
-                    child: Text('${f.lists.length} شرحاً · ${f.count} درساً — اضغط الشرح لتظهر دروسه',
-                        style: TextStyle(color: Pal.muted(context), fontSize: 12.5)),
+                    padding: const EdgeInsets.fromLTRB(24, 0, 24, 10),
+                    child: Text('${f.lists.length} شرحاً · ${f.count} درساً', style: TextStyle(fontFamily: kUiFont, color: mutedOf(context), fontSize: 13)),
                   ),
-                  for (final c in f.lists) SiteListCard(key: ValueKey(c.key), list: c, icon: Icons.school_rounded),
+                  RowsCard(indent: 78, children: [for (final c in f.lists) SeriesRow(key: ValueKey(c.key), list: c, icon: fieldIcon(f.name))]),
                 ],
               ),
             ),
@@ -805,81 +911,72 @@ class MutunTab extends StatelessWidget {
             final levels = SiteData.instance.levels;
             final whole = SiteData.instance.wholeSet;
             if (levels.isEmpty && whole == null) {
-              return const EmptyState(icon: Icons.auto_stories_outlined, text: 'تُحمَّل المتون…');
+              return const EmptyState(icon: Sf.auto_stories_outlined, text: 'تُحمَّل المتون…');
             }
-            return ListView(padding: const EdgeInsets.fromLTRB(14, 14, 14, 120), children: [
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(24),
-                  gradient: const LinearGradient(
-                      begin: Alignment.topRight,
-                      end: Alignment.bottomLeft,
-                      colors: [Color(0xFF2A0C12), Color(0xFF8C2F39), Color(0xFF3A1018)]),
-                ),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('مفتاح العلوم',
-                      style: TextStyle(fontFamily: kUiFont, color: kGold, fontSize: 24, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 6),
-                  const Text('سلّم المتون الذي رتّبه الشيخ لطالب العلم في سبعة مستويات، يُحفظ ويُدرس مستوى بعد مستوى.',
-                      style: TextStyle(color: Colors.white, height: 1.8, fontSize: 14.5)),
-                  if (whole != null) ...[
-                    const SizedBox(height: 12),
-                    FilledButton.icon(
-                      style: FilledButton.styleFrom(backgroundColor: kGold, foregroundColor: Colors.black),
-                      icon: const Icon(Icons.menu_book_rounded),
-                      label: const Text('المجموع كاملاً (٣٠ متناً)', style: TextStyle(fontWeight: FontWeight.bold)),
-                      onPressed: () => openBook(context, whole),
-                    ),
-                  ],
-                ]),
-              ),
-              const SizedBox(height: 14),
-              for (final b in levels) _LevelCard(book: b),
-            ]);
+            return const SingleChildScrollView(padding: EdgeInsets.fromLTRB(0, 10, 0, 40), child: MutunBody());
           },
         ),
       );
 }
 
-class _LevelCard extends StatelessWidget {
-  final Book book;
-  const _LevelCard({required this.book});
-
+/// «مفتاح العلوم»: the whole set, then its seven levels.
+class MutunBody extends StatelessWidget {
+  const MutunBody({super.key});
   @override
-  Widget build(BuildContext context) => Card(
-        margin: const EdgeInsets.only(bottom: 10),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(18),
-          onTap: () => openBook(context, book),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(children: [
-              Container(
-                width: 52,
-                height: 52,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: kGold.withValues(alpha: .16),
-                    border: Border.all(color: kGold, width: 1.6)),
-                child: Text('${book.level}',
-                    style: const TextStyle(fontFamily: kUiFont, fontSize: 22, fontWeight: FontWeight.bold, color: kGoldChip)),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('المستوى ${_levelNames[book.level.clamp(0, 7)]}',
-                      style: const TextStyle(fontFamily: kUiFont, fontSize: 17, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 2),
-                  Text('متون هذا المستوى من «مفتاح العلوم»', style: TextStyle(color: Pal.muted(context), fontSize: 13)),
-                ]),
-              ),
-              const Icon(Icons.chevron_left),
+  Widget build(BuildContext context) {
+    final levels = SiteData.instance.levels;
+    final whole = SiteData.instance.wholeSet;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Sheet(
+        padding: const EdgeInsets.all(20),
+        onTap: whole == null ? null : () => openBook(context, whole),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('مفتاح العلوم', style: TextStyle(fontFamily: kUiFont, color: inkOf(context), fontSize: 23, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              Text('سلّم المتون الذي رتّبه الشيخ لطالب العلم في سبعة مستويات، يُحفظ ويُدرس مستوى بعد مستوى.',
+                  style: TextStyle(fontFamily: kUiFont, color: mutedOf(context), height: 1.7, fontSize: 13.8)),
+              if (whole != null) ...[
+                const SizedBox(height: 10),
+                Text('اقرأ المجموع كاملًا (30 متنًا)', style: TextStyle(fontFamily: kUiFont, color: accentOf(context), fontSize: 14, fontWeight: FontWeight.w700)),
+              ],
             ]),
           ),
-        ),
-      );
+          const SizedBox(width: 12),
+          const SeriesMark(CupertinoIcons.book_fill, size: 64),
+        ]),
+      ),
+      const SizedBox(height: 14),
+      RowsCard(children: [
+        for (final b in levels)
+          InkWell(
+            onTap: () => openBook(context, b),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), gradient: toneGrad(context, alpha: isDark(context) ? .20 : .11)),
+                  child: Text('${b.level}', style: TextStyle(fontFamily: kUiFont, fontSize: 19, fontWeight: FontWeight.w800, color: accentOf(context))),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('المستوى ${_levelNames[b.level.clamp(0, 7)]}',
+                        style: TextStyle(fontFamily: kUiFont, fontSize: 16.5, fontWeight: FontWeight.w700, color: inkOf(context))),
+                    Text('متون هذا المستوى', style: TextStyle(fontFamily: kUiFont, color: mutedOf(context), fontSize: 13)),
+                  ]),
+                ),
+                Icon(CupertinoIcons.chevron_left, size: 15, color: mutedOf(context).withValues(alpha: .5)),
+              ]),
+            ),
+          ),
+      ]),
+    ]);
+  }
 }
 
 

@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 
 import '../data/hijri.dart';
 import '../theme.dart';
 import '../widgets/common.dart' show kGoldChip;
+import '../ui/sf.dart';
 
 /// «التقويم الهجري»: this Hijri month day by day, and how long is left to
 /// the coming occasions (Ramadan, the two Eids, Arafah, Ashura…).
@@ -73,16 +74,16 @@ class HijriScreen extends StatelessWidget {
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24),
-            gradient: const LinearGradient(colors: [Color(0xFF2A0C12), Color(0xFF5E1B24), Color(0xFF8C2F39)]),
+            color: Pal.card(context),
           ),
           child: Column(children: [
-            Text(wd[today.weekday - 1], style: const TextStyle(color: Colors.white70)),
+            Text(wd[today.weekday - 1], style: TextStyle(color: Pal.muted(context))),
             Text('${h.day}',
-                style: const TextStyle(fontFamily: 'Tajawal', fontSize: 52, fontWeight: FontWeight.bold, color: kGold)),
+                style: TextStyle(fontFamily: 'Tajawal', fontSize: 52, fontWeight: FontWeight.bold, color: Pal.accent(context))),
             Text('${Hijri.months[h.month - 1]} ${h.year} هـ',
-                style: const TextStyle(fontFamily: 'Tajawal', fontSize: 20, color: Colors.white, fontWeight: FontWeight.bold)),
+                style: TextStyle(fontFamily: 'Tajawal', fontSize: 20, color: Pal.ink(context), fontWeight: FontWeight.bold)),
             const SizedBox(height: 4),
-            Text('${today.day}/${today.month}/${today.year} م', style: const TextStyle(color: Colors.white70)),
+            Text('${today.day}/${today.month}/${today.year} م', style: TextStyle(color: Pal.muted(context))),
           ]),
         ),
         const SizedBox(height: 16),
@@ -91,7 +92,7 @@ class HijriScreen extends StatelessWidget {
         for (final c in coming)
           Card(
             child: ListTile(
-              leading: const Icon(Icons.event_available, color: kGold),
+              leading: const Icon(Sf.event_available, color: kGold),
               title: Text(c.$1, style: const TextStyle(fontWeight: FontWeight.bold)),
               subtitle: Text(bothDates(c.$2)),
               trailing: Text(left(c.$3),
@@ -149,7 +150,7 @@ class OccasionCard extends StatelessWidget {
     if (list.isEmpty) return const SizedBox.shrink();
     final c = list.first;
     return Card(
-      margin: const EdgeInsets.fromLTRB(14, 10, 14, 4),
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: InkWell(
         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HijriScreen())),
         child: Padding(
@@ -158,11 +159,11 @@ class OccasionCard extends StatelessWidget {
             Container(
               width: 62,
               height: 62,
-              decoration: BoxDecoration(color: kGold.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(18)),
+              decoration: BoxDecoration(color: Pal.soft(context), borderRadius: BorderRadius.circular(18)),
               child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Text(c.$3 == 0 ? '🌙' : '${c.$3}',
-                    style: const TextStyle(fontFamily: kUiFont, fontSize: 22, fontWeight: FontWeight.bold, color: kGoldChip)),
-                if (c.$3 > 0) const Text('يوماً', style: TextStyle(fontFamily: kUiFont, fontSize: 11, color: kGoldChip)),
+                Text(c.$3 == 0 ? 'اليوم' : '${c.$3}',
+                    style: TextStyle(fontFamily: kUiFont, fontSize: c.$3 == 0 ? 15 : 22, fontWeight: FontWeight.bold, color: Pal.accent(context))),
+                if (c.$3 > 0) Text('يوماً', style: TextStyle(fontFamily: kUiFont, fontSize: 11, color: Pal.accent(context))),
               ]),
             ),
             const SizedBox(width: 12),
@@ -171,13 +172,13 @@ class OccasionCard extends StatelessWidget {
                 Text(c.$3 == 0 ? 'اليوم: ${c.$1}' : 'بقي على ${c.$1}',
                     style: const TextStyle(fontFamily: kUiFont, fontSize: 16.5, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 3),
-                Text(HijriScreen.bothDates(c.$2), style: TextStyle(fontSize: 13, color: Pal.muted(context))),
+                Text(HijriScreen.bothDates(c.$2), style: TextStyle(fontFamily: kUiFont, fontSize: 13, color: Pal.muted(context))),
                 if (list.length > 1)
                   Text('ثم ${list[1].$1} ${HijriScreen.left(list[1].$3)}',
-                      style: TextStyle(fontSize: 12.5, color: Pal.muted(context))),
+                      style: TextStyle(fontFamily: kUiFont, fontSize: 12.5, color: Pal.muted(context))),
               ]),
             ),
-            Icon(Icons.chevron_left_rounded, color: Pal.muted(context)),
+            Icon(Sf.chevron_left_rounded, size: 16, color: Pal.muted(context)),
           ]),
         ),
       ),

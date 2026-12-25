@@ -1,10 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 
 import '../data/repository.dart';
 import '../services/cloud.dart';
 import '../services/telegram_out.dart';
 import '../theme.dart';
 import '../widgets/voice_recorder.dart';
+import '../ui/sf.dart';
 
 /// The sheikh's «+»: write an article or a message, or record his voice,
 /// and publish it in the app and/or his Telegram channel — now or later.
@@ -93,9 +94,9 @@ class _ComposeScreenState extends State<ComposeScreen> {
       body: ListView(padding: const EdgeInsets.all(16), children: [
         SegmentedButton<String>(
           segments: const [
-            ButtonSegment(value: 'article', label: Text('مقالة'), icon: Icon(Icons.article_outlined)),
-            ButtonSegment(value: 'message', label: Text('رسالة'), icon: Icon(Icons.short_text)),
-            ButtonSegment(value: 'voice', label: Text('صوت'), icon: Icon(Icons.mic)),
+            ButtonSegment(value: 'article', label: Text('مقالة'), icon: Icon(Sf.article_outlined)),
+            ButtonSegment(value: 'message', label: Text('رسالة'), icon: Icon(Sf.short_text)),
+            ButtonSegment(value: 'voice', label: Text('صوت'), icon: Icon(Sf.mic)),
           ],
           selected: {_kind},
           onSelectionChanged: (s) => setState(() => _kind = s.first),
@@ -131,7 +132,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
         ],
         const SizedBox(height: 6),
         OutlinedButton.icon(
-          icon: const Icon(Icons.schedule),
+          icon: const Icon(Sf.schedule),
           label: Text(_at == null
               ? 'انشر الآن (اضغط لتختار وقتاً لاحقاً)'
               : 'يُنشر: ${_at!.day}/${_at!.month} ${_at!.hour}:${_at!.minute.toString().padLeft(2, '0')}'),
@@ -143,7 +144,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
           icon: _busy
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-              : const Icon(Icons.send),
+              : const Icon(Sf.send),
           label: const Text('انشر'),
           onPressed: _busy ? null : _publish,
         ),
@@ -171,7 +172,7 @@ class ComposeFab extends StatelessWidget {
             child: InkWell(
               customBorder: const CircleBorder(),
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ComposeScreen())),
-              child: const Padding(padding: EdgeInsets.all(12), child: Icon(Icons.add, color: Colors.black, size: 28)),
+              child: const Padding(padding: EdgeInsets.all(12), child: Icon(Sf.add, color: Colors.black, size: 28)),
             ),
           );
         },

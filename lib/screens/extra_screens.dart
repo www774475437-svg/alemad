@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
@@ -10,6 +10,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'book_reader_screen.dart';
+import '../ui/sf.dart';
 
 /// «عن الشيخ»
 class AboutSheikhScreen extends StatelessWidget {
@@ -38,10 +39,10 @@ class AboutSheikhScreen extends StatelessWidget {
           for (final b in repo.books.where((b) => b.title.contains('ترجمة')))
             Card(
               child: ListTile(
-                leading: const Icon(Icons.menu_book, color: kGold),
+                leading: const Icon(Sf.menu_book, color: kGold),
                 title: const Text('اقرأ ترجمة الشيخ كاملة'),
                 subtitle: Text(b.title),
-                trailing: const Icon(Icons.chevron_left),
+                trailing: const Icon(Sf.chevron_left),
                 onTap: () => kIsWeb
                     ? openUrl(context, b.previewUrl)
                     : Navigator.of(context)
@@ -105,7 +106,7 @@ class QrScreen extends StatelessWidget {
               textAlign: TextAlign.center, textDirection: TextDirection.ltr),
           const SizedBox(height: 20),
           FilledButton.icon(
-            icon: const Icon(Icons.share),
+            icon: const Icon(Sf.share),
             label: const Text('انشر رابط التطبيق والموقع'),
             onPressed: () {
               Cloud.instance.countAppShare();
@@ -142,13 +143,13 @@ class BackupScreen extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           FilledButton.icon(
-            icon: const Icon(Icons.upload),
+            icon: const Icon(Sf.upload),
             label: const Text('حفظ نسخة احتياطية (مشاركة أو إرسال)'),
             onPressed: () => Share.share(repo.exportBackup(), subject: 'نسخة سلمان العماد الاحتياطية'),
           ),
           const SizedBox(height: 10),
           OutlinedButton.icon(
-            icon: const Icon(Icons.copy),
+            icon: const Icon(Sf.copy),
             label: const Text('نسخ النسخة الاحتياطية'),
             onPressed: () {
               Clipboard.setData(ClipboardData(text: repo.exportBackup()));
@@ -160,7 +161,7 @@ class BackupScreen extends StatelessWidget {
               style: TextStyle(fontSize: 16)),
           const SizedBox(height: 10),
           FilledButton.tonalIcon(
-            icon: const Icon(Icons.download),
+            icon: const Icon(Sf.download),
             label: const Text('استرجاع من النص المنسوخ'),
             onPressed: () async {
               final data = await Clipboard.getData(Clipboard.kTextPlain);
@@ -261,6 +262,14 @@ class PrivacyScreen extends StatelessWidget {
 
 /// «ما الجديد»: what each version added, newest first.
 const whatsNew = <(String, List<String>)>[
+  ('1.9.0', [
+    'تصميم جديد للتطبيق كله بأزرار واحدة وألوان متناسقة، في الوضعين الفاتح والداكن',
+    'مصحف المدينة سطرًا بسطر كالمطبوع، مع الاستماع وتتبّع الآية والتفسير والتكرار',
+    'الدروس مرتبة على أبوابها، ولكل سلسلة صفحة تحفظ ما سمعته',
+    'أذكار وأوقات صلاة أوضح، مع تنبيه عند دخول وقت الصلاة',
+    'إشعار حين يرد الشيخ على سؤالك، وحين يبدأ بثًّا مباشرًا',
+    'الصفحة الرئيسية تستمر معك كلما نزلت',
+  ]),
   (
     '1.8.0',
     [
@@ -398,7 +407,7 @@ class WhatsNewScreen extends StatelessWidget {
                           children: [
                             const Padding(
                               padding: EdgeInsets.only(top: 8, left: 8),
-                              child: Icon(Icons.circle, size: 7, color: kGold),
+                              child: Icon(Sf.circle, size: 7, color: kGold),
                             ),
                             Expanded(child: Text(t, style: const TextStyle(height: 1.7))),
                           ],
@@ -428,7 +437,7 @@ class MustUpdateScreen extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.system_update, size: 72, color: kGold),
+              const Icon(Sf.system_update, size: 72, color: kGold),
               const SizedBox(height: 16),
               const Text('يلزم تحديث التطبيق',
                   style: TextStyle(fontFamily: 'Tajawal', fontSize: 22, fontWeight: FontWeight.bold)),
@@ -438,7 +447,7 @@ class MustUpdateScreen extends StatelessWidget {
               const SizedBox(height: 20),
               FilledButton.icon(
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-                icon: const Icon(Icons.download),
+                icon: const Icon(Sf.download),
                 label: const Text('تحميل النسخة الجديدة', style: TextStyle(fontSize: 17)),
                 onPressed: () => openUrl(context, AppConfig.apkUrl),
               ),

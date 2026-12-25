@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 
 import '../data/models.dart';
 import '../data/repository.dart';
@@ -6,6 +6,7 @@ import '../services/cloud.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'admin_extra.dart';
+import '../ui/sf.dart';
 
 /// Staff: go through the answers of one chapter (by default «متفرقات»)
 /// one by one, and send each to its right chapter with a single tap.
@@ -99,10 +100,10 @@ class _ReviewScreenState extends State<ReviewScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
             child: Row(children: [
-              _tabButton('غير المتحقق منه', queue.length, Icons.pending_actions_outlined, const Color(0xFFC0392B),
+              _tabButton('غير المتحقق منه', queue.length, Sf.pending_actions_outlined, const Color(0xFFC0392B),
                   !_verifiedTab, () => setState(() => _verifiedTab = false)),
               const SizedBox(width: 10),
-              _tabButton('المتحقق منه', verified.length, Icons.verified_outlined, const Color(0xFF2E8B57),
+              _tabButton('المتحقق منه', verified.length, Sf.verified_outlined, const Color(0xFF2E8B57),
                   _verifiedTab, () => setState(() => _verifiedTab = true)),
             ]),
           ),
@@ -128,7 +129,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
           if (_verifiedTab)
             Expanded(
               child: verified.isEmpty
-                  ? const EmptyState(icon: Icons.verified_outlined, text: 'لم يُتحقق من شيء في هذا الباب بعد.')
+                  ? const EmptyState(icon: Sf.verified_outlined, text: 'لم يُتحقق من شيء في هذا الباب بعد.')
                   : ListView.separated(
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       itemCount: verified.length,
@@ -136,7 +137,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                       itemBuilder: (context, i) {
                         final v = verified[i];
                         return ListTile(
-                          leading: const Icon(Icons.verified, color: Color(0xFF2E8B57)),
+                          leading: const Icon(Sf.verified, color: Color(0xFF2E8B57)),
                           title: Text(v.title, maxLines: 2, overflow: TextOverflow.ellipsis),
                           subtitle: Text(repo.chapterName(v.chapter), style: const TextStyle(fontSize: 12)),
                           onTap: () => openFatwa(context, v),
@@ -154,7 +155,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
           else
           Expanded(
             child: f == null
-                ? const EmptyState(icon: Icons.task_alt, text: 'لا شيء يحتاج مراجعة في هذا الباب.')
+                ? const EmptyState(icon: Sf.task_alt, text: 'لا شيء يحتاج مراجعة في هذا الباب.')
                 : ListView(
                     padding: const EdgeInsets.all(14),
                     children: [
@@ -198,7 +199,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                                         () => Cloud.instance.setChapter(f.id, c.id, f.title), 'نُقل إلى ${c.name} ✅'),
                               ),
                           ActionChip(
-                            avatar: const Icon(Icons.add, size: 16, color: Colors.green),
+                            avatar: const Icon(Sf.add, size: 16, color: Colors.green),
                             label: const Text('باب جديد'),
                             onPressed: () => addChapterDialog(context),
                           ),
@@ -208,7 +209,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                         children: [
                           Expanded(
                             child: TextButton.icon(
-                              icon: const Icon(Icons.check),
+                              icon: const Icon(Sf.check),
                               label: const Text('صحيح'),
                               onPressed: _busy
                                   ? null
@@ -217,7 +218,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                           ),
                           Expanded(
                             child: TextButton.icon(
-                              icon: const Icon(Icons.edit_outlined),
+                              icon: const Icon(Sf.edit_outlined),
                               label: const Text('تصحيح'),
                               onPressed: () async {
                                 await showBundledEdit(context, f);
@@ -227,14 +228,14 @@ class _ReviewScreenState extends State<ReviewScreen> {
                           ),
                           Expanded(
                             child: TextButton.icon(
-                              icon: const Icon(Icons.skip_next),
+                              icon: const Icon(Sf.skip_next),
                               label: const Text('تخطٍّ'),
                               onPressed: () => setState(() => _skipped.add(f.id)),
                             ),
                           ),
                           Expanded(
                             child: TextButton.icon(
-                              icon: const Icon(Icons.visibility_off_outlined, color: Colors.red),
+                              icon: const Icon(Sf.visibility_off_outlined, color: Colors.red),
                               label: const Text('إخفاء', style: TextStyle(color: Colors.red)),
                               onPressed: _busy
                                   ? null
@@ -268,12 +269,12 @@ class HiddenScreen extends StatelessWidget {
         builder: (context, _) {
           final items = repo.hidden;
           if (items.isEmpty) {
-            return const EmptyState(icon: Icons.visibility_outlined, text: 'لا توجد منشورات مخفية.');
+            return const EmptyState(icon: Sf.visibility_outlined, text: 'لا توجد منشورات مخفية.');
           }
           return ListView.builder(
             itemCount: items.length,
             itemBuilder: (context, i) => ListTile(
-              leading: const Icon(Icons.visibility_off_outlined, color: Colors.grey),
+              leading: const Icon(Sf.visibility_off_outlined, color: Colors.grey),
               title: Text(items[i].title, maxLines: 2, overflow: TextOverflow.ellipsis),
               trailing: TextButton(
                 onPressed: () => Cloud.instance.setHidden(items[i].id, false, items[i].title),
@@ -339,7 +340,7 @@ class _AiSortButtonState extends State<AiSortButton> {
           final busy = Cloud.instance.aiSorting;
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             OutlinedButton.icon(
-              icon: Icon(busy ? Icons.stop_circle_outlined : Icons.lightbulb, color: kGold),
+              icon: Icon(busy ? Sf.stop_circle_outlined : Sf.lightbulb, color: kGold),
               label: Text(busy ? 'يرتّب… $_done من $_total — اضغط للإيقاف' : 'رتّب بالذكاء الاصطناعي'),
               onPressed: busy ? Cloud.instance.stopAiSort : _go,
             ),

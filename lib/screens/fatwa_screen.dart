@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/safe_prefs.dart';
 import 'package:flutter/services.dart';
@@ -21,6 +21,7 @@ import 'favorites_tab.dart';
 import 'profile_screen.dart' show addQuoteDialog;
 import 'quran_screen.dart';
 import 'share_card_screen.dart';
+import '../ui/sf.dart';
 
 /// Shows one answer; swipe (or use the arrows) to move through the other
 /// answers of the same chapter, like turning the pages of a book.
@@ -97,12 +98,12 @@ class _FatwaScreenState extends State<FatwaScreen> {
               const Text('الخط واللون', style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold, fontSize: 17)),
               const SizedBox(height: 12),
               Row(children: [
-                IconButton.filledTonal(onPressed: () => scaleBy(-0.1), icon: const Icon(Icons.text_decrease)),
+                IconButton.filledTonal(onPressed: () => scaleBy(-0.1), icon: const Icon(Sf.text_decrease)),
                 Expanded(
                   child: Text('${(_scale * 100).round()}٪',
                       textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 ),
-                IconButton.filledTonal(onPressed: () => scaleBy(0.1), icon: const Icon(Icons.text_increase)),
+                IconButton.filledTonal(onPressed: () => scaleBy(0.1), icon: const Icon(Sf.text_increase)),
               ]),
               const SizedBox(height: 14),
               Wrap(spacing: 8, alignment: WrapAlignment.center, children: [
@@ -186,7 +187,7 @@ class _FatwaScreenState extends State<FatwaScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.copy),
+              leading: const Icon(Sf.copy),
               title: const Text('نسخ الجواب كما هو (بالتشكيل)'),
               onTap: () {
                 Navigator.pop(ctx);
@@ -195,7 +196,7 @@ class _FatwaScreenState extends State<FatwaScreen> {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.text_fields),
+              leading: const Icon(Sf.text_fields),
               title: const Text('نسخ الجواب دون تشكيل'),
               onTap: () {
                 Navigator.pop(ctx);
@@ -205,7 +206,7 @@ class _FatwaScreenState extends State<FatwaScreen> {
             ),
             if (Cloud.instance.isAdmin)
               ListTile(
-                leading: const Icon(Icons.campaign_outlined),
+                leading: const Icon(Sf.campaign_outlined),
                 title: const Text('نسخ للنشر في القناة'),
                 subtitle: const Text('السؤال ثم الجواب ثم الرابط القصير'),
                 onTap: () {
@@ -222,7 +223,7 @@ class _FatwaScreenState extends State<FatwaScreen> {
                 },
               ),
             ListTile(
-              leading: const Icon(Icons.link),
+              leading: const Icon(Sf.link),
               title: const Text('نسخ رابط الجواب'),
               onTap: () {
                 Navigator.pop(ctx);
@@ -361,7 +362,7 @@ class _FatwaScreenState extends State<FatwaScreen> {
               if (_finding)
                 IconButton(
                   tooltip: 'إغلاق البحث',
-                  icon: const Icon(Icons.close),
+                  icon: const Icon(Sf.close),
                   onPressed: () => setState(() {
                     _finding = false;
                     _find = '';
@@ -370,13 +371,13 @@ class _FatwaScreenState extends State<FatwaScreen> {
               else ...[
                 IconButton(
                   tooltip: 'أضف إلى اقتباساتي',
-                  icon: const Icon(Icons.format_quote),
+                  icon: const Icon(Sf.format_quote),
                   onPressed: () => addQuoteDialog(context,
                       text: current.answer.trim(), source: 'من جواب: ${current.title}'),
                 ),
                 IconButton(
                   tooltip: fav ? 'إزالة من المحفوظات' : 'حفظ',
-                  icon: Icon(fav ? Icons.bookmark : Icons.bookmark_border),
+                  icon: Icon(fav ? Sf.bookmark : Sf.bookmark_border),
                   onPressed: () {
                     HapticFeedback.lightImpact();
                     repo.toggleFavorite(current.id);
@@ -386,7 +387,7 @@ class _FatwaScreenState extends State<FatwaScreen> {
                   listenable: Cloud.instance,
                   builder: (context, _) => PopupMenuButton<String>(
                     tooltip: 'المزيد',
-                    icon: const Icon(Icons.more_vert),
+                    icon: const Icon(Sf.more_vert),
                     onSelected: (v) => _menu(v, later),
                     itemBuilder: (_) {
                       PopupMenuItem<String> item(String v, IconData icon, String text, {Color? color}) => PopupMenuItem(
@@ -400,19 +401,19 @@ class _FatwaScreenState extends State<FatwaScreen> {
                       final c = Cloud.instance;
                       final verified = repo.verifiedIds.contains(current.id);
                       return [
-                        item('find', Icons.manage_search, 'بحث داخل الجواب'),
-                        item('later', later ? Icons.watch_later : Icons.watch_later_outlined,
+                        item('find', Sf.manage_search, 'بحث داخل الجواب'),
+                        item('later', later ? Sf.watch_later : Sf.watch_later_outlined,
                             later ? 'إزالة من «اقرأ لاحقاً»' : 'اقرأ لاحقاً'),
                         if (c.isAdmin) ...[
                           const PopupMenuDivider(),
-                          item('edit', Icons.edit, 'تعديل'),
-                          item('series', Icons.playlist_add, 'إضافة إلى سلسلة'),
-                          item('verify', Icons.verified, verified ? 'إلغاء «تم التحقق»' : 'تحقّقت منه',
+                          item('edit', Sf.edit, 'تعديل'),
+                          item('series', Sf.playlist_add, 'إضافة إلى سلسلة'),
+                          item('verify', Sf.verified, verified ? 'إلغاء «تم التحقق»' : 'تحقّقت منه',
                               color: verified ? Colors.lightBlue : null),
                           if (c.isFullAdmin)
-                            item('pin', c.pinned.contains(current.id) ? Icons.push_pin : Icons.push_pin_outlined,
+                            item('pin', c.pinned.contains(current.id) ? Sf.push_pin : Sf.push_pin_outlined,
                                 c.pinned.contains(current.id) ? 'إزالة التثبيت من الرئيسية' : 'تثبيت في الرئيسية'),
-                          item('hide', Icons.visibility_off_outlined, 'إخفاء من التطبيق', color: Colors.red),
+                          item('hide', Sf.visibility_off_outlined, 'إخفاء من التطبيق', color: Colors.red),
                         ],
                       ];
                     },
@@ -523,7 +524,7 @@ class _PagerBar extends StatelessWidget {
           children: [
             _arrow(context,
                 enabled: index > 0,
-                icon: Icons.arrow_forward_ios_rounded,
+                icon: Sf.arrow_forward_ios_rounded,
                 label: 'السابق',
                 onTap: onPrev,
                 iconFirst: true),
@@ -533,7 +534,7 @@ class _PagerBar extends StatelessWidget {
             const Spacer(),
             _arrow(context,
                 enabled: index < count - 1,
-                icon: Icons.arrow_back_ios_new_rounded,
+                icon: Sf.arrow_back_ios_new_rounded,
                 label: 'التالي',
                 onTap: onNext,
                 iconFirst: false),
@@ -669,7 +670,7 @@ class _AnswerBodyState extends State<_AnswerBody> {
             child: Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: ActionChip(
-                avatar: const Icon(Icons.south, size: 16),
+                avatar: const Icon(Sf.south, size: 16),
                 label: const Text('أكمل من حيث توقفت'),
                 onPressed: () {
                   final to = _saved.clamp(0.0, _scroll.position.maxScrollExtent);
@@ -694,24 +695,24 @@ class _AnswerBodyState extends State<_AnswerBody> {
           spacing: 6,
           runSpacing: 6,
           children: [
-            chip(Icons.folder_outlined, repo.chapterName(fatwa.chapter)),
-            if (fatwa.sub.isNotEmpty) chip(Icons.subdirectory_arrow_left, fatwa.sub),
-            chip(isArticle ? Icons.article_outlined : Icons.question_answer_outlined, isArticle ? 'مقال' : 'جواب'),
-            if (Cloud.instance.isAdmin && repo.verifiedIds.contains(fatwa.id)) chip(Icons.verified, 'تم التحقق'),
-            chip(Icons.schedule, '$minutes د قراءة'),
+            chip(Sf.folder_outlined, repo.chapterName(fatwa.chapter)),
+            if (fatwa.sub.isNotEmpty) chip(Sf.subdirectory_arrow_left, fatwa.sub),
+            chip(isArticle ? Sf.article_outlined : Sf.question_answer_outlined, isArticle ? 'مقال' : 'جواب'),
+            if (Cloud.instance.isAdmin && repo.verifiedIds.contains(fatwa.id)) chip(Sf.verified, 'تم التحقق'),
+            chip(Sf.schedule, '$minutes د قراءة'),
             InkWell(
               borderRadius: BorderRadius.circular(20),
               onTap: widget.onComfort,
-              child: chip(Icons.format_size, 'الخط واللون'),
+              child: chip(Sf.format_size, 'الخط واللون'),
             ),
             if (fatwa.date.isNotEmpty)
-              chip(Icons.event_outlined, Hijri.parse(fatwa.date) == null ? fatwa.date : '${Hijri.parse(fatwa.date)} · ${fatwa.date}'),
+              chip(Sf.event_outlined, Hijri.parse(fatwa.date) == null ? fatwa.date : '${Hijri.parse(fatwa.date)} · ${fatwa.date}'),
           ],
         ),
         const SizedBox(height: 12),
         _SummaryLine(fatwa: fatwa, scale: scale),
         if (fatwa.question.isNotEmpty) ...[
-          _Block(label: 'السؤال', icon: Icons.help_outline, text: fatwa.question, highlight: true, scale: scale, find: find),
+          _Block(label: 'السؤال', icon: Sf.help_outline, text: fatwa.question, highlight: true, scale: scale, find: find),
           const SizedBox(height: 18),
           const _Ornament(label: 'الجواب'),
           const SizedBox(height: 6),
@@ -721,7 +722,7 @@ class _AnswerBodyState extends State<_AnswerBody> {
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: TextButton.icon(
-              icon: const Icon(Icons.campaign_outlined, size: 18),
+              icon: const Icon(Sf.campaign_outlined, size: 18),
               label: const Text('المصدر: قناة الشيخ على تيليجرام'),
               onPressed: () => openUrl(context, fatwa.source),
             ),
@@ -756,7 +757,7 @@ class _AnswerBodyState extends State<_AnswerBody> {
             children: [
               for (final v in quoted)
                 ActionChip(
-                  avatar: const Icon(Icons.auto_stories_outlined, size: 16, color: kGold),
+                  avatar: const Icon(Sf.auto_stories_outlined, size: 16, color: kGold),
                   label: Text(v.length > 34 ? '${v.substring(0, 34)}…' : v, style: const TextStyle(fontFamily: 'Amiri')),
                   onPressed: () => _openVerse(v),
                 ),
@@ -770,7 +771,7 @@ class _AnswerBodyState extends State<_AnswerBody> {
           children: [
             Expanded(
               child: OutlinedButton.icon(
-                icon: const Icon(Icons.copy),
+                icon: const Icon(Sf.copy),
                 label: const Text('نسخ'),
                 onPressed: onCopy,
               ),
@@ -778,7 +779,7 @@ class _AnswerBodyState extends State<_AnswerBody> {
             const SizedBox(width: 10),
             Expanded(
               child: FilledButton.icon(
-                icon: const Icon(Icons.share),
+                icon: const Icon(Sf.share),
                 label: const Text('مشاركة'),
                 onPressed: () => Share.share(fatwa.shareText),
               ),
@@ -796,7 +797,7 @@ class _AnswerBodyState extends State<_AnswerBody> {
                 final mid = snap.data?[fatwa.id];
                 if (mid == null) return const SizedBox.shrink();
                 return FilledButton.tonalIcon(
-                  icon: const Icon(Icons.mic, size: 20),
+                  icon: const Icon(Sf.mic, size: 20),
                   label: const Text('جواب الشيخ بصوته'),
                   onPressed: () => openRecording(context, Recording(mid, 'v', fatwa.title, '', fatwa.date, '')),
                 );
@@ -804,7 +805,7 @@ class _AnswerBodyState extends State<_AnswerBody> {
             ),
             if (fatwa.audio.startsWith('http'))
               FilledButton.tonalIcon(
-                icon: const Icon(Icons.headphones, size: 20),
+                icon: const Icon(Sf.headphones, size: 20),
                 label: const Text('استمع للجواب'),
                 onPressed: () => openUrl(context, fatwa.audio),
               ),
@@ -813,7 +814,7 @@ class _AnswerBodyState extends State<_AnswerBody> {
               builder: (context, _) {
                 final on = Reader.instance.playing == fatwa.id;
                 return FilledButton.tonalIcon(
-                  icon: Icon(on ? Icons.stop : Icons.volume_up, size: 20),
+                  icon: Icon(on ? Sf.stop : Sf.volume_up, size: 20),
                   label: Text(on ? 'إيقاف القراءة' : 'اقرأ لي'),
                   onPressed: () => Reader.instance.toggle(
                       fatwa.id,
@@ -824,30 +825,30 @@ class _AnswerBodyState extends State<_AnswerBody> {
               },
             ),
             TextButton.icon(
-              icon: const Icon(Icons.contact_support_outlined, size: 20),
+              icon: const Icon(Sf.contact_support_outlined, size: 20),
               label: const Text('اسأل عن هذا الجواب'),
               onPressed: () => Navigator.of(context)
                   .push(MaterialPageRoute(builder: (_) => AskScreen(about: fatwa))),
             ),
             TextButton.icon(
-              icon: const Icon(Icons.image_outlined, size: 20),
+              icon: const Icon(Sf.image_outlined, size: 20),
               label: const Text('بطاقة مصوّرة'),
               onPressed: () => Navigator.of(context)
                   .push(MaterialPageRoute(builder: (_) => ShareCardScreen(fatwa: fatwa))),
             ),
             TextButton.icon(
-              icon: const Icon(Icons.create_new_folder_outlined, size: 20),
+              icon: const Icon(Sf.create_new_folder_outlined, size: 20),
               label: const Text('أضف إلى مجلد'),
               onPressed: () => showFolderSheet(context, fatwa),
             ),
             TextButton.icon(
-              icon: const Icon(Icons.flag_outlined, size: 20),
+              icon: const Icon(Sf.flag_outlined, size: 20),
               label: const Text('الإبلاغ عن خطأ'),
               onPressed: onReport,
             ),
             if (fatwa.source.isNotEmpty)
               TextButton.icon(
-                icon: const Icon(Icons.open_in_new, size: 20),
+                icon: const Icon(Sf.open_in_new, size: 20),
                 label: const Text('المصدر'),
                 onPressed: () => openUrl(context, fatwa.source),
               ),
@@ -879,7 +880,7 @@ class _AnswerBodyState extends State<_AnswerBody> {
                       ]),
                     ),
                     const SizedBox(width: 8),
-                    const Icon(Icons.arrow_back_rounded, color: kGoldChip),
+                    const Icon(Sf.arrow_back_rounded, color: kGoldChip),
                   ]),
                 ),
               ),
@@ -908,10 +909,10 @@ class _AnswerBodyState extends State<_AnswerBody> {
         Card(
           margin: const EdgeInsets.symmetric(vertical: 4),
           child: ListTile(
-            leading: const Icon(Icons.article_outlined, color: kGold),
+            leading: const Icon(Sf.article_outlined, color: kGold),
             title: Text(f.title, maxLines: 2, overflow: TextOverflow.ellipsis),
             subtitle: Text('باب ${repo.chapterName(f.chapter)}'),
-            trailing: const Icon(Icons.chevron_left),
+            trailing: const Icon(Sf.chevron_left),
             onTap: () => openFatwa(context, f),
           ),
         ),
@@ -981,7 +982,7 @@ class _CloudPanelState extends State<_CloudPanel> {
               'فيه خطأ في الكتابة',
             ])
               ListTile(
-                leading: const Icon(Icons.chevron_left),
+                leading: const Icon(Sf.chevron_left),
                 title: Text(r),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -1015,7 +1016,7 @@ class _CloudPanelState extends State<_CloudPanel> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.visibility_outlined, size: 18, color: Colors.grey),
+                  const Icon(Sf.visibility_outlined, size: 18, color: Colors.grey),
                   const SizedBox(width: 6),
                   Text('$views مشاهدة', style: const TextStyle(color: Colors.grey)),
                 ],
@@ -1033,12 +1034,12 @@ class _CloudPanelState extends State<_CloudPanel> {
                         const SizedBox(width: 8),
                         TextButton.icon(
                           onPressed: () => _vote(true),
-                          icon: const Icon(Icons.thumb_up_alt_outlined, size: 18),
+                          icon: const Icon(Sf.thumb_up_alt_outlined, size: 18),
                           label: const Text('نعم'),
                         ),
                         TextButton.icon(
                           onPressed: () => _vote(false),
-                          icon: const Icon(Icons.thumb_down_alt_outlined, size: 18),
+                          icon: const Icon(Sf.thumb_down_alt_outlined, size: 18),
                           label: const Text('لا'),
                         ),
                       ],
@@ -1162,7 +1163,7 @@ class _NoteCard extends StatelessWidget {
           return Align(
             alignment: AlignmentDirectional.centerStart,
             child: TextButton.icon(
-              icon: const Icon(Icons.edit_note, size: 20),
+              icon: const Icon(Sf.edit_note, size: 20),
               label: const Text('أضف ملاحظة خاصة بي'),
               onPressed: () => _edit(context),
             ),
@@ -1172,10 +1173,10 @@ class _NoteCard extends StatelessWidget {
           margin: const EdgeInsets.only(top: 10),
           color: kGold.withValues(alpha: 0.10),
           child: ListTile(
-            leading: const Icon(Icons.sticky_note_2_outlined, color: kGoldChip),
+            leading: const Icon(Sf.sticky_note_2_outlined, color: kGoldChip),
             title: const Text('ملاحظتي', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
             subtitle: Text(note, style: const TextStyle(height: 1.7)),
-            trailing: const Icon(Icons.edit, size: 18),
+            trailing: const Icon(Sf.edit, size: 18),
             onTap: () => _edit(context),
           ),
         );
@@ -1203,6 +1204,9 @@ class _Ornament extends StatelessWidget {
   }
 }
 
+/// The letters the reader chose for reading.
+String? get readFont => Repository.instance.fontFamily.isEmpty ? null : Repository.instance.fontFamily;
+
 class _Block extends StatelessWidget {
   final String? label;
   final IconData? icon;
@@ -1223,7 +1227,7 @@ class _Block extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final base = TextStyle(fontSize: 17.5 * scale, height: 2.0, color: scheme.onSurface);
+    final base = TextStyle(fontFamily: readFont, fontSize: 17.5 * scale, height: 2.0, color: scheme.onSurface);
     // Paragraphs get their own space, so long answers read easily.
     final paragraphs = text.split(RegExp(r'\n\s*\n')).map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
     final body = Column(
@@ -1298,7 +1302,7 @@ class _SummaryLineState extends State<_SummaryLine> {
             TextButton(onPressed: () => Navigator.pop(ctx, ''), child: const Text('حذف', style: TextStyle(color: Colors.red))),
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
           FilledButton.icon(
-            icon: const Icon(Icons.check),
+            icon: const Icon(Sf.check),
             label: const Text('اعتماد'),
             onPressed: () => Navigator.pop(ctx, c.text.trim()),
           ),
@@ -1341,7 +1345,7 @@ class _SummaryLineState extends State<_SummaryLine> {
                 child: TextButton.icon(
                   icon: _busy
                       ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.lightbulb, size: 18),
+                      : const Icon(Sf.lightbulb, size: 18),
                   label: const Text('اقترح خلاصة (يراها المشرفون فقط حتى تعتمدها)'),
                   onPressed: _busy ? null : _suggest,
                 ),
@@ -1357,7 +1361,7 @@ class _SummaryLineState extends State<_SummaryLine> {
               border: Border.all(color: kGold.withValues(alpha: 0.5)),
             ),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Icon(Icons.lightbulb_outline, color: kGoldChip, size: 20),
+              const Icon(Sf.lightbulb_outline, color: kGoldChip, size: 20),
               const SizedBox(width: 8),
               Expanded(
                 child: Text.rich(
@@ -1369,7 +1373,7 @@ class _SummaryLineState extends State<_SummaryLine> {
                 ),
               ),
               if (staff)
-                InkWell(onTap: () => _review(line), child: const Icon(Icons.edit_outlined, size: 18, color: Colors.grey)),
+                InkWell(onTap: () => _review(line), child: const Icon(Sf.edit_outlined, size: 18, color: Colors.grey)),
             ]),
           );
         },

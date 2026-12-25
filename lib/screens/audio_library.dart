@@ -1,6 +1,7 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
+import 'package:flutter/material.dart' hide Icon;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
@@ -17,6 +18,8 @@ import 'content_screens.dart';
 import 'transcript_screen.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../ui/kit.dart' hide kTones;
+import '../ui/sf.dart';
 
 bool _isAudioFile(String url) =>
     RegExp(r'\.(mp3|m4a|aac|ogg|oga|opus|wav)(\?|$)', caseSensitive: false).hasMatch(url);
@@ -93,7 +96,7 @@ class AudioLibraryScreen extends StatelessWidget {
               leading: CircleAvatar(
                 backgroundColor: kGold.withValues(alpha: 0.18),
                 child: Icon(
-                    playable ? Icons.play_arrow : (yt != null ? Icons.smart_display_outlined : Icons.open_in_new),
+                    playable ? Sf.play_arrow : (yt != null ? Sf.smart_display_outlined : Sf.open_in_new),
                     color: kGoldChip),
               ),
               title: Text(l.title, style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -139,7 +142,7 @@ class AudioLibraryScreen extends StatelessWidget {
           appBar: AppBar(title: const Text('الدروس والتسجيلات الصوتية')),
           floatingActionButton: staff
               ? FloatingActionButton.extended(
-                  icon: const Icon(Icons.add),
+                  icon: const Icon(Sf.add),
                   label: const Text('درس جديد'),
                   onPressed: () => _edit(context),
                 )
@@ -152,7 +155,7 @@ class AudioLibraryScreen extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(6, 14, 6, 8),
                   child: Row(children: [
-                    Icon(Icons.playlist_play, color: kGoldChip),
+                    Icon(Sf.playlist_play, color: kGoldChip),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text('${g.key} (${g.value.length})',
@@ -344,7 +347,7 @@ Widget _recordingTile(BuildContext context, Recording r, [List<Recording>? list]
       child: ListTile(
         leading: CircleAvatar(
           backgroundColor: kGold.withValues(alpha: 0.18),
-          child: Icon(r.playable ? Icons.play_arrow : Icons.send_outlined, color: kGoldChip),
+          child: Icon(r.playable ? Sf.play_arrow : Sf.send_outlined, color: kGoldChip),
         ),
         title: Text(r.title, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(height: 1.5)),
         subtitle: Text(
@@ -384,7 +387,7 @@ class _RecordingsState extends State<_Recordings> {
         Padding(
           padding: const EdgeInsets.fromLTRB(6, 4, 6, 8),
           child: Row(children: [
-            Icon(Icons.mic_none, color: kGoldChip),
+            Icon(Sf.mic_none, color: kGoldChip),
             const SizedBox(width: 6),
             Expanded(
               child: Text('التسجيلات الصوتية (${_list.length})',
@@ -394,7 +397,7 @@ class _RecordingsState extends State<_Recordings> {
         ),
         for (final r in _list.take(5)) _recordingTile(context, r, _list),
         FilledButton.tonalIcon(
-          icon: const Icon(Icons.library_music_outlined),
+          icon: const Icon(Sf.library_music_outlined),
           label: Text('كل التسجيلات (${_list.length})'),
           onPressed: () =>
               Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RecordingsScreen())),
@@ -442,7 +445,7 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
                   padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
                   child: TextField(
                     decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.search),
+                      prefixIcon: Icon(Sf.search),
                       hintText: 'ابحث في عناوين التسجيلات',
                       border: OutlineInputBorder(),
                       isDense: true,
@@ -466,6 +469,15 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
     );
   }
 }
+
+Widget _btn(BuildContext context, IconData i, double size, VoidCallback? f) => Pulse(
+      low: .85,
+      child: IconButton(
+        style: IconButton.styleFrom(backgroundColor: Colors.transparent),
+        icon: Icon(i, size: size, color: inkOf(context).withValues(alpha: f == null ? .25 : 1)),
+        onPressed: f,
+      ),
+    );
 
 /// The full player: opened from a recording, a lesson or the bar at the top.
 class PlayerSheet extends StatelessWidget {
@@ -493,24 +505,42 @@ class PlayerSheet extends StatelessWidget {
         final it = a.current;
         if (it == null) return const SizedBox(height: 120, child: Center(child: Text('لا يوجد تسجيل يعمل')));
         final p = a.player;
+        final small = TextStyle(fontFamily: kUiFont, fontSize: 12.5, fontWeight: FontWeight.w600, color: mutedOf(context));
+        final quran = it.url.contains('everyayah.com');
         return SafeArea(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
+              AnimatedScale(
+                scale: a.playing ? 1 : .9,
+                duration: const Duration(milliseconds: 380),
+                curve: Curves.easeOutBack,
+                child: Container(
+                  width: 128,
+                  height: 128,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(38),
+                    color: Pal.card(context),
+                  ),
+                  child: Icon(quran ? CupertinoIcons.book_fill : CupertinoIcons.mic_fill, size: 54, color: accentOf(context)),
+                ),
+              ),
+              const SizedBox(height: 20),
               Text(it.title,
                   textAlign: TextAlign.center,
-                  maxLines: 4,
+                  maxLines: 3,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, height: 1.5)),
-              if (a.queue.length > 1)
-                Text('${a.index + 1} من ${a.queue.length}', style: const TextStyle(color: Colors.grey, fontSize: 12)),
-              const SizedBox(height: 10),
+                  style: TextStyle(fontFamily: kUiFont, fontSize: 19, fontWeight: FontWeight.w800, height: 1.5, color: inkOf(context))),
+              Text([it.by.isEmpty ? 'الشيخ سلمان بن صالح العماد' : it.by, if (a.queue.length > 1) '${a.index + 1} من ${a.queue.length}'].join(' · '),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontFamily: kUiFont, fontSize: 13.5, height: 1.6, fontWeight: FontWeight.w600, color: accentOf(context))),
+              const SizedBox(height: 8),
               if (a.error != null)
                 Column(children: [
-                  Text(a.error!, style: const TextStyle(color: Colors.red)),
+                  Text(a.error!, textAlign: TextAlign.center, style: const TextStyle(fontFamily: kUiFont, color: kRed)),
                   if (it.telegram.isNotEmpty)
                     TextButton.icon(
-                      icon: const Icon(Icons.send_outlined),
+                      icon: const Icon(Sf.send_outlined),
                       label: const Text('استمع في تيليجرام'),
                       onPressed: () => openUrl(context, it.telegram),
                     ),
@@ -518,61 +548,71 @@ class PlayerSheet extends StatelessWidget {
               else if (a.loading)
                 const Padding(padding: EdgeInsets.all(18), child: CircularProgressIndicator())
               else
-                StreamBuilder<Duration>(
-                  stream: p.positionStream,
-                  builder: (context, snap) {
-                    final pos = snap.data ?? Duration.zero;
-                    final total = p.duration ?? Duration.zero;
-                    final max = total.inMilliseconds.toDouble();
-                    return Column(children: [
-                      Slider(
-                        value: max <= 0 ? 0 : pos.inMilliseconds.clamp(0, max.toInt()).toDouble(),
-                        max: max <= 0 ? 1 : max,
-                        onChanged: max <= 0 ? null : (v) => p.seek(Duration(milliseconds: v.toInt())),
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: StreamBuilder<Duration>(
+                    stream: p.positionStream,
+                    builder: (context, snap) {
+                      final pos = snap.data ?? Duration.zero;
+                      final total = p.duration ?? Duration.zero;
+                      final max = total.inMilliseconds.toDouble();
+                      return Column(children: [
+                        Slider(
+                          value: max <= 0 ? 0 : pos.inMilliseconds.clamp(0, max.toInt()).toDouble(),
+                          max: max <= 0 ? 1 : max,
+                          onChanged: max <= 0 ? null : (v) => p.seek(Duration(milliseconds: v.toInt())),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 22),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [Text(fmt(pos), style: small), Text(total > pos ? '-${fmt(total - pos)}' : '', style: small)],
+                          ),
+                        ),
+                      ]);
+                    },
+                  ),
+                ),
+              const SizedBox(height: 10),
+              Directionality(
+                textDirection: TextDirection.ltr,
+                child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+                  _btn(context, CupertinoIcons.backward_end_fill, 24, a.index > 0 ? a.previous : null),
+                  _btn(context, CupertinoIcons.gobackward_15, 30, () => a.seekBy(-15)),
+                  Pulse(
+                    low: .88,
+                    child: GestureDetector(
+                      onTap: a.toggle,
+                      child: Container(
+                        width: 74,
+                        height: 74,
+                        decoration: BoxDecoration(shape: BoxShape.circle, gradient: toneGrad(context)),
+                        child: Icon(a.playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill,
+                            size: 34, color: isDark(context) ? Colors.black : Colors.white),
                       ),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [Text(fmt(pos)), Text(fmt(total))],
-                      ),
-                    ]);
-                  },
-                ),
-              const SizedBox(height: 6),
-              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                IconButton(
-                  tooltip: 'السابق',
-                  icon: const Icon(Icons.skip_next), // RTL: «next» arrow points back
-                  onPressed: a.index > 0 ? a.previous : null,
-                ),
-                IconButton(tooltip: 'رجوع 15 ثانية', iconSize: 30, icon: const Icon(Icons.replay_10), onPressed: () => a.seekBy(-15)),
-                IconButton.filled(
-                  iconSize: 44,
-                  icon: Icon(a.playing ? Icons.pause : Icons.play_arrow),
-                  onPressed: a.toggle,
-                ),
-                IconButton(tooltip: 'تقديم 15 ثانية', iconSize: 30, icon: const Icon(Icons.forward_10), onPressed: () => a.seekBy(15)),
-                IconButton(
-                  tooltip: 'التالي',
-                  icon: const Icon(Icons.skip_previous),
-                  onPressed: a.hasNext ? a.next : null,
-                ),
-              ]),
+                    ),
+                  ),
+                  _btn(context, CupertinoIcons.goforward_15, 30, () => a.seekBy(15)),
+                  _btn(context, CupertinoIcons.forward_end_fill, 24, a.hasNext ? a.next : null),
+                ]),
+              ),
+              const SizedBox(height: 14),
               Wrap(alignment: WrapAlignment.center, spacing: 6, children: [
                 TextButton(onPressed: a.nextSpeed, child: Text('السرعة ×${a.speed}')),
                 TextButton.icon(
-                  icon: Icon(a.sleepAt == null ? Icons.bedtime_outlined : Icons.bedtime),
+                  icon: Icon(a.sleepAt == null ? Sf.bedtime_outlined : Sf.bedtime),
                   label: Text(a.sleepAt == null
                       ? 'مؤقت النوم'
                       : 'يتوقف بعد ${a.sleepAt!.difference(DateTime.now()).inMinutes + 1} د'),
                   onPressed: () => _sleepMenu(context, a),
                 ),
                 TextButton.icon(
-                  icon: const Icon(Icons.bookmark_add_outlined),
+                  icon: const Icon(Sf.bookmark_add_outlined),
                   label: const Text('علامة هنا'),
                   onPressed: () => _addAudioMark(context, a),
                 ),
                 TextButton.icon(
-                  icon: const Icon(Icons.share_outlined),
+                  icon: const Icon(Sf.share_outlined),
                   label: const Text('شارك هذه الدقيقة'),
                   onPressed: () {
                     final sec = a.player.position.inSeconds;
@@ -582,14 +622,14 @@ class PlayerSheet extends StatelessWidget {
                 ),
                 if (it.ref.isNotEmpty)
                   TextButton.icon(
-                    icon: const Icon(Icons.article_outlined),
+                    icon: const Icon(Sf.article_outlined),
                     label: const Text('قراءة التفريغ'),
                     onPressed: () => Navigator.of(context)
                         .push(MaterialPageRoute(builder: (_) => TranscriptScreen(item: it))),
                   ),
                 if (!kIsWeb) _DownloadButton(item: it),
                 TextButton.icon(
-                  icon: const Icon(Icons.close),
+                  icon: const Icon(Sf.close),
                   label: const Text('إغلاق'),
                   onPressed: () {
                     a.close();
@@ -597,8 +637,6 @@ class PlayerSheet extends StatelessWidget {
                   },
                 ),
               ]),
-              const Text('يكمل من حيث توقفت، ويستمر وأنت خارج التطبيق، ثم يبدأ التالي وحده',
-                  textAlign: TextAlign.center, style: TextStyle(color: Colors.grey, fontSize: 12)),
             ]),
           ),
         );
@@ -643,7 +681,7 @@ class _DownloadButtonState extends State<_DownloadButton> {
     }
     if (_have == true) {
       return TextButton.icon(
-        icon: const Icon(Icons.download_done),
+        icon: const Icon(Sf.download_done),
         label: const Text('محفوظ بلا إنترنت'),
         onPressed: () async {
           await a.removeDownload(widget.item);
@@ -652,7 +690,7 @@ class _DownloadButtonState extends State<_DownloadButton> {
       );
     }
     return TextButton.icon(
-      icon: const Icon(Icons.download_outlined),
+      icon: const Icon(Sf.download_outlined),
       label: const Text('نزّله'),
       onPressed: () async {
         final err = await a.download(widget.item);
@@ -677,8 +715,9 @@ class NowPlayingBar extends StatelessWidget {
       builder: (context, _) {
         final it = a.current;
         if (it == null) return const SizedBox.shrink();
+        final ink = inkOf(context);
         return Material(
-          color: const Color(0xFF0E3A40),
+          color: Pal.card(context),
           child: SafeArea(
             bottom: false,
             child: InkWell(
@@ -686,36 +725,48 @@ class NowPlayingBar extends StatelessWidget {
                 final ctx = playerNavKey?.currentContext;
                 if (ctx != null) PlayerSheet.open(ctx);
               },
-              child: SizedBox(
-                height: 44,
-                child: Row(children: [
-                  const SizedBox(width: 12),
-                  Icon(a.playing ? Icons.graphic_eq : Icons.headphones, color: kGold, size: 20),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(it.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textScaler: TextScaler.noScaling,
-                        style: const TextStyle(color: Colors.white, fontSize: 13.5)),
-                  ),
-                  if (a.loading)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 12),
-                      child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: kGold)),
-                    )
-                  else
-                    IconButton(
-                      // No tooltips here: this bar sits above the pages' overlay.
-                      icon: Icon(a.playing ? Icons.pause : Icons.play_arrow, color: Colors.white),
-                      onPressed: a.toggle,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                SizedBox(
+                  height: 48,
+                  child: Row(children: [
+                    const SizedBox(width: 14),
+                    Icon(a.playing ? CupertinoIcons.waveform : CupertinoIcons.headphones, color: accentOf(context), size: 21),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(it.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textScaler: TextScaler.noScaling,
+                          style: TextStyle(fontFamily: kUiFont, color: ink, fontSize: 14.5, fontWeight: FontWeight.w600)),
                     ),
-                  IconButton(
-                    icon: const Icon(Icons.close, color: Colors.white70, size: 20),
-                    onPressed: a.close,
-                  ),
-                ]),
-              ),
+                    if (a.loading)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: accentOf(context))),
+                      )
+                    else
+                      IconButton(
+                        // No tooltips here: this bar sits above the pages' overlay.
+                        style: IconButton.styleFrom(backgroundColor: Colors.transparent),
+                        icon: Icon(a.playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill, color: ink, size: 23),
+                        onPressed: a.toggle,
+                      ),
+                    IconButton(
+                      style: IconButton.styleFrom(backgroundColor: Colors.transparent),
+                      icon: Icon(CupertinoIcons.xmark, color: mutedOf(context), size: 17),
+                      onPressed: a.close,
+                    ),
+                    const SizedBox(width: 4),
+                  ]),
+                ),
+                StreamBuilder<Duration>(
+                  stream: a.player.positionStream,
+                  builder: (context, snap) {
+                    final t = a.player.duration?.inMilliseconds ?? 0;
+                    return ProgressLine(t <= 0 ? 0 : (snap.data?.inMilliseconds ?? 0) / t, height: 2.5);
+                  },
+                ),
+              ]),
             ),
           ),
         );
@@ -740,7 +791,7 @@ void _sleepMenu(BuildContext context, AudioCenter a) {
         ),
         for (final m in const [15, 30, 45, 60])
           ListTile(
-            leading: const Icon(Icons.bedtime_outlined),
+            leading: const Icon(Sf.bedtime_outlined),
             title: Text('$m دقيقة'),
             onTap: () {
               a.setSleep(m);
@@ -749,7 +800,7 @@ void _sleepMenu(BuildContext context, AudioCenter a) {
           ),
         if (a.sleepAt != null)
           ListTile(
-            leading: const Icon(Icons.close),
+            leading: const Icon(Sf.close),
             title: const Text('إلغاء المؤقت'),
             onTap: () {
               a.setSleep(0);
@@ -810,7 +861,7 @@ class AudioMarksScreen extends StatelessWidget {
           final list = Repository.instance.audioMarks;
           if (list.isEmpty) {
             return const EmptyState(
-                icon: Icons.bookmark_border_rounded,
+                icon: Sf.bookmark_border_rounded,
                 text: 'لا علامات بعد.\nأثناء الاستماع اضغط «علامة هنا» لتحفظ الدقيقة وترجع إليها.');
           }
           return ListView.builder(
@@ -827,14 +878,14 @@ class AudioMarksScreen extends StatelessWidget {
                   contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                   leading: CircleAvatar(
                     backgroundColor: Pal.soft(context),
-                    child: Icon(Icons.play_arrow_rounded, color: Pal.accent(context)),
+                    child: Icon(Sf.play_arrow_rounded, color: Pal.accent(context)),
                   ),
                   title: Text(note.isEmpty ? '${m['title']}' : note, maxLines: 2, overflow: TextOverflow.ellipsis),
                   subtitle: Text('${note.isEmpty ? '' : '${m['title']}  ·  '}${_clock(sec)}',
                       maxLines: 1, overflow: TextOverflow.ellipsis),
                   trailing: IconButton(
                     tooltip: 'حذف',
-                    icon: const Icon(Icons.delete_outline),
+                    icon: const Icon(Sf.delete_outline),
                     onPressed: () => Repository.instance.removeAudioMark(at),
                   ),
                   onTap: () {

@@ -1,14 +1,17 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 import 'package:flutter/services.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 
 import '../services/prayer.dart';
 import '../theme.dart';
 import '../widgets/sky_card.dart';
+import '../ui/kit.dart';
+import '../ui/sf.dart';
 
 Future<void> openPrayer(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrayerScreen()));
@@ -73,42 +76,23 @@ class _PrayerScreenState extends State<PrayerScreen> {
           final times = pr.timesOf(day);
           final next = pr.next();
           return Scaffold(
-            appBar: AppBar(title: const Text('مواقيت الصلاة والقبلة')),
-            body: ListView(padding: const EdgeInsets.all(14), children: [
-              PrayerSkyCard(onTap: () {}),
-              const SizedBox(height: 12),
-              if (_busy) const LinearProgressIndicator(color: kGold),
-              if (!pr.hasPlace || _problem != null) _askCard(pr),
+            appBar: AppBar(title: const Text('أوقات الصلاة والقبلة')),
+            body: ListView(padding: EdgeInsets.fromLTRB(0, 4, 0, MediaQuery.paddingOf(context).bottom + 28), children: [
+              Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: PrayerSkyCard(onTap: () {})),
+              if (_busy) const Padding(padding: EdgeInsets.fromLTRB(24, 12, 24, 0), child: LinearProgressIndicator()),
+              if (!pr.hasPlace || _problem != null) Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 0), child: _askCard(pr)),
               if (times != null) ...[
-                Row(children: [
-                  Text(_tomorrow ? 'مواقيت الغد' : 'مواقيت اليوم',
-                      style: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold, fontSize: 17)),
-                  const Spacer(),
-                  SegmentedButton<bool>(
-                    segments: const [ButtonSegment(value: false, label: Text('اليوم')), ButtonSegment(value: true, label: Text('غداً'))],
-                    selected: {_tomorrow},
-                    onSelectionChanged: (s) => setState(() => _tomorrow = s.first),
-                  ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                  child: LensTabs(items: const ['اليوم', 'غدًا'], selected: _tomorrow ? 1 : 0, onChanged: (i) => setState(() => _tomorrow = i == 1)),
+                ),
+                RowsCard(indent: 60, children: [
+                  for (var i = 0; i < 6; i++) _row(context, pr, i, times[i], !_tomorrow && next?.$1 == i),
                 ]),
-                const SizedBox(height: 6),
-                Card(
-                  margin: EdgeInsets.zero,
-                  child: Column(children: [
-                    for (var i = 0; i < 6; i++)
-                      ListTile(
-                        dense: true,
-                        leading: Icon(
-                            const [Icons.nights_stay_outlined, Icons.wb_twilight, Icons.wb_sunny_outlined, Icons.sunny_snowing, Icons.wb_twilight, Icons.dark_mode_outlined][i],
-                            color: !_tomorrow && next?.$1 == i ? kGold : null),
-                        title: Text(Prayer.names[i],
-                            style: TextStyle(fontWeight: !_tomorrow && next?.$1 == i ? FontWeight.bold : null)),
-                        trailing: Text(_PrayerSkyCardTime.fmt(times[i]),
-                            style: TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.bold,
-                                color: !_tomorrow && next?.$1 == i ? kGold : null)),
-                      ),
-                  ]),
+                if (!kIsWeb) Padding(
+                  padding: const EdgeInsets.fromLTRB(26, 10, 26, 0),
+                  child: Text('اضغط الجرس بجانب الصلاة ليصلك تنبيه عند دخول وقتها.',
+                      style: TextStyle(fontFamily: kUiFont, fontSize: 12.8, height: 1.6, color: mutedOf(context))),
                 ),
                 const SizedBox(height: 14),
                 _Qibla(deg: pr.qibla!, live: _android),
@@ -116,16 +100,66 @@ class _PrayerScreenState extends State<PrayerScreen> {
                 _settings(pr),
                 if (_android) ...[const SizedBox(height: 14), const _WidgetHelp()],
               ],
-              const SizedBox(height: 14),
-              const Text('تُحسب الأوقات في جوالك نفسه، ولا يُرسل موقعك إلى أي مكان. وقد تختلف دقيقة أو دقيقتين عن تقويم بلدك.',
-                  textAlign: TextAlign.center, style: TextStyle(color: Colors.grey, fontSize: 12.5, height: 1.7)),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(28, 16, 28, 0),
+                child: Text('تُحسب الأوقات في جوالك نفسه، ولا يُرسل موقعك إلى أي مكان. وقد تختلف دقيقة أو دقيقتين عن تقويم بلدك.',
+                    textAlign: TextAlign.center, style: TextStyle(fontFamily: kUiFont, color: mutedOf(context), fontSize: 12.5, height: 1.7)),
+              ),
             ]),
           );
         },
       );
 
+  /// One prayer: its sign, its name, its time, and the bell that calls to it.
+  Widget _row(BuildContext context, Prayer pr, int i, DateTime t, bool next) {
+    final on = pr.alerts.contains(i);
+    final ink = next ? accentOf(context) : inkOf(context);
+    return Container(
+      color: next ? accentOf(context).withValues(alpha: isDark(context) ? .12 : .07) : null,
+      padding: const EdgeInsetsDirectional.fromSTEB(18, 6, 8, 6),
+      child: SizedBox(
+        height: 46,
+        child: Row(children: [
+          Icon(
+              const [
+                CupertinoIcons.moon_fill,
+                CupertinoIcons.sunrise_fill,
+                CupertinoIcons.sun_max_fill,
+                CupertinoIcons.sun_min_fill,
+                CupertinoIcons.sunset_fill,
+                CupertinoIcons.moon_fill
+              ][i],
+              size: 22,
+              color: next ? ink : mutedOf(context)),
+          const SizedBox(width: 18),
+          Expanded(
+            child: Text(i == 2 && t.weekday == DateTime.friday ? 'الجمعة' : Prayer.names[i],
+                style: TextStyle(fontFamily: kUiFont, fontSize: 17, fontWeight: next ? FontWeight.w800 : FontWeight.w600, color: ink)),
+          ),
+          Text(prayerClock(t), style: TextStyle(fontFamily: kUiFont, fontSize: 17, fontWeight: FontWeight.w700, color: ink)),
+          SizedBox(
+            width: 50,
+            child: kIsWeb || i == 1
+                ? null
+                : IconButton(
+                    tooltip: on ? 'أطفئ التنبيه' : 'نبّهني',
+                    style: IconButton.styleFrom(backgroundColor: Colors.transparent),
+                    icon: Icon(on ? CupertinoIcons.bell_fill : CupertinoIcons.bell, size: 21, color: on ? accentOf(context) : mutedOf(context).withValues(alpha: .6)),
+                    onPressed: () async {
+                      HapticFeedback.selectionClick();
+                      final ok = await pr.setAlert(i, !on);
+                      if (!context.mounted) return;
+                      toast(context, !ok ? 'اسمح بالإشعارات من إعدادات الجوال أولًا' : (on ? 'أُطفئ تنبيه ${Prayer.names[i]}' : 'سننبّهك عند دخول ${Prayer.names[i]}'), bad: !ok);
+                    },
+                  ),
+          ),
+        ]),
+      ),
+    );
+  }
+
   Widget _askCard(Prayer pr) => Card(
-        margin: const EdgeInsets.only(bottom: 14),
+        margin: EdgeInsets.zero,
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -140,63 +174,58 @@ class _PrayerScreenState extends State<PrayerScreen> {
             const SizedBox(height: 10),
             if (_problem == 'blocked' || _problem == 'off')
               FilledButton.icon(
-                icon: const Icon(Icons.settings),
+                icon: const Icon(Sf.settings),
                 label: const Text('افتح إعدادات الموقع'),
                 onPressed: Prayer.instance.openSettings,
               )
             else
               FilledButton.icon(
-                icon: const Icon(Icons.my_location),
+                icon: const Icon(Sf.my_location),
                 label: const Text('اسمح بمعرفة موقعي'),
                 onPressed: _busy ? null : () => _locate(force: true),
               ),
             const SizedBox(height: 6),
-            OutlinedButton.icon(icon: const Icon(Icons.location_city), label: const Text('اختر مدينتك'), onPressed: _pickCity),
+            OutlinedButton.icon(icon: const Icon(Sf.location_city), label: const Text('اختر مدينتك'), onPressed: _pickCity),
           ]),
         ),
       );
 
-  Widget _settings(Prayer pr) => Card(
-        margin: EdgeInsets.zero,
-        child: Column(children: [
-          ListTile(
-            leading: const Icon(Icons.place_outlined),
-            title: Text(pr.place.isEmpty ? 'موقعك' : pr.place),
-            subtitle: const Text('يُحدَّث وحده مرة في الأسبوع إذا انتقلت إلى مدينة أخرى'),
-            trailing: PopupMenuButton<String>(
-              onSelected: (v) => v == 'gps' ? _locate(force: true) : _pickCity(),
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'gps', child: Text('حدّث موقعي الآن')),
-                PopupMenuItem(value: 'city', child: Text('اختر مدينة')),
-              ],
-            ),
+  Widget _settings(Prayer pr) => GroupCard(title: 'الضبط', children: [
+        Builder(
+          builder: (c) => GroupTile(
+            icon: CupertinoIcons.location_solid,
+            title: pr.place.isEmpty ? 'موقعك' : pr.place,
+            subtitle: 'يُحدَّث وحده إذا انتقلت إلى مدينة أخرى',
+            onTap: () async {
+              final v = await showGlassMenuFrom<String>(c, const [
+                MenuItem('gps', 'حدّث موقعي الآن', CupertinoIcons.location),
+                MenuItem('city', 'اختر مدينة', CupertinoIcons.building_2_fill),
+              ]);
+              if (v == 'gps') _locate(force: true);
+              if (v == 'city') _pickCity();
+            },
           ),
-          ListTile(
-            leading: const Icon(Icons.calculate_outlined),
-            title: const Text('طريقة الحساب'),
-            trailing: DropdownButton<String>(
-              value: pr.method,
-              underline: const SizedBox(),
-              items: [for (final e in Prayer.methods.entries) DropdownMenuItem(value: e.key, child: Text(e.value.$1))],
-              onChanged: (v) => pr.setMethod(v ?? pr.method),
-            ),
+        ),
+        Builder(
+          builder: (c) => GroupTile(
+            icon: CupertinoIcons.compass_fill,
+            title: 'طريقة الحساب',
+            subtitle: Prayer.methods[pr.method]?.$1,
+            onTap: () async {
+              final v = await showGlassMenuFrom<String>(c, [
+                for (final e in Prayer.methods.entries) MenuItem(e.key, e.value.$1, e.key == pr.method ? CupertinoIcons.checkmark_alt : null),
+              ]);
+              if (v != null) pr.setMethod(v);
+            },
           ),
-          SwitchListTile(
-            secondary: const Icon(Icons.wb_sunny_outlined),
-            title: const Text('العصر على المذهب الحنفي'),
-            subtitle: const Text('الأصل: مثل ظل الشيء (الجمهور)'),
-            value: pr.hanafi,
-            onChanged: (v) => pr.setMethod(pr.method, asrHanafi: v),
-          ),
-        ]),
-      );
-}
-
-class _PrayerSkyCardTime {
-  static String fmt(DateTime d) {
-    final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
-    return '$h:${d.minute.toString().padLeft(2, '0')} ${d.hour < 12 ? 'ص' : 'م'}';
-  }
+        ),
+        GroupTile(
+          icon: CupertinoIcons.sun_min_fill,
+          title: 'العصر على المذهب الحنفي',
+          subtitle: 'الأصل: مثل ظل الشيء (الجمهور)',
+          trailing: Switch(value: pr.hanafi, onChanged: (v) => pr.setMethod(pr.method, asrHanafi: v)),
+        ),
+      ]);
 }
 
 class _CityPicker extends StatefulWidget {
@@ -218,7 +247,7 @@ class _CityPickerState extends State<_CityPicker> {
           child: TextField(
             autofocus: true,
             onChanged: (v) => setState(() => _q = v),
-            decoration: const InputDecoration(hintText: 'ابحث عن مدينتك', prefixIcon: Icon(Icons.search), border: OutlineInputBorder()),
+            decoration: const InputDecoration(hintText: 'ابحث عن مدينتك', prefixIcon: Icon(Sf.search), border: OutlineInputBorder()),
           ),
         ),
         Expanded(
@@ -279,9 +308,9 @@ class _QiblaState extends State<_Qibla> {
     final turn = h == null ? widget.deg : widget.deg - h;
     final facing = h != null && ((turn % 360 + 360) % 360 < 5 || (turn % 360 + 360) % 360 > 355);
     return Card(
-      margin: EdgeInsets.zero,
+      margin: const EdgeInsets.symmetric(horizontal: 16),
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(18),
         child: Column(children: [
           const Text('اتجاه القبلة', style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold, fontSize: 17)),
           const SizedBox(height: 10),
@@ -292,19 +321,19 @@ class _QiblaState extends State<_Qibla> {
               Container(
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: Border.all(color: facing ? const Color(0xFF2E7D32) : kGold, width: 3),
-                  color: kGold.withValues(alpha: .06),
+                  border: Border.all(color: facing ? kOk : accentOf(context), width: 3),
+                  color: accentOf(context).withValues(alpha: .05),
                 ),
               ),
               Transform.rotate(
                 angle: turn * math.pi / 180,
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.mosque, color: facing ? const Color(0xFF2E7D32) : kGold, size: 34),
-                  Container(width: 4, height: 60, color: facing ? const Color(0xFF2E7D32) : kGold),
+                  Icon(Sf.mosque, color: facing ? kOk : accentOf(context), size: 34),
+                  Container(width: 4, height: 60, color: facing ? kOk : accentOf(context)),
                   const SizedBox(height: 64),
                 ]),
               ),
-              const CircleAvatar(radius: 6, backgroundColor: kGold),
+              CircleAvatar(radius: 6, backgroundColor: accentOf(context)),
             ]),
           ),
           const SizedBox(height: 8),
@@ -312,7 +341,7 @@ class _QiblaState extends State<_Qibla> {
               h == null
                   ? 'القبلة على ${widget.deg.round()}° من الشمال (باتجاه عقارب الساعة)'
                   : facing
-                      ? 'أنت مستقبل القبلة ✓'
+                      ? 'أنت مستقبل القبلة'
                       : 'ضع الجوال مستوياً، ثم أدِره حتى يصير السهم إلى الأعلى',
               textAlign: TextAlign.center,
               style: const TextStyle(height: 1.6)),
@@ -330,15 +359,15 @@ class _WidgetHelp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Card(
-        margin: EdgeInsets.zero,
+        margin: const EdgeInsets.symmetric(horizontal: 16),
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(18),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const Text('أضف المواقيت إلى شاشة الجوال',
                 style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold, fontSize: 16)),
             const SizedBox(height: 8),
             FilledButton.icon(
-              icon: const Icon(Icons.add_to_home_screen),
+              icon: const Icon(Sf.add_to_home_screen),
               label: const Text('أضف الآن'),
               onPressed: () async {
                 bool ok = false;

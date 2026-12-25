@@ -12,6 +12,7 @@ permissions = [
     "android.permission.INTERNET",
     "android.permission.POST_NOTIFICATIONS",
     "android.permission.RECEIVE_BOOT_COMPLETED",
+    "android.permission.SCHEDULE_EXACT_ALARM",
     "android.permission.RECORD_AUDIO",
 ]
 for p in permissions:
@@ -92,15 +93,16 @@ android {''', 1)
         kts.write_text(g, encoding="utf-8")
         print("Release signing configured")
 
-# --- Launch screen background: dark green instead of white ---------------
-for d in ["drawable", "drawable-v21"]:
+# --- Launch screen background: the page's own colour, light by day and black by night ---------------
+for d, page in [("drawable", "#F2F2F7"), ("drawable-v21", "#F2F2F7"), ("drawable-night", "#000000"), ("drawable-night-v21", "#000000")]:
     lb = Path(f"android/app/src/main/res/{d}/launch_background.xml")
-    if lb.exists():
+    if lb.exists() or "night" in d:
+        lb.parent.mkdir(parents=True, exist_ok=True)
         lb.write_text('''<?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item><color android:color="#340A14" /></item>
+    <item><color android:color="PAGE" /></item>
 </layer-list>
-''', encoding="utf-8")
+'''.replace("PAGE", page), encoding="utf-8")
 print("Launch background set")
 
 # --- Choosable phone icon («شعار التطبيق»): launcher aliases -------------

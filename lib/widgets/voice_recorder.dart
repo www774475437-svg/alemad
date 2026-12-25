@@ -3,11 +3,12 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 
 import '../theme.dart';
+import '../ui/sf.dart';
 
 /// A recording made in the app: its bytes and its file type (ogg or m4a).
 class Recorded {
@@ -91,7 +92,7 @@ class _VoiceRecorderState extends State<VoiceRecorder> {
         heroTag: null,
         backgroundColor: _on ? Colors.red : kGold,
         onPressed: _on ? _stop : _start,
-        child: Icon(_on ? Icons.stop : Icons.mic, color: Colors.white),
+        child: Icon(_on ? Sf.stop : Sf.mic, color: Colors.white),
       ),
       const SizedBox(width: 10),
       Expanded(
@@ -106,7 +107,7 @@ class _VoiceRecorderState extends State<VoiceRecorder> {
       if (_last != null && !_on)
         IconButton(
           tooltip: 'حذف التسجيل',
-          icon: const Icon(Icons.delete_outline),
+          icon: const Icon(Sf.delete_outline),
           onPressed: () {
             setState(() => _last = null);
             widget.onDone(null);

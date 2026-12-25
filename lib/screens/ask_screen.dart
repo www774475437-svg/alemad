@@ -1,5 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/safe_prefs.dart';
 
@@ -11,6 +11,7 @@ import '../services/cloud.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'account_screens.dart';
+import '../ui/sf.dart';
 
 /// «اسأل الشيخ»: the user sends a question and sees the sheikh's replies
 /// here, like a private chat.
@@ -82,14 +83,14 @@ class _AskScreenState extends State<AskScreen> {
         builder: (context, _) {
           if (!cloud.ready) {
             return const _Info(
-              icon: Icons.wifi_off,
+              icon: Sf.wifi_off,
               title: 'لا يوجد اتصال',
               text: 'تأكد من الاتصال بالإنترنت ثم افتح الصفحة مرة أخرى.',
             );
           }
           if (cloud.user == null) {
             return _Info(
-              icon: Icons.forum_outlined,
+              icon: Sf.forum_outlined,
               title: 'سجّل الدخول لترسل سؤالك',
               text: 'نحتاج حسابك ليصلك جواب الشيخ في محادثة خاصة بك.\n'
                   'وإذا نُشر الجواب في التطبيق فلا يظهر اسمك أبداً.',
@@ -110,7 +111,7 @@ class _AskScreenState extends State<AskScreen> {
                   stream: cloud.myQuestions(),
                   builder: (context, snap) {
                     if (snap.hasError) {
-                      return const EmptyState(icon: Icons.error_outline, text: 'تعذّر تحميل الأسئلة');
+                      return const EmptyState(icon: Sf.error_outline, text: 'تعذّر تحميل الأسئلة');
                     }
                     if (!snap.hasData) return const Center(child: CircularProgressIndicator());
                     final docs = [...snap.data!.docs];
@@ -126,7 +127,7 @@ class _AskScreenState extends State<AskScreen> {
                         .addPostFrameCallback((_) => Cloud.instance.markRepliesSeen());
                     if (docs.isEmpty) {
                       return const EmptyState(
-                        icon: Icons.forum_outlined,
+                        icon: Sf.forum_outlined,
                         text: 'اكتب سؤالك في الأسفل.\nيصلك جواب الشيخ هنا، ولا يراه غيرك إلا إذا نشره الشيخ دون اسمك.',
                       );
                     }
@@ -206,7 +207,7 @@ class _AskScreenState extends State<AskScreen> {
                               child: _sending
                                   ? const SizedBox(
                                       width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                                  : const Icon(Icons.send),
+                                  : const Icon(Sf.send),
                             ),
                           ],
                         ),
@@ -249,10 +250,10 @@ class _Similar extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 5),
               child: Row(
                 children: [
-                  const Icon(Icons.article_outlined, size: 18, color: kGold),
+                  const Icon(Sf.article_outlined, size: 18, color: kGold),
                   const SizedBox(width: 6),
                   Expanded(child: Text(f.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13))),
-                  const Icon(Icons.chevron_left, size: 18),
+                  const Icon(Sf.chevron_left, size: 18),
                 ],
               ),
             ),
@@ -314,7 +315,7 @@ class _QuestionBubble extends StatelessWidget {
                 ? const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.schedule, size: 16, color: Colors.grey),
+                      Icon(Sf.schedule, size: 16, color: Colors.grey),
                       SizedBox(width: 6),
                       Text('بانتظار رد الشيخ', style: TextStyle(color: Colors.grey)),
                     ],
@@ -328,7 +329,7 @@ class _QuestionBubble extends StatelessWidget {
                       SelectableText(reply, style: const TextStyle(fontSize: 16, height: 1.8)),
                       if (ref != null)
                         TextButton.icon(
-                          icon: const Icon(Icons.open_in_new, size: 18),
+                          icon: const Icon(Sf.open_in_new, size: 18),
                           label: const Text('فتح الجواب'),
                           onPressed: () => openFatwa(context, ref),
                         ),

@@ -4,7 +4,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 import 'my_benefits.dart' show benefitSheet;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -22,6 +22,7 @@ import '../widgets/common.dart' show openUrl;
 import '../widgets/source_book.dart' show openBook;
 import '../services/quiz.dart';
 import 'quiz_screens.dart';
+import '../ui/sf.dart';
 
 /// A bookmark on a page: its colour has a meaning, and it can carry a note.
 class BookMark {
@@ -417,7 +418,7 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
                 if (_mine.isNotEmpty)
                   IconButton(
                     tooltip: 'مشاركة الملاحظات',
-                    icon: const Icon(Icons.share_outlined),
+                    icon: const Icon(Sf.share_outlined),
                     onPressed: () => Share.share(_notesText(_mine)),
                   ),
               ]),
@@ -450,7 +451,7 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
                           _go(l[i].page);
                         },
                         trailing: IconButton(
-                          icon: const Icon(Icons.delete_outline),
+                          icon: const Icon(Sf.delete_outline),
                           onPressed: () async {
                             _marks.remove(l[i]);
                             await ReaderStore.saveMarks(_marks);
@@ -570,16 +571,16 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
                 const SizedBox(height: 12),
                 SegmentedButton<_Paper>(
                   segments: const [
-                    ButtonSegment(value: _Paper.white, label: Text('أبيض'), icon: Icon(Icons.light_mode_outlined)),
-                    ButtonSegment(value: _Paper.sepia, label: Text('ورقي'), icon: Icon(Icons.auto_stories_outlined)),
-                    ButtonSegment(value: _Paper.night, label: Text('ليلي'), icon: Icon(Icons.dark_mode_outlined)),
+                    ButtonSegment(value: _Paper.white, label: Text('أبيض'), icon: Icon(Sf.light_mode_outlined)),
+                    ButtonSegment(value: _Paper.sepia, label: Text('ورقي'), icon: Icon(Sf.auto_stories_outlined)),
+                    ButtonSegment(value: _Paper.night, label: Text('ليلي'), icon: Icon(Sf.dark_mode_outlined)),
                   ],
                   selected: {_paper},
                   onSelectionChanged: (s) => both(() => _paper = s.first),
                 ),
                 const SizedBox(height: 12),
                 Row(children: [
-                  const Icon(Icons.brightness_6_outlined),
+                  const Icon(Sf.brightness_6_outlined),
                   const SizedBox(width: 8),
                   const Text('الإضاءة'),
                   Expanded(
@@ -603,11 +604,11 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
                   },
                 ),
                 Row(children: [
-                  const Icon(Icons.timer_outlined),
+                  const Icon(Sf.timer_outlined),
                   const SizedBox(width: 8),
                   Expanded(child: Text('التقليب التلقائي: صفحة كل $_autoSeconds ثانية')),
-                  IconButton(onPressed: () => both(() => _speed(-5)), icon: const Icon(Icons.remove_circle_outline)),
-                  IconButton(onPressed: () => both(() => _speed(5)), icon: const Icon(Icons.add_circle_outline)),
+                  IconButton(onPressed: () => both(() => _speed(-5)), icon: const Icon(Sf.remove_circle_outline)),
+                  IconButton(onPressed: () => both(() => _speed(5)), icon: const Icon(Sf.add_circle_outline)),
                 ]),
                 const Text('للتكبير: باعد بإصبعين على الصفحة. وأدِر الجوال بالعرض لصفحة أعرض.',
                     style: TextStyle(color: Colors.grey, fontSize: 12.5)),
@@ -675,7 +676,7 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
                   : [
                       IconButton(
                         tooltip: _searching ? 'إغلاق البحث' : 'بحث في الكتاب',
-                        icon: Icon(_searching ? Icons.close : Icons.search),
+                        icon: Icon(_searching ? Sf.close : Sf.search),
                         onPressed: () => setState(() {
                           _searching = !_searching;
                           if (!_searching) _searcher.resetTextSearch();
@@ -683,13 +684,13 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
                       ),
                       IconButton(
                         tooltip: 'فائدة من هذه الصفحة: احفظها أو اصنع منها صورة',
-                        icon: const Icon(Icons.lightbulb_outline),
+                        icon: const Icon(Sf.lightbulb_outline),
                         onPressed: _benefit,
                       ),
                       if (Quiz.instance.ofBook(widget.book.id).isNotEmpty)
                         IconButton(
                           tooltip: 'اختبر نفسك في هذا الكتاب',
-                          icon: const Icon(Icons.quiz_outlined),
+                          icon: const Icon(Sf.quiz_outlined),
                           onPressed: () {
                             final l = Quiz.instance.ofBook(widget.book.id)..shuffle();
                             final take = l.take(10).toList();
@@ -697,8 +698,8 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
                                 builder: (_) => QuestionScreen(q: take.first, queue: take.sublist(1))));
                           },
                         ),
-                      IconButton(tooltip: 'العلامات والملاحظات', icon: const Icon(Icons.bookmarks_outlined), onPressed: _showMarks),
-                      IconButton(tooltip: 'إعدادات القراءة', icon: const Icon(Icons.tune), onPressed: _settings),
+                      IconButton(tooltip: 'العلامات والملاحظات', icon: const Icon(Sf.bookmarks_outlined), onPressed: _showMarks),
+                      IconButton(tooltip: 'إعدادات القراءة', icon: const Icon(Sf.tune), onPressed: _settings),
                       PopupMenuButton<String>(
                         onSelected: (v) {
                           switch (v) {
@@ -734,21 +735,21 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(_error == 'web' ? Icons.menu_book : Icons.wifi_off, size: 56, color: _error == 'web' ? kGold : Colors.grey),
+                  Icon(_error == 'web' ? Sf.menu_book : Sf.wifi_off, size: 56, color: _error == 'web' ? kGold : Colors.grey),
                   const SizedBox(height: 12),
                   Text(_error == 'web' ? 'يُقرأ الكتاب في الموقع بعارض جوجل' : _error!, textAlign: TextAlign.center),
                   const SizedBox(height: 12),
                   _error == 'web'
                       ? FilledButton.icon(
                           onPressed: () => openUrl(context, widget.book.previewUrl),
-                          icon: const Icon(Icons.open_in_new),
+                          icon: const Icon(Sf.open_in_new),
                           label: const Text('افتح الكتاب'))
                       : Wrap(alignment: WrapAlignment.center, spacing: 10, runSpacing: 10, children: [
                           FilledButton.icon(
-                              onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('إعادة المحاولة')),
+                              onPressed: _load, icon: const Icon(Sf.refresh), label: const Text('إعادة المحاولة')),
                           OutlinedButton.icon(
                               onPressed: () => openUrl(context, widget.book.previewUrl),
-                              icon: const Icon(Icons.open_in_new),
+                              icon: const Icon(Sf.open_in_new),
                               label: const Text('اقرأه بعارض جوجل')),
                         ]),
                 ],
@@ -761,7 +762,7 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.menu_book, size: 64, color: kGold),
+                        const Icon(Sf.menu_book, size: 64, color: kGold),
                         const SizedBox(height: 16),
                         Text(widget.book.title,
                             textAlign: TextAlign.center,
@@ -842,7 +843,7 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
                             child: Row(children: [
                               IconButton(
                                   color: Colors.white,
-                                  icon: const Icon(Icons.keyboard_arrow_up),
+                                  icon: const Icon(Sf.keyboard_arrow_up),
                                   onPressed: () => _searcher.goToPrevMatch()),
                               Expanded(
                                 child: Text(
@@ -853,12 +854,12 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
                               TextButton.icon(
                                 style: TextButton.styleFrom(foregroundColor: kGold),
                                 onPressed: _matchesList,
-                                icon: const Icon(Icons.list_rounded, size: 20),
+                                icon: const Icon(Sf.list_rounded, size: 20),
                                 label: const Text('كل المواضع'),
                               ),
                               IconButton(
                                   color: Colors.white,
-                                  icon: const Icon(Icons.keyboard_arrow_down),
+                                  icon: const Icon(Sf.keyboard_arrow_down),
                                   onPressed: () => _searcher.goToNextMatch()),
                             ]),
                           ),
@@ -884,7 +885,7 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
                                       IconButton(
                                         tooltip: 'إظهار الأزرار',
                                         color: Colors.white,
-                                        icon: const Icon(Icons.fullscreen_exit),
+                                        icon: const Icon(Sf.fullscreen_exit),
                                         onPressed: () => setState(() => _focus = false),
                                       ),
                                     ])
@@ -892,7 +893,7 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
                                       IconButton(
                                         tooltip: 'علامة على هذه الصفحة',
                                         color: marked.isEmpty ? Colors.white : BookMark.colors[marked.last.color],
-                                        icon: Icon(marked.isEmpty ? Icons.bookmark_add_outlined : Icons.bookmark),
+                                        icon: Icon(marked.isEmpty ? Sf.bookmark_add_outlined : Sf.bookmark),
                                         onPressed: _addMark,
                                       ),
                                       InkWell(
@@ -906,20 +907,20 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
                                       IconButton(
                                         tooltip: _auto == null ? 'التقليب التلقائي' : 'إيقاف التقليب',
                                         color: _auto == null ? Colors.white : kGold,
-                                        icon: Icon(_auto == null ? Icons.play_circle_outline : Icons.pause_circle_outline),
+                                        icon: Icon(_auto == null ? Sf.play_circle_outline : Sf.pause_circle_outline),
                                         onPressed: _toggleAuto,
                                       ),
                                       if (_auto != null) ...[
                                         IconButton(
                                             tooltip: 'أبطأ',
                                             color: Colors.white,
-                                            icon: const Icon(Icons.remove, size: 18),
+                                            icon: const Icon(Sf.remove, size: 18),
                                             onPressed: () => _speed(5)),
                                         Text('$_autoSeconds ث', style: const TextStyle(color: kGold, fontSize: 12)),
                                         IconButton(
                                             tooltip: 'أسرع',
                                             color: Colors.white,
-                                            icon: const Icon(Icons.add, size: 18),
+                                            icon: const Icon(Sf.add, size: 18),
                                             onPressed: () => _speed(-5)),
                                       ],
                                     ]),
@@ -968,7 +969,7 @@ class _ReaderNotebookScreenState extends State<ReaderNotebookScreen> {
           if (l.isNotEmpty)
             IconButton(
               tooltip: 'مشاركة',
-              icon: const Icon(Icons.share_outlined),
+              icon: const Icon(Sf.share_outlined),
               onPressed: () => Share.share([
                 'ملاحظاتي من كتب الشيخ',
                 for (final m in l)
@@ -1052,14 +1053,14 @@ class _BrokenBook extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(28),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.menu_book_outlined, size: 56, color: kGold),
+            const Icon(Sf.menu_book_outlined, size: 56, color: kGold),
             const SizedBox(height: 12),
             const Text('تعذّر فتح نسخة الكتاب المحفوظة في جهازك', textAlign: TextAlign.center),
             const SizedBox(height: 14),
             Wrap(alignment: WrapAlignment.center, spacing: 10, runSpacing: 10, children: [
-              FilledButton.icon(onPressed: onRetry, icon: const Icon(Icons.download), label: const Text('نزّله من جديد')),
+              FilledButton.icon(onPressed: onRetry, icon: const Icon(Sf.download), label: const Text('نزّله من جديد')),
               OutlinedButton.icon(
-                  onPressed: onViewer, icon: const Icon(Icons.open_in_new), label: const Text('اقرأه بعارض جوجل')),
+                  onPressed: onViewer, icon: const Icon(Sf.open_in_new), label: const Text('اقرأه بعارض جوجل')),
             ]),
           ]),
         ),

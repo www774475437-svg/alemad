@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
@@ -15,6 +15,7 @@ import '../services/quiz.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/source_book.dart';
+import '../ui/sf.dart';
 
 void _toast(BuildContext context, String text, {bool ok = true}) {
   ScaffoldMessenger.of(context)
@@ -95,7 +96,7 @@ class _QuizHomeScreenState extends State<QuizHomeScreen> {
             actions: [
               IconButton(
                 tooltip: 'بحث في الأسئلة',
-                icon: const Icon(Icons.search),
+                icon: const Icon(Sf.search),
                 onPressed: () =>
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const QuizSearchScreen())),
               ),
@@ -124,7 +125,7 @@ class _QuizHomeScreenState extends State<QuizHomeScreen> {
           ),
           floatingActionButton: staff
               ? FloatingActionButton.extended(
-                  icon: const Icon(Icons.add),
+                  icon: const Icon(Sf.add),
                   label: const Text('سؤال جديد'),
                   onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                       builder: (_) => QuestionEditor(
@@ -148,7 +149,7 @@ class _QuizHomeScreenState extends State<QuizHomeScreen> {
                                   minimumSize: const Size.fromHeight(48),
                                   foregroundColor: const Color(0xFFC62828),
                                   side: const BorderSide(color: Color(0xFFC62828))),
-                              icon: const Icon(Icons.replay),
+                              icon: const Icon(Sf.replay),
                               label: Text('أخطائي (${quiz.mistakes.length})'),
                               onPressed: () => Navigator.of(context)
                                   .push(MaterialPageRoute(builder: (_) => const MyMistakesScreen())),
@@ -161,7 +162,7 @@ class _QuizHomeScreenState extends State<QuizHomeScreen> {
                                   minimumSize: const Size.fromHeight(48),
                                   foregroundColor: const Color(0xFF2E7D32),
                                   side: const BorderSide(color: Color(0xFF2E7D32))),
-                              icon: const Icon(Icons.fact_check_outlined),
+                              icon: const Icon(Sf.fact_check_outlined),
                               label: const Text('مراجعة ما أجبت عنه'),
                               onPressed: () => Navigator.of(context)
                                   .push(MaterialPageRoute(builder: (_) => const MyRightScreen())),
@@ -177,7 +178,7 @@ class _QuizHomeScreenState extends State<QuizHomeScreen> {
                             color: kGold.withValues(alpha: .16),
                             margin: EdgeInsets.zero,
                             child: ListTile(
-                              leading: const Icon(Icons.favorite, color: kGold),
+                              leading: const Icon(Sf.favorite, color: kGold),
                               title: const Text('من الشيخ', style: TextStyle(fontWeight: FontWeight.bold)),
                               subtitle: Text(quiz.thanks, style: const TextStyle(height: 1.7)),
                             ),
@@ -319,7 +320,7 @@ class _ScoreHeader extends StatelessWidget {
       ),
       child: Column(children: [
         Row(children: [
-          const Icon(Icons.quiz_outlined, color: kGold, size: 30),
+          const Icon(Sf.quiz_outlined, color: kGold, size: 30),
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -339,10 +340,10 @@ class _ScoreHeader extends StatelessWidget {
         ]),
         const Divider(color: Colors.white24, height: 18),
         Row(children: [
-          btn(Icons.person_outline, 'ملفي', const QuizProfileScreen()),
-          btn(Icons.leaderboard_outlined, 'المتصدرون', const LeaderboardScreen()),
-          btn(Icons.replay_outlined, 'أخطائي', const QuizListScreen(kind: 'wrong')),
-          btn(Icons.bookmark_border, 'المحفوظة', const QuizListScreen(kind: 'saved')),
+          btn(Sf.person_outline, 'ملفي', const QuizProfileScreen()),
+          btn(Sf.leaderboard_outlined, 'المتصدرون', const LeaderboardScreen()),
+          btn(Sf.replay_outlined, 'أخطائي', const QuizListScreen(kind: 'wrong')),
+          btn(Sf.bookmark_border, 'المحفوظة', const QuizListScreen(kind: 'saved')),
         ]),
       ]),
     );
@@ -377,7 +378,7 @@ class _CatButton extends StatelessWidget {
                 Icon(chapterIcon(cat.icon), color: kGold, size: 26),
                 const Spacer(),
                 if (cat.hidden)
-                  const Icon(Icons.visibility_off_outlined, color: Colors.white70, size: 18)
+                  const Icon(Sf.visibility_off_outlined, color: Colors.white70, size: 18)
                 else if (quiz.hasNewIn(cat.id))
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -444,7 +445,7 @@ class _QuizCategoryScreenState extends State<QuizCategoryScreen> {
               if (quiz.isStaff)
                 IconButton(
                   tooltip: 'ترتيب الأسئلة',
-                  icon: Icon(_arrange ? Icons.check : Icons.swap_vert),
+                  icon: Icon(_arrange ? Sf.check : Sf.swap_vert),
                   onPressed: () => setState(() => _arrange = !_arrange),
                 ),
             ],
@@ -469,7 +470,7 @@ class _QuizCategoryScreenState extends State<QuizCategoryScreen> {
                         margin: EdgeInsets.zero,
                         color: const Color(0xFF2E7D32),
                         child: ListTile(
-                          leading: const Icon(Icons.workspace_premium, color: kGold, size: 32),
+                          leading: const Icon(Sf.workspace_premium, color: kGold, size: 32),
                           title: Text('أتممت أسئلة «${widget.cat.name}»',
                               style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                           subtitle: Text(
@@ -484,7 +485,7 @@ class _QuizCategoryScreenState extends State<QuizCategoryScreen> {
                       )
                     : FilledButton.icon(
                         style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-                        icon: const Icon(Icons.play_arrow_rounded),
+                        icon: const Icon(Sf.play_arrow_rounded),
                         label: Text(done == 0 ? 'ابدأ الأسئلة' : 'أكمل ($done من $total)'),
                         onPressed: () {
                           final rest = [
@@ -498,7 +499,7 @@ class _QuizCategoryScreenState extends State<QuizCategoryScreen> {
             Expanded(
               child: list.isEmpty
                   ? EmptyState(
-                      icon: Icons.quiz_outlined,
+                      icon: Sf.quiz_outlined,
                       text: quiz.isStaff ? 'لا أسئلة هنا بعد. أضف سؤالاً من الزر في الصفحة السابقة.' : 'لا أسئلة هنا بعد، قريباً إن شاء الله.')
                   : _arrange
                       ? ReorderableListView.builder(
@@ -511,7 +512,7 @@ class _QuizCategoryScreenState extends State<QuizCategoryScreen> {
                           },
                           itemBuilder: (context, i) => ListTile(
                             key: ValueKey(list[i].id),
-                            leading: const Icon(Icons.drag_handle),
+                            leading: const Icon(Sf.drag_handle),
                             title: Text(list[i].text, maxLines: 2, overflow: TextOverflow.ellipsis),
                           ),
                         )
@@ -547,14 +548,14 @@ class _QTile extends StatelessWidget {
     ];
     return ListTile(
       leading: Icon(
-        m == null ? Icons.radio_button_unchecked : (m.ok ? Icons.check_circle : Icons.cancel),
+        m == null ? Sf.radio_button_unchecked : (m.ok ? Sf.check_circle : Sf.cancel),
         color: m == null ? Colors.grey : (m.ok ? const Color(0xFF2E7D32) : const Color(0xFFC62828)),
       ),
       title: Text(q.text, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(height: 1.5)),
       subtitle: Text(tags.join(' · '), style: const TextStyle(fontSize: 12)),
       trailing: quiz.isStaff
           ? IconButton(
-              icon: const Icon(Icons.edit_outlined),
+              icon: const Icon(Sf.edit_outlined),
               onPressed: () =>
                   Navigator.of(context).push(MaterialPageRoute(builder: (_) => QuestionEditor(q: q))),
             )
@@ -688,7 +689,7 @@ class _QuestionScreenState extends State<QuestionScreen> {
           if (!widget.preview)
             IconButton(
               tooltip: 'حفظ السؤال',
-              icon: Icon(quiz.saved.contains(q.id) ? Icons.bookmark : Icons.bookmark_border),
+              icon: Icon(quiz.saved.contains(q.id) ? Sf.bookmark : Sf.bookmark_border),
               onPressed: () => quiz.toggleSaved(q.id).then((_) => setState(() {})),
             ),
           PopupMenuButton<String>(
@@ -735,7 +736,7 @@ class _QuestionScreenState extends State<QuestionScreen> {
             const Spacer(),
             if (_t != null && _t!.isActive)
               Chip(
-                avatar: const Icon(Icons.timer_outlined, size: 18),
+                avatar: const Icon(Sf.timer_outlined, size: 18),
                 label: Text('$_left ث'),
                 backgroundColor: _left <= 10 ? Colors.red.withValues(alpha: .15) : null,
               ),
@@ -767,7 +768,7 @@ class _QuestionScreenState extends State<QuestionScreen> {
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: TextButton.icon(
-                icon: const Icon(Icons.lightbulb_outline, color: kGold),
+                icon: const Icon(Sf.lightbulb_outline, color: kGold),
                 label: Text(_showHint ? q.hint : 'تلميح'),
                 onPressed: () => setState(() => _showHint = true),
               ),
@@ -787,7 +788,7 @@ class _QuestionScreenState extends State<QuestionScreen> {
                 ),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
-                    Icon(ok ? Icons.check_circle : Icons.cancel,
+                    Icon(ok ? Sf.check_circle : Sf.cancel,
                         color: ok ? const Color(0xFF2E7D32) : const Color(0xFFC62828), size: 30),
                     const SizedBox(width: 8),
                     Text(ok ? 'أحسنت، جوابك صحيح' : (chosen == -1 && q.type != QuizType.order ? 'انتهى الوقت' : 'جوابك خطأ'),
@@ -842,7 +843,7 @@ class _QuestionScreenState extends State<QuestionScreen> {
               Padding(
                 padding: const EdgeInsets.only(top: 10),
                 child: OutlinedButton.icon(
-                  icon: const Icon(Icons.link),
+                  icon: const Icon(Sf.link),
                   label: Text(q.linkTitle.isEmpty ? 'للاستزادة' : q.linkTitle),
                   onPressed: () => openUrl(context, q.linkUrl),
                 ),
@@ -851,7 +852,7 @@ class _QuestionScreenState extends State<QuestionScreen> {
             Row(children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  icon: const Icon(Icons.share_outlined),
+                  icon: const Icon(Sf.share_outlined),
                   label: const Text('شارك النتيجة'),
                   onPressed: () => shareBoundary(context, _cardKey,
                       '${q.text}\n\n${ok ? 'أجبت صحيحاً ✅' : 'أخطأت ❌'} في قسم الأسئلة من تطبيق «سلمان العماد»\nhttps://www774475437-svg.github.io/alemad'),
@@ -861,7 +862,7 @@ class _QuestionScreenState extends State<QuestionScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: FilledButton.icon(
-                    icon: const Icon(Icons.arrow_back),
+                    icon: const Icon(Sf.arrow_back),
                     label: const Text('التالي'),
                     onPressed: () => Navigator.of(context).pushReplacement(MaterialPageRoute(
                         builder: (_) => QuestionScreen(
@@ -989,7 +990,7 @@ class _QuestionScreenState extends State<QuestionScreen> {
               child: ListTile(
                 leading: CircleAvatar(radius: 14, child: Text('${i + 1}')),
                 title: Text(q.choices[_orderNow[i]]),
-                trailing: const Icon(Icons.drag_handle),
+                trailing: const Icon(Sf.drag_handle),
               ),
             ),
         ],
@@ -1079,9 +1080,9 @@ class _ChoiceTile extends StatelessWidget {
                 padding: const EdgeInsetsDirectional.only(start: 6),
                 child: Text('$pct٪', style: const TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
               ),
-            if (state == 3) const Icon(Icons.check_box, color: kGold),
-            if (state == 1) const Icon(Icons.check_circle, color: Color(0xFF2E7D32)),
-            if (state == 2) const Icon(Icons.cancel, color: Color(0xFFC62828)),
+            if (state == 3) const Icon(Sf.check_box, color: kGold),
+            if (state == 1) const Icon(Sf.check_circle, color: Color(0xFF2E7D32)),
+            if (state == 2) const Icon(Sf.cancel, color: Color(0xFFC62828)),
           ]),
         ),
       ),
@@ -1112,13 +1113,13 @@ class QuizOfDayCard extends StatelessWidget {
             padding: const EdgeInsets.all(14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                const Icon(Icons.help_outline, color: kGold),
+                const Icon(Sf.help_outline, color: kGold),
                 const SizedBox(width: 6),
                 const Text('سؤال اليوم',
                     style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold, fontSize: 16, color: kGold)),
                 const Spacer(),
                 if (m != null)
-                  Icon(m.ok ? Icons.check_circle : Icons.cancel,
+                  Icon(m.ok ? Sf.check_circle : Sf.cancel,
                       color: m.ok ? const Color(0xFF2E7D32) : const Color(0xFFC62828), size: 20),
               ]),
               const SizedBox(height: 6),
@@ -1163,7 +1164,7 @@ class _QuizHomeStripState extends State<QuizHomeStrip> {
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
               child: FilledButton.tonalIcon(
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                icon: const Icon(Icons.quiz_outlined),
+                icon: const Icon(Sf.quiz_outlined),
                 label: const Text('الأسئلة'),
                 onPressed: () => openQuiz(context),
               ),
@@ -1188,7 +1189,7 @@ class QuizListScreen extends StatelessWidget {
             appBar: AppBar(title: Text(kind == 'wrong' ? 'مراجعة أخطائي' : 'الأسئلة المحفوظة')),
             body: list.isEmpty
                 ? EmptyState(
-                    icon: kind == 'wrong' ? Icons.task_alt : Icons.bookmark_border,
+                    icon: kind == 'wrong' ? Sf.task_alt : Sf.bookmark_border,
                     text: kind == 'wrong' ? 'لا أخطاء عندك، بارك الله فيك.' : 'لم تحفظ أسئلة بعد.')
                 : ListView.separated(
                     itemCount: list.length,
@@ -1222,9 +1223,9 @@ class _QuizSearchScreenState extends State<QuizSearchScreen> {
         ),
       ),
       body: _t.trim().isEmpty
-          ? const EmptyState(icon: Icons.search, text: 'اكتب كلمة للبحث.')
+          ? const EmptyState(icon: Sf.search, text: 'اكتب كلمة للبحث.')
           : res.isEmpty
-              ? const EmptyState(icon: Icons.search_off, text: 'لا نتائج.')
+              ? const EmptyState(icon: Sf.search_off, text: 'لا نتائج.')
               : ListView.separated(
                   itemCount: res.length,
                   separatorBuilder: (_, __) => const Divider(height: 1),
@@ -1308,7 +1309,7 @@ class _QuizProfileScreenState extends State<QuizProfileScreen> {
             ),
             const SizedBox(height: 10),
             OutlinedButton.icon(
-              icon: const Icon(Icons.share_outlined),
+              icon: const Icon(Sf.share_outlined),
               label: const Text('شارك نتيجتي صورةً'),
               onPressed: () => shareBoundary(context, _key,
                   'نتيجتي في قسم الأسئلة من تطبيق «سلمان العماد»: ${quiz.right} جواباً صحيحاً\nhttps://www774475437-svg.github.io/alemad'),
@@ -1328,7 +1329,7 @@ class _QuizProfileScreenState extends State<QuizProfileScreen> {
               return Card(
                 margin: EdgeInsets.zero,
                 child: ListTile(
-                  leading: const Icon(Icons.calendar_month, color: kGold),
+                  leading: const Icon(Sf.calendar_month, color: kGold),
                   title: const Text('ملخّص هذا الشهر', style: TextStyle(fontWeight: FontWeight.bold)),
                   subtitle: Text(m.$1 == 0
                       ? 'لم تجب هذا الشهر بعد.'
@@ -1420,7 +1421,7 @@ class _Board extends StatelessWidget {
           if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
           final l = snap.data ?? const [];
           if (snap.hasError || l.isEmpty) {
-            return const EmptyState(icon: Icons.leaderboard_outlined, text: 'لا متصدرين بعد. كن أولهم!');
+            return const EmptyState(icon: Sf.leaderboard_outlined, text: 'لا متصدرين بعد. كن أولهم!');
           }
           return ListView.separated(
             padding: const EdgeInsets.symmetric(vertical: 8),
@@ -1439,7 +1440,7 @@ class _Board extends StatelessWidget {
                 onTap: l[i].no > 0
                     ? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PublicProfileScreen(no: l[i].no)))
                     : null,
-                trailing: period == 'friday' ? const Icon(Icons.emoji_events, color: kGold) : Text('${l[i].score}',
+                trailing: period == 'friday' ? const Icon(Sf.emoji_events, color: kGold) : Text('${l[i].score}',
                     style: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold, fontSize: 17)),
               );
             },
@@ -1492,7 +1493,7 @@ class QuizCertificateScreen extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         FilledButton.icon(
-          icon: const Icon(Icons.share_outlined),
+          icon: const Icon(Sf.share_outlined),
           label: const Text('شارك الشهادة'),
           onPressed: () => shareBoundary(context, key, 'أتممت أسئلة باب «${cat.name}» في تطبيق «سلمان العماد»'),
         ),
@@ -1693,7 +1694,7 @@ class _QuestionEditorState extends State<QuestionEditor> {
           actions: [
             IconButton(
               tooltip: 'معاينة',
-              icon: const Icon(Icons.visibility_outlined),
+              icon: const Icon(Sf.visibility_outlined),
               onPressed: () => openQuestion(context, _collect().copy(), preview: true),
             ),
             if (!isNew)
@@ -1831,7 +1832,7 @@ class _QuestionEditorState extends State<QuestionEditor> {
                     ),
                     if (_choices.length > 2)
                       IconButton(
-                        icon: const Icon(Icons.remove_circle_outline, color: Colors.red),
+                        icon: const Icon(Sf.remove_circle_outline, color: Colors.red),
                         onPressed: () => setState(() {
                           _choices.removeAt(i);
                           if (_q.correct >= _choices.length) _q.correct = 0;
@@ -1841,7 +1842,7 @@ class _QuestionEditorState extends State<QuestionEditor> {
                 ),
               if (_choices.length < 10)
                 TextButton.icon(
-                  icon: const Icon(Icons.add),
+                  icon: const Icon(Sf.add),
                   label: const Text('إضافة خيار'),
                   onPressed: () => setState(() => _choices.add(TextEditingController())),
                 ),
@@ -1951,14 +1952,14 @@ class _QuestionEditorState extends State<QuestionEditor> {
               ),
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.schedule),
+              leading: const Icon(Sf.schedule),
               title: Text(_q.releaseAt == null
                   ? 'ينزل فوراً'
                   : 'ينزل يوم ${_q.releaseAt!.year}/${_q.releaseAt!.month}/${_q.releaseAt!.day}'),
               subtitle: const Text('اضغط لجدولة نزوله في يوم تختاره'),
               trailing: _q.releaseAt == null
                   ? null
-                  : IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => _q.releaseAt = null)),
+                  : IconButton(icon: const Icon(Sf.close), onPressed: () => setState(() => _q.releaseAt = null)),
               onTap: () async {
                 final d = await showDatePicker(
                   context: context,
@@ -2003,7 +2004,7 @@ class QuizCatsManager extends StatelessWidget {
   const QuizCatsManager({super.key});
 
   static const palette = [
-    0xFF1F5E3B, 0xFF145A32, 0xFF8C2F39, 0xFF3B4A8C, 0xFF5B3A7A,
+    0xFF1F5E3B, 0xFF145A32, 0xFF8B5A27, 0xFF3B4A8C, 0xFF5B3A7A,
     0xFF9C3D3D, 0xFFB0602A, 0xFF8E6B1E, 0xFF7A4A1E, 0xFF37474F,
   ];
 
@@ -2039,7 +2040,7 @@ class QuizCatsManager extends StatelessWidget {
                     child: CircleAvatar(
                       radius: 16,
                       backgroundColor: Color(p),
-                      child: color == p ? const Icon(Icons.check, color: Colors.white, size: 18) : null,
+                      child: color == p ? const Icon(Sf.check, color: Colors.white, size: 18) : null,
                     ),
                   ),
               ]),
@@ -2081,7 +2082,7 @@ class QuizCatsManager extends StatelessWidget {
           return Scaffold(
             appBar: AppBar(title: const Text('إدارة التصنيفات')),
             floatingActionButton: FloatingActionButton.extended(
-              icon: const Icon(Icons.add),
+              icon: const Icon(Sf.add),
               label: const Text('تصنيف جديد'),
               onPressed: () => _edit(context, null),
             ),
@@ -2107,7 +2108,7 @@ class QuizCatsManager extends StatelessWidget {
                     title: Text(cats[i].name),
                     subtitle: Text(
                         '${Quiz.instance.inCat(cats[i].id).length} سؤالاً${cats[i].hidden ? ' · مخفي' : ''}'),
-                    trailing: const Icon(Icons.drag_handle),
+                    trailing: const Icon(Sf.drag_handle),
                     onTap: () => _edit(context, cats[i]),
                   ),
                 ),
@@ -2131,7 +2132,7 @@ class QuizSuggestionsScreen extends StatelessWidget {
               for (final d in snap.data?.docs ?? const []) if ('${d.data()['status'] ?? 'pending'}' == 'pending') d
             ];
             if (snap.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
-            if (docs.isEmpty) return const EmptyState(icon: Icons.inbox_outlined, text: 'لا اقتراحات الآن.');
+            if (docs.isEmpty) return const EmptyState(icon: Sf.inbox_outlined, text: 'لا اقتراحات الآن.');
             return ListView.separated(
               itemCount: docs.length,
               separatorBuilder: (_, __) => const Divider(height: 1),
@@ -2146,7 +2147,7 @@ class QuizSuggestionsScreen extends StatelessWidget {
                   trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                     IconButton(
                       tooltip: 'قبول وتعديل',
-                      icon: const Icon(Icons.check_circle_outline, color: Color(0xFF2E7D32)),
+                      icon: const Icon(Sf.check_circle_outline, color: Color(0xFF2E7D32)),
                       onPressed: () async {
                         final q = QuizQ(
                           id: '',
@@ -2165,7 +2166,7 @@ class QuizSuggestionsScreen extends StatelessWidget {
                     ),
                     IconButton(
                       tooltip: 'رفض',
-                      icon: const Icon(Icons.delete_outline, color: Colors.red),
+                      icon: const Icon(Sf.delete_outline, color: Colors.red),
                       onPressed: () => Quiz.instance.dropSuggestion(d.id),
                     ),
                   ]),
@@ -2202,12 +2203,12 @@ class QuizStatsScreen extends StatelessWidget {
             title: Text(e.$1.text, maxLines: 2, overflow: TextOverflow.ellipsis),
             subtitle: Text('أجاب ${e.$2} · أخطأ ${e.$3} (${(e.$3 * 100 / math.max(1, e.$2)).round()}٪)'),
             trailing: IconButton(
-              icon: const Icon(Icons.edit_outlined),
+              icon: const Icon(Sf.edit_outlined),
               onPressed: () =>
                   Navigator.of(context).push(MaterialPageRoute(builder: (_) => QuestionEditor(q: e.$1))),
             ),
           ),
-        if (l.isEmpty) const EmptyState(icon: Icons.bar_chart, text: 'لا إجابات بعد.'),
+        if (l.isEmpty) const EmptyState(icon: Sf.bar_chart, text: 'لا إجابات بعد.'),
       ]),
     );
   }
@@ -2229,7 +2230,7 @@ class ChallengeButton extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), border: Border.all(color: kGold)),
             child: const Row(children: [
-              Icon(Icons.bolt, color: kGold, size: 30),
+              Icon(Sf.bolt, color: kGold, size: 30),
               SizedBox(width: 10),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -2238,7 +2239,7 @@ class ChallengeButton extends StatelessWidget {
                   Text('تحدَّ صديقاً أو مجموعة، والنتيجة مباشرة', style: TextStyle(color: Colors.white70, fontSize: 12.5)),
                 ]),
               ),
-              Icon(Icons.chevron_left, color: kGold),
+              Icon(Sf.chevron_left, color: kGold),
             ]),
           ),
         ),
@@ -2257,7 +2258,7 @@ class MySuggestionsScreen extends StatelessWidget {
           builder: (context, snap) {
             if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
             final l = snap.data ?? const [];
-            if (l.isEmpty) return const EmptyState(icon: Icons.lightbulb_outline, text: 'لم تقترح أسئلة بعد.');
+            if (l.isEmpty) return const EmptyState(icon: Sf.lightbulb_outline, text: 'لم تقترح أسئلة بعد.');
             return ListView.separated(
               itemCount: l.length,
               separatorBuilder: (_, __) => const Divider(height: 1),
@@ -2292,7 +2293,7 @@ class QuizAnswersScreen extends StatelessWidget {
           builder: (context, snap) {
             if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
             final l = snap.data ?? const [];
-            if (l.isEmpty) return const EmptyState(icon: Icons.people_outline, text: 'لم يُجب أحد من المسجّلين بعد.');
+            if (l.isEmpty) return const EmptyState(icon: Sf.people_outline, text: 'لم يُجب أحد من المسجّلين بعد.');
             final right = l.where((e) => e['ok'] == true).length;
             final wrongPicks = <int, int>{};
             for (final e in l) {
@@ -2310,7 +2311,7 @@ class QuizAnswersScreen extends StatelessWidget {
               ),
               for (final e in l)
                 ListTile(
-                  leading: Icon(e['ok'] == true ? Icons.check_circle : Icons.cancel,
+                  leading: Icon(e['ok'] == true ? Sf.check_circle : Sf.cancel,
                       color: e['ok'] == true ? const Color(0xFF2E7D32) : const Color(0xFFC62828)),
                   title: Text('${e['name'] ?? ''}'),
                   subtitle: Builder(builder: (_) {
@@ -2485,7 +2486,7 @@ class _AiSuggestionsScreenState extends State<AiSuggestionsScreen> {
               const SizedBox(height: 12),
               FilledButton.icon(
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-                icon: const Icon(Icons.lightbulb),
+                icon: const Icon(Sf.lightbulb),
                 label: const Text('ابدأ'),
                 onPressed: () => Navigator.pop(c, true),
               ),
@@ -2562,7 +2563,7 @@ class _AiSuggestionsScreenState extends State<AiSuggestionsScreen> {
           : ListView(padding: const EdgeInsets.all(12), children: [
               FilledButton.icon(
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
-                icon: const Icon(Icons.lightbulb),
+                icon: const Icon(Sf.lightbulb),
                 label: Text(_busy ? 'يكتب… $_made من $_want' : 'ابدأ الاقتراح'),
                 onPressed: _busy ? null : _start,
               ),
@@ -2609,7 +2610,7 @@ class _AiSuggestionsScreenState extends State<AiSuggestionsScreen> {
                         ),
                         IconButton(
                           tooltip: 'حذف',
-                          icon: const Icon(Icons.delete_outline, color: Colors.red),
+                          icon: const Icon(Sf.delete_outline, color: Colors.red),
                           onPressed: _busy ? null : () => _remove(m),
                         ),
                       ]),
@@ -2639,7 +2640,7 @@ class SeriesTestScreen extends StatelessWidget {
           return Scaffold(
             appBar: AppBar(title: Text('اختبر نفسك: $name')),
             body: list.isEmpty
-                ? const EmptyState(icon: Icons.quiz_outlined, text: 'لا أسئلة في هذا الباب بعد.')
+                ? const EmptyState(icon: Sf.quiz_outlined, text: 'لا أسئلة في هذا الباب بعد.')
                 : ListView(children: [
                     Padding(
                       padding: const EdgeInsets.all(14),
@@ -2653,7 +2654,7 @@ class SeriesTestScreen extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 14),
                         child: FilledButton.icon(
-                          icon: const Icon(Icons.workspace_premium),
+                          icon: const Icon(Sf.workspace_premium),
                           label: const Text('شهادتي'),
                           onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                               builder: (_) => QuizCertificateScreen(cat: QuizCat(id: 'series-$chapter', name: name), only: list))),
@@ -2685,7 +2686,7 @@ class FridayCard extends StatelessWidget {
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(18),
-                    gradient: const LinearGradient(colors: [Color(0xFF4A1620), Color(0xFF8C2F39)]),
+                    gradient: const LinearGradient(colors: [Color(0xFF5C3D22), Color(0xFF8B5A27)]),
                     border: Border.all(color: kGold),
                   ),
                   child: child,
@@ -2737,11 +2738,11 @@ class _RunSummary extends StatelessWidget {
     final good = run.right * 10 >= run.total * 8;
     return Card(
       margin: const EdgeInsets.only(top: 16),
-      color: const Color(0xFF4A1620),
+      color: const Color(0xFF5C3D22),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(children: [
-          Icon(good ? Icons.emoji_events : Icons.flag_outlined, color: kGold, size: 40),
+          Icon(good ? Sf.emoji_events : Sf.flag_outlined, color: kGold, size: 40),
           const SizedBox(height: 6),
           Text('انتهت الأسئلة', style: const TextStyle(color: Colors.white70)),
           Text('أصبت ${run.right} من ${run.total}',
@@ -2750,7 +2751,7 @@ class _RunSummary extends StatelessWidget {
           if (run.right < run.total)
             FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: kGold, foregroundColor: Colors.black),
-              icon: const Icon(Icons.replay),
+              icon: const Icon(Sf.replay),
               label: const Text('أخطائي: أعدها عليّ'),
               onPressed: () => Navigator.of(context)
                   .pushReplacement(MaterialPageRoute(builder: (_) => const MyMistakesScreen())),
@@ -2806,11 +2807,11 @@ class _ReviewList extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: Text(title)),
         body: list.isEmpty
-            ? EmptyState(icon: Icons.fact_check_outlined, text: empty)
+            ? EmptyState(icon: Sf.fact_check_outlined, text: empty)
             : ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 30), children: [
                 FilledButton.icon(
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54), backgroundColor: color),
-                  icon: const Icon(Icons.play_arrow_rounded),
+                  icon: const Icon(Sf.play_arrow_rounded),
                   label: Text('$button (${list.length})'),
                   onPressed: () => startPractice(context, list),
                 ),

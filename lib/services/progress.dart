@@ -1,12 +1,13 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'safe_prefs.dart';
 
 import '../data/repository.dart';
 import 'challenge.dart';
 import 'quiz.dart';
+import '../ui/sf.dart';
 
 /// One total of points for everything a reader does (reading, listening,
 /// the quiz, challenges, memorizing), and the badges he earned. Worked out
@@ -92,22 +93,22 @@ class Progress {
       if (all.length >= 5 && all.every((f) => repo.everRead.contains(f.id))) done.add(c.name);
     }
     return [
-      ('r10', 'قارئ مبتدئ (10 أجوبة)', Icons.menu_book_outlined, reads >= 10),
-      ('r100', 'قارئ نشيط (100 جواب)', Icons.auto_stories, reads >= 100),
-      ('r500', 'قارئ متمكّن (500 جواب)', Icons.workspace_premium, reads >= 500),
-      for (final n in done) ('c:$n', 'أتمّ باب $n', Icons.verified, true),
-      ('l10', 'مستمع (10 تسجيلات)', Icons.headphones, listens >= 10),
-      ('q50', 'مجيب (50 إجابة صحيحة)', Icons.quiz, q.right >= 50),
-      ('w1', 'أول فوز في تحدٍّ', Icons.emoji_events_outlined, ch.wins >= 1),
-      ('w10', 'بطل التحديات (10 انتصارات)', Icons.emoji_events, ch.wins >= 10),
+      ('r10', 'قارئ مبتدئ (10 أجوبة)', Sf.menu_book_outlined, reads >= 10),
+      ('r100', 'قارئ نشيط (100 جواب)', Sf.auto_stories, reads >= 100),
+      ('r500', 'قارئ متمكّن (500 جواب)', Sf.workspace_premium, reads >= 500),
+      for (final n in done) ('c:$n', 'أتمّ باب $n', Sf.verified, true),
+      ('l10', 'مستمع (10 تسجيلات)', Sf.headphones, listens >= 10),
+      ('q50', 'مجيب (50 إجابة صحيحة)', Sf.quiz, q.right >= 50),
+      ('w1', 'أول فوز في تحدٍّ', Sf.emoji_events_outlined, ch.wins >= 1),
+      ('w10', 'بطل التحديات (10 انتصارات)', Sf.emoji_events, ch.wins >= 10),
       // The days in a row: a badge at each step.
       for (final d in const [7, 30, 60, 90, 120, 360])
-        ('s$d', 'مواظب ($d يوماً متتالية)', Icons.local_fire_department, repo.streak >= d),
-      ('b1', 'ختم كتاباً من كتب الشيخ', Icons.menu_book, finishedBooks >= 1),
-      ('b5', 'ختم 5 كتب من كتب الشيخ', Icons.library_books, finishedBooks >= 5),
-      ('lh5', 'مستمع (5 ساعات استماع)', Icons.headset, listenSeconds >= 5 * 3600),
-      ('lh20', 'مستمع مواظب (20 ساعة استماع)', Icons.headset_mic, listenSeconds >= 20 * 3600),
-      ('h20', 'حافظ (20 صفحة)', Icons.psychology, hifzPages >= 20),
+        ('s$d', 'مواظب ($d يوماً متتالية)', Sf.local_fire_department, repo.streak >= d),
+      ('b1', 'ختم كتاباً من كتب الشيخ', Sf.menu_book, finishedBooks >= 1),
+      ('b5', 'ختم 5 كتب من كتب الشيخ', Sf.library_books, finishedBooks >= 5),
+      ('lh5', 'مستمع (5 ساعات استماع)', Sf.headset, listenSeconds >= 5 * 3600),
+      ('lh20', 'مستمع مواظب (20 ساعة استماع)', Sf.headset_mic, listenSeconds >= 20 * 3600),
+      ('h20', 'حافظ (20 صفحة)', Sf.psychology, hifzPages >= 20),
     ];
   }
 

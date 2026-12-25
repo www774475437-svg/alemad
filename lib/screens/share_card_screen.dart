@@ -1,7 +1,7 @@
 import '../widgets/common.dart';
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 import 'package:flutter/rendering.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import '../config.dart';
 import '../data/models.dart';
 import '../theme.dart';
+import '../ui/sf.dart';
 
 /// Turns an answer (or the paragraphs the reader picks from it) into an
 /// elegant picture with the app's logo, ready to share.
@@ -101,7 +102,7 @@ class _ShareCardScreenState extends State<ShareCardScreen> {
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
             icon: _busy
                 ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.share),
+                : const Icon(Sf.share),
             label: Text(n == 1 ? 'مشاركة الصورة' : 'مشاركة الصور ($n)', style: const TextStyle(fontSize: 17)),
             onPressed: _busy ? null : _share,
           ),

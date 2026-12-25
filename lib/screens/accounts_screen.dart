@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 
 import '../data/repository.dart';
 import '../services/cloud.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../ui/sf.dart';
 
 /// «قنوات وحسابات»: the sheikh's official accounts, then the accounts the
 /// sheikh or the admins add for other scholars and people, each with its
@@ -53,7 +54,7 @@ class AccountsScreen extends StatelessWidget {
           appBar: AppBar(title: const Text('قنوات وحسابات أنصح بها')),
           floatingActionButton: canEdit
               ? FloatingActionButton.extended(
-                  icon: const Icon(Icons.person_add_alt),
+                  icon: const Icon(Sf.person_add_alt),
                   label: const Text('إضافة شيخ أو قناة'),
                   onPressed: () async {
                     final p = await Navigator.of(context).push<Map<String, dynamic>>(
@@ -113,7 +114,7 @@ class AccountsScreen extends StatelessWidget {
                 ),
                 child: const Row(
                   children: [
-                    Icon(Icons.recommend_outlined, color: Colors.white),
+                    Icon(Sf.recommend_outlined, color: Colors.white),
                     SizedBox(width: 10),
                     Expanded(
                       child: Text('قنوات وحسابات مشايخ أنصح بها',
@@ -195,7 +196,7 @@ class _PersonCard extends StatelessWidget {
                 children: [
                   CircleAvatar(
                     backgroundColor: kGold.withValues(alpha: 0.18),
-                    child: Icon(Icons.person_outline, color: kGoldChip),
+                    child: Icon(Sf.person_outline, color: kGoldChip),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -209,7 +210,7 @@ class _PersonCard extends StatelessWidget {
                     ),
                   ),
                   if (onEdit != null)
-                    IconButton(tooltip: 'تعديل', icon: const Icon(Icons.edit_outlined), onPressed: onEdit),
+                    IconButton(tooltip: 'تعديل', icon: const Icon(Sf.edit_outlined), onPressed: onEdit),
                 ],
                 ),
               ),
@@ -228,7 +229,7 @@ class _PersonCard extends StatelessWidget {
                       ? (AccountsScreen.platforms['${l['platform']}'] ?? 'رابط')
                       : '${l['name']}'),
                   subtitle: '${l['note'] ?? ''}'.isEmpty ? null : Text('${l['note']}'),
-                  trailing: const Icon(Icons.chevron_left),
+                  trailing: const Icon(Sf.chevron_left),
                   enabled: '${l['url'] ?? ''}'.isNotEmpty,
                   onTap: () => openUrl(context, '${l['url']}'),
                 ),
@@ -391,7 +392,7 @@ class _PersonEditorState extends State<_PersonEditor> {
                     textDirection: TextDirection.ltr, maxLines: 1, overflow: TextOverflow.ellipsis),
                 onTap: () => _editLink(i),
                 trailing: IconButton(
-                  icon: const Icon(Icons.delete_outline, color: Colors.red),
+                  icon: const Icon(Sf.delete_outline, color: Colors.red),
                   onPressed: () => setState(() {
                     _links.removeAt(i);
                     _changed = true;
@@ -399,7 +400,7 @@ class _PersonEditorState extends State<_PersonEditor> {
                 ),
               ),
             OutlinedButton.icon(
-              icon: const Icon(Icons.add_link),
+              icon: const Icon(Sf.add_link),
               label: const Text('إضافة حساب أو قناة'),
               onPressed: _editLink,
             ),
@@ -407,7 +408,7 @@ class _PersonEditorState extends State<_PersonEditor> {
             FilledButton.icon(
               style: FilledButton.styleFrom(
                   backgroundColor: Colors.green, foregroundColor: Colors.white, minimumSize: const Size(0, 50)),
-              icon: const Icon(Icons.save),
+              icon: const Icon(Sf.save),
               label: const Text('حفظ'),
               onPressed: () {
                 if (_name.text.trim().isEmpty) {
@@ -426,7 +427,7 @@ class _PersonEditorState extends State<_PersonEditor> {
             ),
             if (!isNew && !widget.sheikh)
               TextButton.icon(
-                icon: const Icon(Icons.delete_outline, color: Colors.red),
+                icon: const Icon(Sf.delete_outline, color: Colors.red),
                 label: const Text('حذف صاحب الحساب وكل حساباته', style: TextStyle(color: Colors.red)),
                 onPressed: () async {
                   final ok = await showDialog<bool>(

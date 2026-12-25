@@ -1,5 +1,6 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/safe_prefs.dart';
 import 'package:flutter/services.dart';
@@ -22,7 +23,6 @@ import 'account_screens.dart';
 import 'accounts_screen.dart';
 import 'adhkar_screen.dart';
 import 'lessons_search_screen.dart';
-import 'quran_screen.dart';
 import 'package:share_plus/share_plus.dart';
 import 'content_screens.dart';
 import 'extra_screens.dart';
@@ -35,347 +35,139 @@ import 'widgets_screen.dart';
 import 'hijri_screen.dart';
 import '../widgets/sky_card.dart';
 import '../services/cloud.dart';
+import '../services/prayer.dart';
+import '../services/push.dart';
+import '../ui/kit.dart' hide kTones;
+import '../ui/sf.dart';
 
 class MoreTab extends StatelessWidget {
-  const MoreTab({super.key});
+  final ScrollController controller;
+  const MoreTab({super.key, required this.controller});
 
   @override
   Widget build(BuildContext context) {
     final repo = Repository.instance;
+    void go(Widget w) => pushPage<void>(context, w);
     return Scaffold(
-      appBar: AppBar(title: const Text('المزيد')),
       body: ListenableBuilder(
         listenable: Listenable.merge([repo, Cloud.instance]),
-        builder: (context, _) => ListView(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          children: [
-            const MyPageCard(),
-            _BigCard(
-              icon: Icons.auto_stories_outlined,
-              title: 'المصحف',
-              subtitle: 'مصحف المدينة برواية حفص، بلا إنترنت',
-              color: kGold,
-              fg: const Color(0xFF1B1B1B),
-              iconColor: const Color(0xFF1B1B1B),
-              onTap: () =>
-                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const QuranScreen())),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-              child: PrayerSkyCard(onTap: () => openPrayer(context)),
-            ),
-            _BigCard(
-              icon: Icons.spa_outlined,
-              title: 'الأذكار',
-              subtitle: 'حصن المسلم كاملاً، وعدّاد التسبيح',
-              color: const Color(0xFF2E7D32),
-              onTap: () =>
-                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdhkarScreen())),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-              child: Row(children: [
-                Expanded(
-                  child: _MiniCard(
-                    icon: Icons.calendar_month_outlined,
-                    title: 'التقويم الهجري',
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HijriScreen())),
-                  ),
-                ),
-                if (Cloud.instance.zakatOn || Cloud.instance.isAdmin) const SizedBox(width: 8),
-                if (Cloud.instance.zakatOn || Cloud.instance.isAdmin)
-                Expanded(
-                  child: _MiniCard(
-                    icon: Icons.calculate_outlined,
-                    title: 'حاسبة الزكاة',
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ZakatScreen())),
-                  ),
-                ),
-                if (lessonsVisible() || Cloud.instance.isAdmin) const SizedBox(width: 8),
-                if (lessonsVisible() || Cloud.instance.isAdmin)
-                Expanded(
-                  child: _MiniCard(
-                    icon: Icons.event_note_outlined,
-                    title: 'جدول الدروس',
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LessonsScreen())),
-                  ),
-                ),
+        builder: (context, _) {
+          final c = Cloud.instance;
+          final staff = c.ready && c.isAdmin;
+          return ListView(
+            controller: controller,
+            padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top, bottom: barRoom(context)),
+            children: [
+              const PageHead(title: 'المزيد'),
+              const MyPageCard(),
+              GroupCard(title: 'العبادة', children: [
+                GroupTile(icon: CupertinoIcons.leaf_arrow_circlepath, title: 'الأذكار', subtitle: 'حصن المسلم كاملًا، وعدّاد التسبيح', onTap: () => go(const AdhkarScreen())),
+                GroupTile(icon: Sf.mosque, title: 'أوقات الصلاة والقبلة', subtitle: _nextPrayer(), onTap: () => openPrayer(context)),
+                GroupTile(icon: CupertinoIcons.calendar, title: 'التقويم الهجري', onTap: () => go(const HijriScreen())),
+                if (c.zakatOn || c.isAdmin) GroupTile(icon: CupertinoIcons.plus_slash_minus, title: 'حاسبة الزكاة', onTap: () => go(const ZakatScreen())),
               ]),
-            ),
-            _BigCard(
-              icon: Icons.lightbulb_outline_rounded,
-              title: 'اسأل الدروس',
-              subtitle: 'يجد لك الدقيقة التي تكلّم فيها الشيخ عن مسألتك',
-              color: kGold,
-              onTap: () =>
-                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LessonsSearchScreen())),
-            ),
-            _BigCard(
-              icon: Icons.quiz_outlined,
-              title: 'الأسئلة والأجوبة',
-              subtitle: 'اختبر علمك بأسئلة الشيخ، والمتصدرون',
-              color: const Color(0xFF3B4A8C),
-              onTap: () => openQuiz(context),
-            ),
-            // A small gold strip: channels and accounts of the sheikh and of those the staff add.
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-              child: Material(
-                color: kGold.withValues(alpha: 0.16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  side: const BorderSide(color: kGold),
-                ),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: () => Navigator.of(context)
-                      .push(MaterialPageRoute(builder: (_) => const AccountsScreen())),
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    child: Row(
-                      children: [
-                        Icon(Icons.campaign_outlined, color: kGoldChip, size: 22),
-                        SizedBox(width: 10),
-                        Expanded(
-                          child: Text('قنوات وحسابات أنصح بها',
-                              style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold, fontSize: 15)),
-                        ),
-                        Icon(Icons.chevron_left, size: 20),
-                      ],
+              GroupCard(title: 'طلب العلم', children: [
+                GroupTile(icon: CupertinoIcons.lightbulb_fill, title: 'اسأل الدروس', subtitle: 'يجد لك الدقيقة التي تكلّم فيها الشيخ عن مسألتك', onTap: () => go(const LessonsSearchScreen())),
+                GroupTile(icon: CupertinoIcons.question_circle_fill, title: 'الأسئلة والأجوبة', subtitle: 'اختبر علمك بأسئلة الشيخ، والمتصدرون', onTap: () => openQuiz(context)),
+                if (lessonsVisible() || c.isAdmin) GroupTile(icon: CupertinoIcons.calendar_today, title: 'جدول الدروس', onTap: () => go(const LessonsScreen())),
+                GroupTile(icon: CupertinoIcons.book_fill, title: 'كتب ينصح بها الشيخ', subtitle: 'كتب مختارة لطلبة العلم', onTap: () => go(const RecommendedBooksScreen())),
+                GroupTile(icon: CupertinoIcons.chart_bar_fill, title: 'الأكثر قراءة', onTap: () => go(const MostReadScreen())),
+              ]),
+              if (staff)
+                GroupCard(title: 'أدوات المشرفين', children: [
+                  if (c.isFullAdmin) ...[
+                    GroupTile(
+                      icon: CupertinoIcons.lightbulb_fill,
+                      title: 'الذكاء الاصطناعي في بحث كتب الثقات',
+                      subtitle: 'يقسّم السؤال إلى مسائله',
+                      trailing: Switch(value: c.aiEnabled, onChanged: (v) => c.setConfig('ai', {'enabled': v, 'summary': c.aiSummary}, 'تشغيل/إيقاف الذكاء')),
+                    ),
+                    GroupTile(
+                      icon: CupertinoIcons.text_alignright,
+                      title: 'الحكم المختصر الآلي',
+                      subtitle: 'تلخيص من نصوص الشيخ؛ أطفئه لتُعرض النصوص وحدها',
+                      trailing: Switch(
+                          value: c.aiSummary,
+                          onChanged: c.aiEnabled ? (v) => c.setConfig('ai', {'enabled': true, 'summary': v}, 'تشغيل/إيقاف الحكم المختصر') : null),
+                    ),
+                  ],
+                  GroupTile(
+                      icon: CupertinoIcons.checkmark_seal_fill,
+                      title: 'المتحقق منه وغير المتحقق منه',
+                      subtitle: 'غير المتحقق منه: صحّح وانقل ثم تحقّق، والمتحقق منه في تبويب مستقل',
+                      onTap: () => go(const ReviewScreen())),
+                  GroupTile(icon: CupertinoIcons.eye_slash_fill, title: 'المنشورات المخفية', onTap: () => go(const HiddenScreen())),
+                ]),
+              GroupCard(title: 'الشيخ وحساباته', children: [
+                GroupTile(icon: CupertinoIcons.person_crop_circle_fill, title: 'عن الشيخ', onTap: () => go(const AboutSheikhScreen())),
+                GroupTile(icon: CupertinoIcons.paperplane_fill, title: 'من قناة الشيخ', onTap: () => go(const ChannelScreen())),
+                if (c.schedule.trim().isNotEmpty)
+                  GroupTile(
+                    icon: CupertinoIcons.calendar_today,
+                    title: 'جدول دروس الشيخ',
+                    onTap: () => showDialog(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: const Text('جدول دروس الشيخ'),
+                        content: SingleChildScrollView(child: SelectableText(c.schedule, style: const TextStyle(height: 1.9))),
+                        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إغلاق'))],
+                      ),
                     ),
                   ),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-              child: OutlinedButton.icon(
-                icon: const Icon(Icons.send_outlined, size: 18),
-                label: const Text('أرسل التطبيق لصديق'),
-                onPressed: () {
-                  Cloud.instance.countAppShare();
-                  Share.share(shareAppText());
-                },
-              ),
-            ),
-            const _Group('الحساب'),
-            _Section(children: [
-              ListTile(
-                leading: const _IconBox(Icons.sd_storage_outlined),
-                title: const Text('المساحة'),
-                subtitle: const Text('ما نزّلته من صوتيات وكتب، واحذف منه ما تشاء'),
-                trailing: const Icon(Icons.chevron_left),
-                onTap: () =>
-                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StorageScreen())),
-              ),
-              ListTile(
-                leading: const _IconBox(Icons.trending_up),
-                title: const Text('الأكثر قراءة'),
-                trailing: const Icon(Icons.chevron_left),
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => const MostReadScreen())),
-              ),
-            ]),
-            if (Cloud.instance.ready && Cloud.instance.isAdmin) ...[
-              const _Group('أدوات المشرفين'),
-              _Section(children: [
-                if (Cloud.instance.isFullAdmin) ...[
-                  SwitchListTile(
-                    secondary: const _IconBox(Icons.lightbulb_outline),
-                    title: const Text('الذكاء الاصطناعي في بحث كتب الثقات'),
-                    subtitle: const Text('يقسّم السؤال إلى مسائله'),
-                    value: Cloud.instance.aiEnabled,
-                    onChanged: (v) => Cloud.instance.setConfig(
-                        'ai', {'enabled': v, 'summary': Cloud.instance.aiSummary}, 'تشغيل/إيقاف الذكاء'),
-                  ),
-                  SwitchListTile(
-                    secondary: const _IconBox(Icons.short_text),
-                    title: const Text('الحكم المختصر الآلي'),
-                    subtitle: const Text('تلخيص من نصوص الشيخ؛ أطفئه لتُعرض النصوص وحدها'),
-                    value: Cloud.instance.aiSummary,
-                    onChanged: Cloud.instance.aiEnabled
-                        ? (v) => Cloud.instance
-                            .setConfig('ai', {'enabled': true, 'summary': v}, 'تشغيل/إيقاف الحكم المختصر')
-                        : null,
-                  ),
-                ],
-                ListTile(
-                  leading: const _IconBox(Icons.rule_folder_outlined),
-                  title: const Text('المتحقق منه وغير المتحقق منه'),
-                  subtitle: const Text('غير المتحقق منه: صحّح وانقل ثم تحقّق — والمتحقق منه في تبويب مستقل'),
-                  trailing: const Icon(Icons.chevron_left),
-                  onTap: () => Navigator.of(context)
-                      .push(MaterialPageRoute(builder: (_) => const ReviewScreen())),
-                ),
-                ListTile(
-                  leading: const _IconBox(Icons.visibility_off_outlined),
-                  title: const Text('المنشورات المخفية'),
-                  trailing: const Icon(Icons.chevron_left),
-                  onTap: () => Navigator.of(context)
-                      .push(MaterialPageRoute(builder: (_) => const HiddenScreen())),
-                ),
+                GroupTile(icon: CupertinoIcons.link, title: 'حسابات الشيخ الرسمية', onTap: () => _links(context)),
+                GroupTile(icon: CupertinoIcons.play_rectangle_fill, title: 'المرئيات', onTap: () => go(const VideosScreen())),
+                GroupTile(icon: CupertinoIcons.mic_fill, title: 'التسجيلات الصوتية من القناة', onTap: () => go(const AudioLibraryScreen())),
+                GroupTile(icon: CupertinoIcons.person_2_fill, title: 'المشايخ الثقات المعتمدون', onTap: () => go(const ScholarsScreen())),
+                GroupTile(icon: CupertinoIcons.speaker_2_fill, title: 'قنوات وحسابات أنصح بها', onTap: () => go(const AccountsScreen())),
+              ]),
+              GroupCard(title: 'التواصل', children: [
+                GroupTile(
+                    icon: CupertinoIcons.chat_bubble_2_fill,
+                    title: 'اسأل الشيخ',
+                    trailing: c.unseenReplies > 0 ? Badge(label: Text('${c.unseenReplies}')) : null,
+                    onTap: () => go(const AskScreen())),
+                GroupTile(icon: CupertinoIcons.chevron_left_slash_chevron_right, title: 'تواصل مع المطوّر', subtitle: repo.developerName, onTap: () => openUrl(context, repo.developerUrl)),
+                GroupTile(
+                    icon: CupertinoIcons.share_up,
+                    title: 'أرسل التطبيق لصديق',
+                    onTap: () {
+                      c.countAppShare();
+                      Share.share(shareAppText());
+                    }),
+              ]),
+              GroupCard(title: 'التطبيق', children: [
+                GroupTile(icon: CupertinoIcons.gear_alt_fill, title: 'الإعدادات', subtitle: 'المظهر والخط، التنبيهات، والنسخ الاحتياطي', onTap: () => go(const AppSettingsScreen())),
+                GroupTile(icon: CupertinoIcons.cloud_download_fill, title: 'ما نزّلته', subtitle: 'الصوتيات والكتب على هاتفك، واحذف منها ما تشاء', onTap: () => go(const StorageScreen())),
+                GroupTile(icon: CupertinoIcons.info_circle_fill, title: 'عن التطبيق', subtitle: 'ما الجديد، اقتراح للمطوّر، سياسة الخصوصية', onTap: () => go(const AboutAppScreen())),
               ]),
             ],
-            const _Group('التعريف بالشيخ وحساباته'),
-            _Section(children: [
-              ListTile(
-                leading: const _IconBox(Icons.person_outline),
-                title: const Text('عن الشيخ'),
-                trailing: const Icon(Icons.chevron_left),
-                onTap: () => Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => const AboutSheikhScreen())),
-              ),
-              ListTile(
-                leading: const _IconBox(Icons.campaign_outlined),
-                title: const Text('من قناة الشيخ'),
-                trailing: const Icon(Icons.chevron_left),
-                onTap: () => Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => const ChannelScreen())),
-              ),
-              ListTile(
-                leading: const _IconBox(Icons.headphones),
-                title: const Text('الدروس والتسجيلات الصوتية'),
-                subtitle: const Text('سلاسل الدروس وتسجيلات الشيخ'),
-                trailing: const Icon(Icons.chevron_left),
-                onTap: () => Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => const AudioLibraryScreen())),
-              ),
-              ListTile(
-                leading: const _IconBox(Icons.local_library_outlined),
-                title: const Text('كتب ينصح بها الشيخ'),
-                subtitle: const Text('كتب مختارة لطلبة العلم'),
-                trailing: const Icon(Icons.chevron_left),
-                onTap: () => Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => const RecommendedBooksScreen())),
-              ),
-              ListTile(
-                leading: const _IconBox(Icons.play_circle_outline),
-                title: const Text('المرئيات'),
-                trailing: const Icon(Icons.chevron_left),
-                onTap: () => Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => const VideosScreen())),
-              ),
-              ListTile(
-                leading: const _IconBox(Icons.groups_outlined),
-                title: const Text('المشايخ الثقات المعتمدون'),
-                trailing: const Icon(Icons.chevron_left),
-                onTap: () => Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => const ScholarsScreen())),
-              ),
-              if (Cloud.instance.schedule.trim().isNotEmpty)
-                ListTile(
-                  leading: const _IconBox(Icons.event_available_outlined),
-                  title: const Text('جدول دروس الشيخ'),
-                  trailing: const Icon(Icons.chevron_left),
-                  onTap: () => showDialog(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: const Text('جدول دروس الشيخ'),
-                      content: SingleChildScrollView(
-                        child: SelectableText(Cloud.instance.schedule, style: const TextStyle(height: 1.9)),
-                      ),
-                      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إغلاق'))],
-                    ),
-                  ),
-                ),
-              ExpansionTile(
-                leading: const _IconBox(Icons.link),
-                title: const Text('حسابات الشيخ الرسمية'),
-                shape: const Border(),
-                children: [
-                  for (final l in repo.sheikhLinks)
-                    ListTile(
-                      leading: _IconBox(platformIcon(l.platform)),
-                      title: Text(l.name),
-                      subtitle: l.url.isEmpty ? const Text('يُضاف قريباً') : null,
-                      trailing: const Icon(Icons.chevron_left),
-                      enabled: l.url.isNotEmpty,
-                      onTap: () => openUrl(context, l.url),
-                    ),
-                ],
-              ),
-            ]),
-            const _Group('التواصل'),
-            _Section(children: [
-              ListTile(
-                leading: const _IconBox(Icons.forum_outlined),
-                title: const Text('اسأل الشيخ'),
-                trailing: const Icon(Icons.chevron_left),
-                onTap: () => Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => const AskScreen())),
-              ),
-              ListTile(
-                leading: const _IconBox(Icons.code),
-                title: const Text('تواصل مع المطوّر'),
-                subtitle: Text(repo.developerName),
-                trailing: const Icon(Icons.chevron_left),
-                onTap: () => openUrl(context, repo.developerUrl),
-              ),
-            ]),
-            const _Group('الإعدادات وعن التطبيق'),
-            _Section(children: [
-              ListTile(
-                leading: const _IconBox(Icons.settings_rounded),
-                title: const Text('الإعدادات'),
-                subtitle: const Text('المظهر والخط، التنبيهات، التخزين والنسخ الاحتياطي'),
-                trailing: const Icon(Icons.chevron_left),
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AppSettingsScreen())),
-              ),
-              ListTile(
-                leading: const _IconBox(Icons.info_outline_rounded),
-                title: const Text('عن التطبيق'),
-                subtitle: const Text('ما الجديد، اقتراح للمطوّر، سياسة الخصوصية'),
-                trailing: const Icon(Icons.chevron_left),
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AboutAppScreen())),
-              ),
-            ]),
-            const SizedBox(height: 24),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
-}
 
-Widget _soon(BuildContext context, IconData icon, String title, String text) => ListTile(
-      leading: _IconBox(icon),
-      title: Text(title),
-      trailing: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-          color: kGold.withValues(alpha: 0.18),
-          borderRadius: BorderRadius.circular(10),
+  static String? _nextPrayer() {
+    final n = Prayer.instance.next();
+    return n == null ? 'بحسب مدينتك، على هاتفك وحده' : '${Prayer.names[n.$1]} ${prayerClock(n.$2)}، بعد ${prayerLeft(n.$2.difference(DateTime.now()))}';
+  }
+
+  void _links(BuildContext context) => showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        builder: (ctx) => SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: GroupCard(title: 'حسابات الشيخ الرسمية', children: [
+              for (final l in Repository.instance.sheikhLinks)
+                GroupTile(
+                    icon: platformIcon(l.platform),
+                    title: l.name,
+                    subtitle: l.url.isEmpty ? 'يُضاف قريباً' : null,
+                    onTap: l.url.isEmpty ? null : () => openUrl(context, l.url)),
+            ]),
+          ),
         ),
-        child: const Text('قريباً', style: TextStyle(fontSize: 12, color: kGoldChip)),
-      ),
-      onTap: () => Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => ComingSoonScreen(title: title, icon: icon, text: text))),
-    );
-
-/// A wide card in the look of the iPhone Settings: white, the icon in a soft
-/// tinted box, a quiet arrow. All the big entries look alike (the colour
-/// arguments are kept only for the callers).
-class _BigCard extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final Color color;
-  final Color fg;
-  final Color iconColor;
-  final VoidCallback onTap;
-  const _BigCard(
-      {required this.icon,
-      required this.title,
-      required this.subtitle,
-      required this.color,
-      required this.onTap,
-      this.fg = Colors.white,
-      this.iconColor = kGold});
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-        child: TileCard(icon: icon, tone: icon.codePoint % 8, title: title, subtitle: subtitle, onTap: onTap),
       );
 }
 
@@ -433,12 +225,7 @@ class _ReaderStatsState extends State<ReaderStats> {
         elevation: 3,
         child: Ink(
           decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topRight,
-              end: Alignment.bottomLeft,
-              colors: [Color(0xFF7A5A12), Color(0xFFB8913A), Color(0xFF1F5E3B)],
-              stops: [0, .45, 1],
-            ),
+            color: Color(0xFF8B5A27),
           ),
           child: Column(children: [
             InkWell(
@@ -500,8 +287,8 @@ class _Group extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(24, 18, 24, 6),
-        child: Text(text, style: TextStyle(color: Pal.muted(context), fontWeight: FontWeight.w600, fontSize: 13.5)),
+        padding: const EdgeInsets.fromLTRB(24, 18, 24, 8),
+        child: Text(text, style: TextStyle(fontFamily: kUiFont, color: accentOf(context), fontWeight: FontWeight.w700, fontSize: 16)),
       );
 }
 
@@ -510,11 +297,7 @@ class _Section extends StatelessWidget {
   const _Section({required this.children});
 
   @override
-  Widget build(BuildContext context) => Card(
-        margin: const EdgeInsets.symmetric(horizontal: 12),
-        clipBehavior: Clip.antiAlias,
-        child: Column(children: children),
-      );
+  Widget build(BuildContext context) => RowsCard(indent: 64, children: children);
 }
 
 class _IconBox extends StatelessWidget {
@@ -522,7 +305,7 @@ class _IconBox extends StatelessWidget {
   const _IconBox(this.icon);
 
   @override
-  Widget build(BuildContext context) => GradIcon(icon, tone: icon.codePoint % 8, size: 32, circle: false);
+  Widget build(BuildContext context) => IconSquare(icon, size: 32, color: rowTint(context, icon));
 }
 
 
@@ -667,37 +450,6 @@ class _LogoPicker extends StatelessWidget {
 }
 
 
-/// A small tidy card for a tool, two in a row.
-class _MiniCard extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final VoidCallback onTap;
-  const _MiniCard({required this.icon, required this.title, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) => PressPulse(
-        depth: .95,
-        child: Material(
-        color: Pal.card(context),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: Pal.line(context))),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(18),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-            child: Row(children: [
-              Icon(icon, color: Pal.accent(context)),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(title, style: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold, fontSize: 15)),
-              ),
-            ]),
-          ),
-        ),
-        ),
-      );
-}
-
 class AppSettingsScreen extends StatelessWidget {
   const AppSettingsScreen({super.key});
 
@@ -715,28 +467,38 @@ class AppSettingsScreen extends StatelessWidget {
             _Section(children: [
               if (!kIsWeb && (Cloud.instance.sunanOn || Cloud.instance.isAdmin))
                 ListTile(
-                  leading: const _IconBox(Icons.notifications_active_outlined),
+                  leading: const _IconBox(Sf.notifications_active_outlined),
                   title: const Text('تذكيرات السنن'),
                   subtitle: const Text('الكهف يوم الجمعة، وصيام الاثنين والخميس والأيام البيض'),
-                  trailing: const Icon(Icons.chevron_left),
+                  trailing: const Icon(Sf.chevron_left, size: 16),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SunanScreen())),
                 ),
               ListTile(
-                leading: const _IconBox(Icons.mosque_outlined),
+                leading: const _IconBox(Sf.mosque_outlined),
                 title: const Text('مواقيت الصلاة والقبلة'),
-                trailing: const Icon(Icons.chevron_left),
+                trailing: const Icon(Sf.chevron_left, size: 16),
                 onTap: () => openPrayer(context),
               ),
               ListTile(
-                leading: const _IconBox(Icons.palette_outlined),
+                leading: const _IconBox(Sf.palette_outlined),
                 title: const Text('شعار التطبيق'),
                 subtitle: const Text('اختر الشعار الذي يظهر في التطبيق وعلى شاشة الجوال'),
                 trailing: ClipRRect(borderRadius: BorderRadius.circular(8), child: const AppLogo(size: 36)),
                 onTap: () => showModalBottomSheet(context: context, showDragHandle: true, builder: (_) => const _LogoPicker()),
               ),
               if (!kIsWeb) ...[
+                ListenableBuilder(
+                  listenable: Push.I,
+                  builder: (context, _) => SwitchListTile(
+                    secondary: const _IconBox(CupertinoIcons.dot_radiowaves_left_right),
+                    title: const Text('تنبيه البث المباشر'),
+                    subtitle: const Text('يصلك إشعار حين يبدأ الشيخ بثًّا'),
+                    value: Push.I.live,
+                    onChanged: Push.I.setLive,
+                  ),
+                ),
                 SwitchListTile(
-                  secondary: const _IconBox(Icons.notifications_active_outlined),
+                  secondary: const _IconBox(Sf.notifications_active_outlined),
                   title: const Text('تنبيه «جواب اليوم»'),
                   value: repo.dailyNotification,
                   onChanged: (v) {
@@ -746,7 +508,7 @@ class AppSettingsScreen extends StatelessWidget {
                   },
                 ),
                 ListTile(
-                  leading: const _IconBox(Icons.schedule),
+                  leading: const _IconBox(Sf.schedule),
                   title: const Text('وقت التنبيه'),
                   enabled: repo.dailyNotification,
                   trailing: Text(
@@ -765,22 +527,22 @@ class AppSettingsScreen extends StatelessWidget {
                 ),
               ],
               ListTile(
-                leading: const _IconBox(Icons.palette_outlined),
+                leading: const _IconBox(Sf.palette_outlined),
                 title: const Text('ألوان التطبيق'),
                 trailing: DropdownButton<String>(
                   value: repo.palette,
                   underline: const SizedBox(),
                   onChanged: (p) => repo.setPalette(p ?? 'teal'),
                   items: const [
-                    DropdownMenuItem(value: 'teal', child: Text('عنّابي وذهبي')),
-                    DropdownMenuItem(value: 'green', child: Text('كحلي وذهبي')),
-                    DropdownMenuItem(value: 'black', child: Text('أسود وذهبي')),
+                    DropdownMenuItem(value: 'teal', child: Text('بنّي (الأصلي)')),
+                    DropdownMenuItem(value: 'green', child: Text('كحلي')),
+                    DropdownMenuItem(value: 'black', child: Text('أسود')),
                     DropdownMenuItem(value: 'paper', child: Text('ورقي هادئ')),
                   ],
                 ),
               ),
               ListTile(
-                leading: const _IconBox(Icons.font_download_outlined),
+                leading: const _IconBox(Sf.font_download_outlined),
                 title: const Text('نوع الخط'),
                 trailing: DropdownButton<String>(
                   value: repo.fontFamily,
@@ -795,7 +557,7 @@ class AppSettingsScreen extends StatelessWidget {
                 ),
               ),
               ListTile(
-                leading: const _IconBox(Icons.dark_mode_outlined),
+                leading: const _IconBox(Sf.dark_mode_outlined),
                 title: const Text('المظهر'),
                 // One menu: 3 = dark after sunset, light by day.
                 trailing: DropdownButton<int>(
@@ -818,21 +580,21 @@ class AppSettingsScreen extends StatelessWidget {
                 ),
               ),
               SwitchListTile(
-                secondary: const _IconBox(Icons.elderly_outlined),
+                secondary: const _IconBox(Sf.elderly_outlined),
                 title: const Text('الوضع السهل'),
                 subtitle: const Text('خط أكبر وأزرار أوسع، أريح لكبار السن'),
                 value: repo.easyMode,
                 onChanged: repo.setEasyMode,
               ),
               ListTile(
-                leading: const _IconBox(Icons.widgets_outlined),
+                leading: const _IconBox(Sf.widgets_outlined),
                 title: const Text('ويدجت الشاشة الرئيسية'),
                 subtitle: const Text('جواب اليوم، ذِكر، قراءتي، سؤال اليوم، المواقيت'),
-                trailing: const Icon(Icons.chevron_left),
+                trailing: const Icon(Sf.chevron_left, size: 16),
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WidgetsScreen())),
               ),
               SwitchListTile(
-                secondary: const _IconBox(Icons.text_increase),
+                secondary: const _IconBox(Sf.text_increase),
                 title: const Text('الخط الكبير'),
                 subtitle: const Text('لمن يحتاج خطاً أوضح'),
                 value: repo.fontScale >= 1.3,
@@ -842,7 +604,7 @@ class AppSettingsScreen extends StatelessWidget {
                 },
               ),
               ListTile(
-                leading: const _IconBox(Icons.local_fire_department_outlined),
+                leading: const _IconBox(Sf.local_fire_department_outlined),
                 title: const Text('الوِرد اليومي من الأجوبة'),
                 trailing: DropdownButton<int>(
                   value: const [0, 1, 3, 5, 10].contains(repo.wirdTarget) ? repo.wirdTarget : 0,
@@ -858,7 +620,7 @@ class AppSettingsScreen extends StatelessWidget {
                 ),
               ),
               ListTile(
-                leading: const _IconBox(Icons.format_size),
+                leading: const _IconBox(Sf.format_size),
                 title: const Text('حجم الخط'),
                 subtitle: Slider(
                   value: repo.fontScale,
@@ -873,35 +635,35 @@ class AppSettingsScreen extends StatelessWidget {
             _Section(children: [
               if (!kIsWeb)
                 ListTile(
-                  leading: const _IconBox(Icons.download_for_offline_outlined),
+                  leading: const _IconBox(Sf.download_for_offline_outlined),
                   title: const Text('حمّل كل الكتب للقراءة بلا إنترنت'),
                   subtitle: const Text('الأجوبة محفوظة في التطبيق أصلاً'),
-                  trailing: const Icon(Icons.chevron_left),
+                  trailing: const Icon(Sf.chevron_left, size: 16),
                   onTap: () => showDialog(context: context, barrierDismissible: false, builder: (_) => const _DownloadAll()),
                 ),
               ListTile(
-                leading: const _IconBox(Icons.qr_code_2),
+                leading: const _IconBox(Sf.qr_code_2),
                 title: const Text('انشر التطبيق (رمز QR)'),
-                trailing: const Icon(Icons.chevron_left),
+                trailing: const Icon(Sf.chevron_left, size: 16),
                 onTap: () => Navigator.of(context)
                     .push(MaterialPageRoute(builder: (_) => const QrScreen())),
               ),
               ListTile(
-                leading: const _IconBox(Icons.backup_outlined),
+                leading: const _IconBox(Sf.backup_outlined),
                 title: const Text('النسخة الاحتياطية'),
-                trailing: const Icon(Icons.chevron_left),
+                trailing: const Icon(Sf.chevron_left, size: 16),
                 onTap: () => Navigator.of(context)
                     .push(MaterialPageRoute(builder: (_) => const BackupScreen())),
               ),
               if (AppConfig.playStoreUrl.isNotEmpty)
                 ListTile(
-                  leading: const _IconBox(Icons.shop),
+                  leading: const _IconBox(Sf.shop),
                   title: const Text('جوجل بلاي'),
                   onTap: () => openUrl(context, AppConfig.playStoreUrl),
                 ),
               if (AppConfig.appStoreUrl.isNotEmpty)
                 ListTile(
-                  leading: const _IconBox(Icons.apple),
+                  leading: const _IconBox(Sf.apple),
                   title: const Text('آبل ستور'),
                   onTap: () => openUrl(context, AppConfig.appStoreUrl),
                 ),
@@ -930,10 +692,10 @@ class AboutAppScreen extends StatelessWidget {
             const _Group('عن التطبيق'),
             _Section(children: [
               ListTile(
-                leading: const _IconBox(Icons.lightbulb_outline),
+                leading: const _IconBox(Sf.lightbulb_outline),
                 title: const Text('اقتراح للمطوّر'),
                 subtitle: const Text('فكرة أو ملاحظة تحسّن التطبيق'),
-                trailing: const Icon(Icons.chevron_left),
+                trailing: const Icon(Sf.chevron_left, size: 16),
                 onTap: () async {
                   final c = TextEditingController();
                   final text = await showDialog<String>(
@@ -962,16 +724,16 @@ class AboutAppScreen extends StatelessWidget {
                 },
               ),
               ListTile(
-                leading: const _IconBox(Icons.new_releases_outlined),
+                leading: const _IconBox(Sf.new_releases_outlined),
                 title: const Text('ما الجديد'),
-                trailing: const Icon(Icons.chevron_left),
+                trailing: const Icon(Sf.chevron_left, size: 16),
                 onTap: () => Navigator.of(context)
                     .push(MaterialPageRoute(builder: (_) => const WhatsNewScreen())),
               ),
               ListTile(
-                leading: const _IconBox(Icons.privacy_tip_outlined),
+                leading: const _IconBox(Sf.privacy_tip_outlined),
                 title: const Text('سياسة الخصوصية'),
-                trailing: const Icon(Icons.chevron_left),
+                trailing: const Icon(Sf.chevron_left, size: 16),
                 onTap: () => Navigator.of(context)
                     .push(MaterialPageRoute(builder: (_) => const PrivacyScreen())),
               ),

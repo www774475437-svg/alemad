@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/widgets.dart' show WidgetsBinding, AppLifecycleState;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -14,14 +15,27 @@ import 'package:timezone/timezone.dart' as tz;
 class AppAlerts {
   static int _n = 100;
   static bool _asked = false;
+
+  /// True when the server's notifications reach this phone: then the app itself speaks only while it is open.
+  static bool pushed = false;
+
+  /// The channel the server's notifications come through on Android.
+  static Future<void> channel() async {
+    try {
+      await DailyNotifications._plugin
+          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+          ?.createNotificationChannel(const AndroidNotificationChannel('questions', 'الأسئلة والبث',
+              description: 'سؤال جديد، أو جواب سؤالك، أو بث مباشر للشيخ', importance: Importance.high));
+    } catch (_) {}
+  }
+
   static Future<void> show(String title, String body) async {
     if (!DailyNotifications._ready) return;
+    if (pushed && WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
     try {
       if (!_asked) {
         _asked = true;
-        await DailyNotifications._plugin
-            .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
-            ?.requestNotificationsPermission();
+        await DailyNotifications.allowed();
       }
       await DailyNotifications._plugin.show(
         _n++,
@@ -35,6 +49,7 @@ class AppAlerts {
             importance: Importance.high,
             priority: Priority.high,
           ),
+          iOS: DarwinNotificationDetails(presentAlert: true, presentSound: true),
         ),
       );
     } catch (_) {}
@@ -51,6 +66,8 @@ class DailyNotifications {
       tzdata.initializeTimeZones();
       const settings = InitializationSettings(
         android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        // the iPhone is asked for its leave when the reader turns a reminder on, not at the first opening
+        iOS: DarwinInitializationSettings(requestAlertPermission: false, requestBadgePermission: false, requestSoundPermission: false),
       );
       await _plugin.initialize(settings);
       _ready = true;
@@ -59,15 +76,30 @@ class DailyNotifications {
     }
   }
 
-  static Future<void> setEnabled(bool enabled, {int hour = 8, int minute = 0}) async {
+  /// The phone's leave to show notifications. With [quiet] the iPhone is not asked, only looked at.
+  static Future<bool> allowed({bool quiet = false}) async {
+    try {
+      final ios = _plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
+      if (ios != null) {
+        final now = await ios.checkPermissions();
+        if (now?.isEnabled ?? false) return true;
+        if (quiet) return false;
+        return await ios.requestPermissions(alert: true, badge: true, sound: true) ?? false;
+      }
+      final a = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      return await a?.requestNotificationsPermission() ?? true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> setEnabled(bool enabled, {int hour = 8, int minute = 0, bool quiet = false}) async {
     if (!_ready) return;
     try {
       await _plugin.cancel(_id);
       if (!enabled) return;
 
-      await _plugin
-          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
-          ?.requestNotificationsPermission();
+      if (!await allowed(quiet: quiet)) return;
 
       final now = DateTime.now();
       var next = DateTime(now.year, now.month, now.day, hour, minute);
@@ -104,9 +136,7 @@ class AdhkarNotifications {
     try {
       await DailyNotifications._plugin.cancel(id);
       if (!enabled) return;
-      await DailyNotifications._plugin
-          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
-          ?.requestNotificationsPermission();
+      if (!await DailyNotifications.allowed()) return;
       final now = DateTime.now();
       var next = DateTime(now.year, now.month, now.day, hour, minute);
       if (!next.isAfter(now)) next = next.add(const Duration(days: 1));
@@ -142,9 +172,7 @@ class OnceNotifications {
         await DailyNotifications._plugin.cancel(from + i);
       }
       if (items.isEmpty) return;
-      await DailyNotifications._plugin
-          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
-          ?.requestNotificationsPermission();
+      if (!await DailyNotifications.allowed(quiet: true)) return;
       final now = DateTime.now();
       var i = 0;
       for (final it in items) {
@@ -181,6 +209,53 @@ class OnceNotifications {
               channelDescription: 'تذكيرات السنن ومواعيد الدروس', importance: Importance.high, priority: Priority.high),
         ),
       );
+    } catch (_) {}
+  }
+}
+
+/// The call to each prayer at its time, for the coming days.
+class PrayerNotifications {
+  static const _from = 500, _max = 40;
+
+  /// Asks the phone's leave; on Samsung and its like also for alarms at the exact minute.
+  static Future<bool> ask() async {
+    if (!DailyNotifications._ready) return false;
+    final ok = await DailyNotifications.allowed();
+    if (!ok) return false;
+    try {
+      final a = DailyNotifications._plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      if (a != null && !(await a.canScheduleExactNotifications() ?? true)) await a.requestExactAlarmsPermission();
+    } catch (_) {}
+    return true;
+  }
+
+  static Future<void> replace(List<(DateTime, String, String)> items) async {
+    if (!DailyNotifications._ready) return;
+    try {
+      for (var i = 0; i < _max; i++) {
+        await DailyNotifications._plugin.cancel(_from + i);
+      }
+      if (items.isEmpty) return;
+      if (!await DailyNotifications.allowed(quiet: true)) return;
+      final a = DailyNotifications._plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      final exact = a == null || (await a.canScheduleExactNotifications() ?? false);
+      final now = DateTime.now();
+      var i = 0;
+      for (final it in items) {
+        if (i >= _max || !it.$1.isAfter(now)) continue;
+        await DailyNotifications._plugin.zonedSchedule(
+          _from + i++,
+          it.$2,
+          it.$3,
+          tz.TZDateTime.from(it.$1, tz.UTC),
+          const NotificationDetails(
+            android: AndroidNotificationDetails('prayer', 'أوقات الصلاة',
+                channelDescription: 'تنبيه عند دخول وقت كل صلاة', importance: Importance.high, priority: Priority.high),
+            iOS: DarwinNotificationDetails(presentAlert: true, presentSound: true),
+          ),
+          androidScheduleMode: exact ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle,
+        );
+      }
     } catch (_) {}
   }
 }

@@ -1,5 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 
 import '../data/models.dart';
 import '../services/cloud.dart';
@@ -7,6 +7,7 @@ import '../services/site_files.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'book_reader_screen.dart';
+import '../ui/sf.dart';
 
 /// «كتب ينصح بها الشيخ»: books for students of knowledge, chosen by the staff
 /// (title, author, a short note, and the PDF on Drive or a link).
@@ -148,13 +149,13 @@ class _RecommendedBooksScreenState extends State<RecommendedBooksScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('كتب ينصح بها الشيخ')),
       floatingActionButton: _staff
-          ? FloatingActionButton(tooltip: 'أضف كتاباً', onPressed: () => _edit(), child: const Icon(Icons.add))
+          ? FloatingActionButton(tooltip: 'أضف كتاباً', onPressed: () => _edit(), child: const Icon(Sf.add))
           : null,
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _list.isEmpty
               ? EmptyState(
-                  icon: Icons.local_library_outlined,
+                  icon: Sf.local_library_outlined,
                   text: _staff
                       ? 'لا كتب بعد. اضغط ＋ لتضيف أول كتاب (يظهر للناس خلال ساعات).'
                       : 'ستُضاف الكتب التي ينصح بها الشيخ هنا قريباً إن شاء الله.')
@@ -184,7 +185,7 @@ class _RecommendedBooksScreenState extends State<RecommendedBooksScreen> {
                                       colors: [brandColor(context), Color.lerp(brandColor(context), Colors.black, .3)!]),
                                   border: Border.all(color: kGold.withValues(alpha: .6)),
                                 ),
-                                child: const Icon(Icons.menu_book_rounded, color: kGold),
+                                child: const Icon(Sf.menu_book_rounded, color: kGold),
                               ),
                               const SizedBox(width: 14),
                               Expanded(
@@ -204,7 +205,7 @@ class _RecommendedBooksScreenState extends State<RecommendedBooksScreen> {
                                     Padding(
                                       padding: const EdgeInsets.only(top: 8),
                                       child: Row(children: [
-                                        Icon(hasPdf ? Icons.chrome_reader_mode_outlined : Icons.open_in_new,
+                                        Icon(hasPdf ? Sf.chrome_reader_mode_outlined : Sf.open_in_new,
                                             size: 18, color: Pal.accent(context)),
                                         const SizedBox(width: 6),
                                         Text(hasPdf ? 'اقرأه في التطبيق' : 'افتح الرابط',

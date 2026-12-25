@@ -1,11 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../services/cloud.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../ui/sf.dart';
 
 /// «فائدة من الكتب»: a sentence from the sheikh's books, a new one each day.
 /// The staff write them (text, book and page); nothing shows until there is one.
@@ -93,7 +94,7 @@ class _BenefitCardState extends State<BenefitCard> {
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              const Icon(Icons.format_quote_rounded, color: kGoldChip),
+              const Icon(Sf.format_quote_rounded, color: kGoldChip),
               const SizedBox(width: 6),
               const Text('فائدة من الكتب',
                   style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold, fontSize: 16, color: kGoldChip)),
@@ -102,7 +103,7 @@ class _BenefitCardState extends State<BenefitCard> {
                 IconButton(
                   tooltip: 'أضف فائدة',
                   visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.add_circle_outline, color: kGoldChip),
+                  icon: const Icon(Sf.add_circle_outline, color: kGoldChip),
                   onPressed: _add,
                 ),
             ]),
@@ -121,7 +122,7 @@ class _BenefitCardState extends State<BenefitCard> {
               Row(mainAxisAlignment: MainAxisAlignment.end, children: [
                 IconButton(
                   tooltip: 'نسخ',
-                  icon: const Icon(Icons.copy_rounded, size: 20, color: kGoldChip),
+                  icon: const Icon(Sf.copy_rounded, size: 20, color: kGoldChip),
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: '${b['text']}\n[$source]'));
                     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -130,7 +131,7 @@ class _BenefitCardState extends State<BenefitCard> {
                 ),
                 IconButton(
                   tooltip: 'مشاركة',
-                  icon: const Icon(Icons.share_outlined, size: 20, color: kGoldChip),
+                  icon: const Icon(Sf.share_outlined, size: 20, color: kGoldChip),
                   onPressed: () => Share.share('${b['text']}\n[$source]\n\nتطبيق سلمان العماد\nhttps://www774475437-svg.github.io/alemad'),
                 ),
               ]),

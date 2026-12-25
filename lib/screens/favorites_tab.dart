@@ -1,10 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 
 import '../data/models.dart';
 import '../data/repository.dart';
 import '../services/cloud.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../ui/sf.dart';
 
 /// Saved answers, «اقرأ لاحقاً», and the reader's own folders.
 class FavoritesTab extends StatelessWidget {
@@ -20,9 +21,9 @@ class FavoritesTab extends StatelessWidget {
           title: const Text('المحفوظات'),
           bottom: const TabBar(
             tabs: [
-              Tab(icon: Icon(Icons.bookmark), text: 'المحفوظات'),
-              Tab(icon: Icon(Icons.watch_later), text: 'اقرأ لاحقاً'),
-              Tab(icon: Icon(Icons.folder), text: 'مجلداتي'),
+              Tab(icon: Icon(Sf.bookmark), text: 'المحفوظات'),
+              Tab(icon: Icon(Sf.watch_later), text: 'اقرأ لاحقاً'),
+              Tab(icon: Icon(Sf.folder), text: 'مجلداتي'),
             ],
           ),
         ),
@@ -34,14 +35,14 @@ class FavoritesTab extends StatelessWidget {
                 edited: true,
                 items: repo.favoriteFatwas,
                 empty: const EmptyState(
-                  icon: Icons.bookmark_border,
+                  icon: Sf.bookmark_border,
                   text: 'لم تحفظ شيئاً بعد.\nاضغط علامة الحفظ في أي جواب لتجده هنا.',
                 ),
               ),
               _List(
                 items: repo.readLaterFatwas,
                 empty: const EmptyState(
-                  icon: Icons.watch_later_outlined,
+                  icon: Sf.watch_later_outlined,
                   text: 'القائمة فارغة.\nاضغط علامة الساعة في أي جواب لتقرأه لاحقاً.',
                 ),
               ),
@@ -131,11 +132,11 @@ void showFolderSheet(BuildContext context, Fatwa fatwa) {
               CheckboxListTile(
                 value: repo.folders[name]!.contains(fatwa.id),
                 title: Text(name),
-                secondary: const Icon(Icons.folder_outlined, color: kGold),
+                secondary: const Icon(Sf.folder_outlined, color: kGold),
                 onChanged: (_) => repo.toggleInFolder(name, fatwa.id),
               ),
             ListTile(
-              leading: const Icon(Icons.create_new_folder_outlined),
+              leading: const Icon(Sf.create_new_folder_outlined),
               title: const Text('مجلد جديد'),
               onTap: () async {
                 final name = await askNewFolder(ctx);
@@ -163,19 +164,19 @@ class _Folders extends StatelessWidget {
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 40),
             child: EmptyState(
-              icon: Icons.folder_open,
+              icon: Sf.folder_open,
               text: 'لا مجلدات بعد.\nأنشئ مجلداً باسم تختاره، ثم أضف إليه الأجوبة من زر «أضف إلى مجلد» تحت الجواب.',
             ),
           ),
         for (final name in names)
           Card(
             child: ListTile(
-              leading: const Icon(Icons.folder, color: kGold),
+              leading: const Icon(Sf.folder, color: kGold),
               title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
               subtitle: Text('${repo.folderFatwas(name).length} جواب'),
               trailing: IconButton(
                 tooltip: 'حذف المجلد',
-                icon: const Icon(Icons.delete_outline),
+                icon: const Icon(Sf.delete_outline),
                 onPressed: () async {
                   final ok = await showDialog<bool>(
                     context: context,
@@ -198,7 +199,7 @@ class _Folders extends StatelessWidget {
         const SizedBox(height: 8),
         OutlinedButton.icon(
           style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-          icon: const Icon(Icons.create_new_folder_outlined),
+          icon: const Icon(Sf.create_new_folder_outlined),
           label: const Text('مجلد جديد'),
           onPressed: () => askNewFolder(context),
         ),
@@ -222,7 +223,7 @@ class FolderScreen extends StatelessWidget {
           final items = repo.folderFatwas(name);
           if (items.isEmpty) {
             return const EmptyState(
-                icon: Icons.folder_open, text: 'المجلد فارغ.\nأضف إليه من زر «أضف إلى مجلد» تحت أي جواب.');
+                icon: Sf.folder_open, text: 'المجلد فارغ.\nأضف إليه من زر «أضف إلى مجلد» تحت أي جواب.');
           }
           return ListView.builder(
             itemCount: items.length,
@@ -249,7 +250,7 @@ class TagScreen extends StatelessWidget {
         builder: (context, _) {
           final items = repo.byTag(tag);
           if (items.isEmpty) {
-            return const EmptyState(icon: Icons.tag, text: 'لا توجد أجوبة بهذا الوسم.');
+            return const EmptyState(icon: Sf.tag, text: 'لا توجد أجوبة بهذا الوسم.');
           }
           return ListView.builder(
             itemCount: items.length,

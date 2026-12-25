@@ -88,6 +88,12 @@ def make():
                 'settings': [{'key': 'APPLE_ID_AUTH_APP_CONSENT', 'options': [{'key': 'PRIMARY_APP_CONSENT'}]}]},
                 'relationships': {'bundleId': {'data': {'type': 'bundleIds', 'id': bundle[0]['id']}}}}})
             print('Sign in with Apple turned on', flush=True)
+        # notifications from the server, and the proof that a request comes from this app
+        for cap in ('PUSH_NOTIFICATIONS',):
+            if cap not in have:
+                call('POST', '/bundleIdCapabilities', {'data': {'type': 'bundleIdCapabilities', 'attributes': {'capabilityType': cap},
+                     'relationships': {'bundleId': {'data': {'type': 'bundleIds', 'id': bundle[0]['id']}}}}})
+                print(cap, 'turned on', flush=True)
     except (SystemExit, Exception) as e:
         print('capability check failed:', e, flush=True)
 
@@ -127,6 +133,16 @@ def make():
     os.remove(p12)
     with open(os.path.join(tmp, 'profile_name.txt'), 'w') as f:
         f.write(name)
+    # the app is signed while it is built, so its entitlements (notifications, Apple sign-in) stay in it
+    pbx = 'ios/Runner.xcodeproj/project.pbxproj'
+    with open(pbx) as f:
+        t = f.read()
+    extra = ('\n\t\t\t\tDEVELOPMENT_TEAM = %s;\n\t\t\t\tCODE_SIGN_STYLE = Manual;\n\t\t\t\t"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Distribution";'
+             '\n\t\t\t\tPROVISIONING_PROFILE_SPECIFIER = "%s";') % (clean(os.environ['TEAM']), name)
+    line = 'PRODUCT_BUNDLE_IDENTIFIER = %s;' % BUNDLE
+    print('targets signed:', t.count(line))
+    with open(pbx, 'w') as f:
+        f.write(t.replace(line, line + extra))
     print('signing is ready', flush=True)
 
 

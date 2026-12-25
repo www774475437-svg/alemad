@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 import 'dart:ui' show ImageFilter;
 import 'package:url_launcher/url_launcher.dart';
 
@@ -6,85 +6,86 @@ import '../data/hijri.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
 import '../theme.dart';
+import '../ui/sf.dart';
 
 /// Icons the staff can give to any chapter.
 const chapterIcons = <String, IconData>{
-  'i_shield_outlined': Icons.shield_outlined,
-  'i_mosque_outlined': Icons.mosque_outlined,
-  'i_water_drop_outlined': Icons.water_drop_outlined,
-  'i_volunteer_activism_outlined': Icons.volunteer_activism_outlined,
-  'i_nightlight_round': Icons.nightlight_round,
-  'i_flight_takeoff': Icons.flight_takeoff,
-  'i_handshake_outlined': Icons.handshake_outlined,
-  'i_family_restroom': Icons.family_restroom,
-  'i_favorite_border': Icons.favorite_border,
-  'i_alt_route': Icons.alt_route,
-  'i_spa_outlined': Icons.spa_outlined,
-  'i_library_books_outlined': Icons.library_books_outlined,
-  'i_menu_book_outlined': Icons.menu_book_outlined,
-  'i_auto_stories_outlined': Icons.auto_stories_outlined,
-  'i_school_outlined': Icons.school_outlined,
-  'i_gavel_outlined': Icons.gavel_outlined,
-  'i_balance_outlined': Icons.balance_outlined,
-  'i_account_balance_outlined': Icons.account_balance_outlined,
-  'i_paid_outlined': Icons.paid_outlined,
-  'i_storefront_outlined': Icons.storefront_outlined,
-  'i_work_outline': Icons.work_outline,
-  'i_home_outlined': Icons.home_outlined,
-  'i_groups_outlined': Icons.groups_outlined,
-  'i_person_outline': Icons.person_outline,
-  'i_child_care_outlined': Icons.child_care_outlined,
-  'i_elderly_outlined': Icons.elderly_outlined,
-  'i_woman_outlined': Icons.woman_outlined,
-  'i_man_outlined': Icons.man_outlined,
-  'i_restaurant_outlined': Icons.restaurant_outlined,
-  'i_local_drink_outlined': Icons.local_drink_outlined,
-  'i_checkroom_outlined': Icons.checkroom_outlined,
-  'i_medical_services_outlined': Icons.medical_services_outlined,
-  'i_healing_outlined': Icons.healing_outlined,
-  'i_psychology_outlined': Icons.psychology_outlined,
-  'i_lightbulb_outline': Icons.lightbulb_outline,
-  'i_star_border': Icons.star_border,
-  'i_wb_sunny_outlined': Icons.wb_sunny_outlined,
-  'i_bedtime_outlined': Icons.bedtime_outlined,
-  'i_calendar_month_outlined': Icons.calendar_month_outlined,
-  'i_schedule_outlined': Icons.schedule_outlined,
-  'i_public_outlined': Icons.public_outlined,
-  'i_travel_explore_outlined': Icons.travel_explore_outlined,
-  'i_directions_car_outlined': Icons.directions_car_outlined,
-  'i_phone_android_outlined': Icons.phone_android_outlined,
-  'i_campaign_outlined': Icons.campaign_outlined,
-  'i_record_voice_over_outlined': Icons.record_voice_over_outlined,
-  'i_mic_none_outlined': Icons.mic_none_outlined,
-  'i_edit_note_outlined': Icons.edit_note_outlined,
-  'i_question_answer_outlined': Icons.question_answer_outlined,
-  'i_help_outline': Icons.help_outline,
-  'i_warning_amber_outlined': Icons.warning_amber_outlined,
-  'i_block_outlined': Icons.block_outlined,
-  'i_verified_outlined': Icons.verified_outlined,
-  'i_security_outlined': Icons.security_outlined,
-  'i_eco_outlined': Icons.eco_outlined,
-  'i_park_outlined': Icons.park_outlined,
-  'i_pets_outlined': Icons.pets_outlined,
-  'i_agriculture_outlined': Icons.agriculture_outlined,
-  'i_landscape_outlined': Icons.landscape_outlined,
-  'i_terrain_outlined': Icons.terrain_outlined,
-  'i_celebration_outlined': Icons.celebration_outlined,
-  'i_card_giftcard_outlined': Icons.card_giftcard_outlined,
-  'i_savings_outlined': Icons.savings_outlined,
-  'i_receipt_long_outlined': Icons.receipt_long_outlined,
-  'i_inventory_2_outlined': Icons.inventory_2_outlined,
-  'i_bookmark_border': Icons.bookmark_border,
-  'i_label_outline': Icons.label_outline,
-  'i_flag_outlined': Icons.flag_outlined,
-  'i_explore_outlined': Icons.explore_outlined,
-  'i_diamond_outlined': Icons.diamond_outlined,
-  'i_emoji_events_outlined': Icons.emoji_events_outlined,
-  'i_front_hand_outlined': Icons.front_hand_outlined,
-  'i_clean_hands_outlined': Icons.clean_hands_outlined,
-  'i_self_improvement': Icons.self_improvement,
-  'i_visibility_outlined': Icons.visibility_outlined,
-  'i_hearing_outlined': Icons.hearing_outlined,
+  'i_shield_outlined': Sf.shield_outlined,
+  'i_mosque_outlined': Sf.mosque_outlined,
+  'i_water_drop_outlined': Sf.water_drop_outlined,
+  'i_volunteer_activism_outlined': Sf.volunteer_activism_outlined,
+  'i_nightlight_round': Sf.nightlight_round,
+  'i_flight_takeoff': Sf.flight_takeoff,
+  'i_handshake_outlined': Sf.handshake_outlined,
+  'i_family_restroom': Sf.family_restroom,
+  'i_favorite_border': Sf.favorite_border,
+  'i_alt_route': Sf.alt_route,
+  'i_spa_outlined': Sf.spa_outlined,
+  'i_library_books_outlined': Sf.library_books_outlined,
+  'i_menu_book_outlined': Sf.menu_book_outlined,
+  'i_auto_stories_outlined': Sf.auto_stories_outlined,
+  'i_school_outlined': Sf.school_outlined,
+  'i_gavel_outlined': Sf.gavel_outlined,
+  'i_balance_outlined': Sf.balance_outlined,
+  'i_account_balance_outlined': Sf.account_balance_outlined,
+  'i_paid_outlined': Sf.paid_outlined,
+  'i_storefront_outlined': Sf.storefront_outlined,
+  'i_work_outline': Sf.work_outline,
+  'i_home_outlined': Sf.home_outlined,
+  'i_groups_outlined': Sf.groups_outlined,
+  'i_person_outline': Sf.person_outline,
+  'i_child_care_outlined': Sf.child_care_outlined,
+  'i_elderly_outlined': Sf.elderly_outlined,
+  'i_woman_outlined': Sf.woman_outlined,
+  'i_man_outlined': Sf.man_outlined,
+  'i_restaurant_outlined': Sf.restaurant_outlined,
+  'i_local_drink_outlined': Sf.local_drink_outlined,
+  'i_checkroom_outlined': Sf.checkroom_outlined,
+  'i_medical_services_outlined': Sf.medical_services_outlined,
+  'i_healing_outlined': Sf.healing_outlined,
+  'i_psychology_outlined': Sf.psychology_outlined,
+  'i_lightbulb_outline': Sf.lightbulb_outline,
+  'i_star_border': Sf.star_border,
+  'i_wb_sunny_outlined': Sf.wb_sunny_outlined,
+  'i_bedtime_outlined': Sf.bedtime_outlined,
+  'i_calendar_month_outlined': Sf.calendar_month_outlined,
+  'i_schedule_outlined': Sf.schedule_outlined,
+  'i_public_outlined': Sf.public_outlined,
+  'i_travel_explore_outlined': Sf.travel_explore_outlined,
+  'i_directions_car_outlined': Sf.directions_car_outlined,
+  'i_phone_android_outlined': Sf.phone_android_outlined,
+  'i_campaign_outlined': Sf.campaign_outlined,
+  'i_record_voice_over_outlined': Sf.record_voice_over_outlined,
+  'i_mic_none_outlined': Sf.mic_none_outlined,
+  'i_edit_note_outlined': Sf.edit_note_outlined,
+  'i_question_answer_outlined': Sf.question_answer_outlined,
+  'i_help_outline': Sf.help_outline,
+  'i_warning_amber_outlined': Sf.warning_amber_outlined,
+  'i_block_outlined': Sf.block_outlined,
+  'i_verified_outlined': Sf.verified_outlined,
+  'i_security_outlined': Sf.security_outlined,
+  'i_eco_outlined': Sf.eco_outlined,
+  'i_park_outlined': Sf.park_outlined,
+  'i_pets_outlined': Sf.pets_outlined,
+  'i_agriculture_outlined': Sf.agriculture_outlined,
+  'i_landscape_outlined': Sf.landscape_outlined,
+  'i_terrain_outlined': Sf.terrain_outlined,
+  'i_celebration_outlined': Sf.celebration_outlined,
+  'i_card_giftcard_outlined': Sf.card_giftcard_outlined,
+  'i_savings_outlined': Sf.savings_outlined,
+  'i_receipt_long_outlined': Sf.receipt_long_outlined,
+  'i_inventory_2_outlined': Sf.inventory_2_outlined,
+  'i_bookmark_border': Sf.bookmark_border,
+  'i_label_outline': Sf.label_outline,
+  'i_flag_outlined': Sf.flag_outlined,
+  'i_explore_outlined': Sf.explore_outlined,
+  'i_diamond_outlined': Sf.diamond_outlined,
+  'i_emoji_events_outlined': Sf.emoji_events_outlined,
+  'i_front_hand_outlined': Sf.front_hand_outlined,
+  'i_clean_hands_outlined': Sf.clean_hands_outlined,
+  'i_self_improvement': Sf.self_improvement,
+  'i_visibility_outlined': Sf.visibility_outlined,
+  'i_hearing_outlined': Sf.hearing_outlined,
 };
 
 /// A sheet with all the icons; returns the key of the chosen one.
@@ -125,56 +126,56 @@ IconData chapterIcon(String key) {
   if (chosen != null) return chosen;
   switch (key) {
     case 'aqeedah':
-      return Icons.shield_outlined;
+      return Sf.shield_outlined;
     case 'taharah':
-      return Icons.water_drop_outlined;
+      return Sf.water_drop_outlined;
     case 'salah':
-      return Icons.mosque_outlined;
+      return Sf.mosque_outlined;
     case 'zakah':
-      return Icons.volunteer_activism_outlined;
+      return Sf.volunteer_activism_outlined;
     case 'siyam':
-      return Icons.nightlight_round;
+      return Sf.nightlight_round;
     case 'hajj':
-      return Icons.flight_takeoff;
+      return Sf.flight_takeoff;
     case 'muamalat':
-      return Icons.handshake_outlined;
+      return Sf.handshake_outlined;
     case 'nikah':
-      return Icons.family_restroom;
+      return Sf.family_restroom;
     case 'akhlaq':
-      return Icons.favorite_border;
+      return Sf.favorite_border;
     case 'manhaj':
-      return Icons.alt_route;
+      return Sf.alt_route;
     case 'mawaiz':
-      return Icons.spa_outlined;
+      return Sf.spa_outlined;
     default:
-      return Icons.library_books_outlined;
+      return Sf.library_books_outlined;
   }
 }
 
 IconData platformIcon(String p) {
   switch (p) {
     case 'telegram':
-      return Icons.send;
+      return Sf.send;
     case 'youtube':
-      return Icons.play_circle_outline;
+      return Sf.play_circle_outline;
     case 'facebook':
-      return Icons.facebook;
+      return Sf.facebook;
     case 'x':
-      return Icons.alternate_email;
+      return Sf.alternate_email;
     case 'whatsapp':
-      return Icons.chat;
+      return Sf.chat;
     case 'instagram':
-      return Icons.camera_alt_outlined;
+      return Sf.camera_alt_outlined;
     case 'tiktok':
-      return Icons.music_note_outlined;
+      return Sf.music_note_outlined;
     case 'snapchat':
-      return Icons.photo_camera_front_outlined;
+      return Sf.photo_camera_front_outlined;
     case 'audio':
-      return Icons.headphones;
+      return Sf.headphones;
     case 'group':
-      return Icons.groups;
+      return Sf.groups;
     default:
-      return Icons.link;
+      return Sf.link;
   }
 }
 
@@ -233,7 +234,7 @@ class AboutAnswerButton extends StatelessWidget {
       padding: const EdgeInsets.only(top: 6),
       child: OutlinedButton.icon(
         style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),
-        icon: const Icon(Icons.article_outlined, size: 18),
+        icon: const Icon(Sf.article_outlined, size: 18),
         label: Text('افتح الجواب: ${f.title}', maxLines: 1, overflow: TextOverflow.ellipsis),
         onPressed: () => openFatwa(context, f),
       ),
@@ -253,7 +254,7 @@ class FatwaTile extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final preview = fatwa.question.isNotEmpty ? fatwa.question : fatwa.answer;
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: InkWell(
         onTap: () => openFatwa(context, fatwa),
         child: Padding(
@@ -273,20 +274,20 @@ class FatwaTile extends StatelessWidget {
                     const _Chip(text: 'جديد', color: Color(0xFFD9534F)),
                   ],
                   const Spacer(),
-                  Icon(Icons.schedule, size: 13, color: scheme.onSurface.withValues(alpha: 0.45)),
+                  Icon(Sf.schedule, size: 13, color: scheme.onSurface.withValues(alpha: 0.45)),
                   const SizedBox(width: 3),
                   Text(readTimeText(readMinutes(fatwa)),
                       style: TextStyle(fontSize: 11.5, color: scheme.onSurface.withValues(alpha: 0.55))),
                   if (repo.isFavorite(fatwa.id)) ...[
                     const SizedBox(width: 6),
-                    const Icon(Icons.bookmark, size: 18, color: kGoldChip),
+                    const Icon(Sf.bookmark, size: 18, color: kGoldChip),
                   ],
                   // «قرأته»: answers this reader already opened.
                   if (repo.everRead.contains(fatwa.id)) ...[
                     const SizedBox(width: 6),
                     Tooltip(
                       message: 'قرأته',
-                      child: Icon(Icons.done_all, size: 17, color: scheme.primary.withValues(alpha: 0.7)),
+                      child: Icon(Sf.done_all, size: 17, color: scheme.primary.withValues(alpha: 0.7)),
                     ),
                   ],
                 ],
@@ -307,7 +308,7 @@ class FatwaTile extends StatelessWidget {
   }
 }
 
-const kGoldChip = Color(0xFFB8913A);
+const kGoldChip = Color(0xFF9A6B35);
 
 /// True when the date (yyyy-MM-dd) is within the last 7 days.
 bool isRecent(String date) {
@@ -387,6 +388,23 @@ class AppLogo extends StatelessWidget {
       );
 }
 
+
+/// The logo by itself, without a frame or a ground: it lies on the page as if written on it.
+class BareLogo extends StatelessWidget {
+  final double size;
+  const BareLogo({super.key, required this.size});
+
+  static AssetImage image(BuildContext context) => AssetImage(
+      Theme.of(context).brightness == Brightness.dark ? 'assets/images/logo_night.webp' : 'assets/images/logo_day.webp');
+
+  @override
+  Widget build(BuildContext context) => Image(
+      image: image(context),
+      width: size,
+      height: size,
+      filterQuality: FilterQuality.medium,
+      gaplessPlayback: true);
+}
 
 // ------------------------------------------------------------ small helpers
 /// Reading time of an answer, in minutes (about 180 words a minute).
@@ -526,14 +544,14 @@ class _PressPulseState extends State<PressPulse> {
 const kTones = <(Color, Color)>[
   // One family of deep, calm colours (same depth and softness), so the icons
   // sit together like the iPhone's own settings.
-  (Color(0xFF7E2533), Color(0xFFB4485A)), // maroon (the brand)
-  (Color(0xFFA57A2A), Color(0xFFD9B060)), // gold
-  (Color(0xFF1F6470), Color(0xFF3E98A3)), // teal
-  (Color(0xFF2D4E7E), Color(0xFF5582BF)), // navy
-  (Color(0xFF5B4688), Color(0xFF8B74BD)), // violet
-  (Color(0xFF9A5530), Color(0xFFCF8657)), // copper
-  (Color(0xFF3F4C5E), Color(0xFF75859A)), // slate
-  (Color(0xFF2F6B4F), Color(0xFF5AA07D)), // olive
+  (Color(0xFF8B5A27), Color(0xFF9C6B38)), // the app's own brown
+  (Color(0xFFFF9500), Color(0xFFFFA726)), // then the colours of the phone's settings
+  (Color(0xFF30B0C7), Color(0xFF45BBD0)),
+  (Color(0xFF007AFF), Color(0xFF2B90FF)),
+  (Color(0xFF5856D6), Color(0xFF6E6CDE)),
+  (Color(0xFF34C759), Color(0xFF4CCF6D)),
+  (Color(0xFF8E8E93), Color(0xFF9D9DA2)),
+  (Color(0xFFA2845E), Color(0xFFB09471)),
 ];
 
 (Color, Color) toneOf(int i) => kTones[i.abs() % kTones.length];
@@ -557,27 +575,8 @@ class GradIcon extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: r,
         gradient: LinearGradient(begin: Alignment.bottomLeft, end: Alignment.topRight, colors: [a, b]),
-        boxShadow: [BoxShadow(color: a.withValues(alpha: .28), blurRadius: size * .28, offset: Offset(0, size * .1))],
       ),
-      child: Stack(alignment: Alignment.center, children: [
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          height: size * .5,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.vertical(top: r.topLeft),
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Colors.white.withValues(alpha: .28), Colors.white.withValues(alpha: 0)],
-              ),
-            ),
-          ),
-        ),
-        Icon(icon, color: Colors.white, size: size * .52),
-      ]),
+      child: Icon(icon, color: Colors.white, size: size * .56),
     );
   }
 }
@@ -655,23 +654,18 @@ class TileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final ink = Theme.of(context).colorScheme.onSurface;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: PressPulse(
         child: Material(
-          color: dark ? const Color(0xFF1C1C1E) : Colors.white,
-          borderRadius: BorderRadius.circular(22),
+          color: Pal.card(context),
+          borderRadius: BorderRadius.circular(26),
           clipBehavior: Clip.antiAlias,
           child: Ink(
             decoration: BoxDecoration(
-              color: dark ? const Color(0xFF1C1C1E) : Colors.white,
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: dark ? Colors.white10 : const Color(0x0F000000)),
-              boxShadow: dark
-                  ? null
-                  : [BoxShadow(color: Colors.black.withValues(alpha: .045), blurRadius: 14, offset: const Offset(0, 4))],
+              color: Pal.card(context),
+              borderRadius: BorderRadius.circular(26),
             ),
             child: InkWell(
               onTap: onTap,
@@ -695,7 +689,7 @@ class TileCard extends StatelessWidget {
                       ],
                     ]),
                   ),
-                  trailing ?? Icon(Icons.chevron_left_rounded, color: ink.withValues(alpha: .35)),
+                  trailing ?? Icon(Sf.chevron_left_rounded, size: 17, color: ink.withValues(alpha: .35)),
                 ]),
               ),
             ),

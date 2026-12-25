@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -18,6 +18,7 @@ import 'quiz_screens.dart' show QuestionEditor;
 import 'tour_screens.dart';
 import 'daily_screen.dart';
 import '../services/progress.dart';
+import '../ui/sf.dart';
 
 void _say(BuildContext context, String text, {bool ok = true}) {
   ScaffoldMessenger.of(context)
@@ -102,7 +103,7 @@ class _ChallengeHomeState extends State<ChallengeHome> {
                 Wrap(spacing: 6, runSpacing: 4, children: [
                   for (final b in bookList)
                     FilterChip(
-                        avatar: const Icon(Icons.menu_book_outlined, size: 16),
+                        avatar: const Icon(Sf.menu_book_outlined, size: 16),
                         label: Text(b.title, overflow: TextOverflow.ellipsis),
                         selected: books.contains(b.id),
                         onSelected: (v) => set(() => v ? books.add(b.id) : books.remove(b.id))),
@@ -128,7 +129,7 @@ class _ChallengeHomeState extends State<ChallengeHome> {
               const SizedBox(height: 16),
               FilledButton.icon(
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-                icon: const Icon(Icons.bolt),
+                icon: const Icon(Sf.bolt),
                 label: const Text('أنشئ التحدّي'),
                 onPressed: () => Navigator.pop(c, true),
               ),
@@ -246,7 +247,7 @@ class _ChallengeHomeState extends State<ChallengeHome> {
               Card(
                 color: Colors.orange.withValues(alpha: .12),
                 child: ListTile(
-                  leading: const Icon(Icons.notifications_paused_outlined, color: Colors.orange),
+                  leading: const Icon(Sf.notifications_paused_outlined, color: Colors.orange),
                   title: Text('فاتك تحدٍّ من ${m.$1}'),
                   subtitle: const Text('كان التطبيق مغلقاً حين دعاك'),
                   trailing: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -255,7 +256,7 @@ class _ChallengeHomeState extends State<ChallengeHome> {
                         onPressed: () => _challengeBack(m.$2, m.$3),
                         child: const Text('تحدَّه الآن'),
                       ),
-                    IconButton(icon: const Icon(Icons.close), onPressed: () => ch.dismissMissed(m.$3)),
+                    IconButton(icon: const Icon(Sf.close), onPressed: () => ch.dismissMissed(m.$3)),
                   ]),
                 ),
               ),
@@ -263,12 +264,12 @@ class _ChallengeHomeState extends State<ChallengeHome> {
             Card(
               color: const Color(0xFF3A2E6B).withValues(alpha: .14),
               child: ListTile(
-                leading: const Icon(Icons.today, color: Color(0xFF6A5ACD), size: 34),
+                leading: const Icon(Sf.today, color: Color(0xFF6A5ACD), size: 34),
                 title: const Text('تحدّي اليوم', style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold)),
                 subtitle: Text(DailyChallenge.playedToday
                     ? 'لعبته اليوم · ${Progress.daily?['r'] ?? 0} من 5 · شاهد الترتيب'
                     : 'خمسة أسئلة لكل القرّاء، مرة في اليوم'),
-                trailing: const Icon(Icons.chevron_left),
+                trailing: const Icon(Sf.chevron_left),
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DailyScreen())),
               ),
             ),
@@ -276,10 +277,10 @@ class _ChallengeHomeState extends State<ChallengeHome> {
               Card(
                 color: kGold.withValues(alpha: .12),
                 child: ListTile(
-                  leading: const Icon(Icons.emoji_events, color: kGold, size: 34),
+                  leading: const Icon(Sf.emoji_events, color: kGold, size: 34),
                   title: const Text('بطولة الجمعة', style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold)),
                   subtitle: const Text('كل جمعة 9 مساءً بتوقيت مكة · السجلّ وأبطال السنة'),
-                  trailing: const Icon(Icons.chevron_left),
+                  trailing: const Icon(Sf.chevron_left),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(
                       builder: (_) => Tour.instance.showCard
                           ? TourScreen(dayKey: Tour.keyOf(Tour.nextStart()))
@@ -294,7 +295,7 @@ class _ChallengeHomeState extends State<ChallengeHome> {
                 border: Border.all(color: kGold),
               ),
               child: Column(children: [
-                const Icon(Icons.bolt, color: kGold, size: 44),
+                const Icon(Sf.bolt, color: kGold, size: 44),
                 const Text('تحدَّ أصحابك في الأسئلة',
                     style: TextStyle(fontFamily: 'Tajawal', color: Colors.white, fontSize: 21, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 4),
@@ -335,7 +336,7 @@ class _ChallengeHomeState extends State<ChallengeHome> {
                     const SizedBox(height: 10),
                     FilledButton.icon(
                       style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-                      icon: const Icon(Icons.login),
+                      icon: const Icon(Sf.login),
                       label: const Text('سجّل الدخول'),
                       onPressed: () async {
                         await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountScreen()));
@@ -352,7 +353,7 @@ class _ChallengeHomeState extends State<ChallengeHome> {
               Expanded(
                 child: FilledButton.icon(
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56), backgroundColor: const Color(0xFF7A1F1F)),
-                  icon: const Icon(Icons.person),
+                  icon: const Icon(Sf.person),
                   label: const Text('تحدٍّ فردي'),
                   onPressed: _busy || !signed ? null : () => _create('duel'),
                 ),
@@ -361,7 +362,7 @@ class _ChallengeHomeState extends State<ChallengeHome> {
               Expanded(
                 child: FilledButton.icon(
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56), backgroundColor: const Color(0xFFB0602A)),
-                  icon: const Icon(Icons.groups),
+                  icon: const Icon(Sf.groups),
                   label: const Text('تحدٍّ جماعي'),
                   onPressed: _busy || !signed ? null : () => _create('group'),
                 ),
@@ -385,16 +386,16 @@ class _ChallengeHomeState extends State<ChallengeHome> {
               Padding(
                 padding: const EdgeInsets.only(top: 10),
                 child: OutlinedButton.icon(
-                  icon: const Icon(Icons.mail_outline),
+                  icon: const Icon(Sf.mail_outline),
                   label: Text('انتهت تحدّياتك اليوم (${ch.perDay} في اليوم) — اطلب من الشيخ المزيد'),
                   onPressed: _askMore,
                 ),
               ),
             const SizedBox(height: 14),
             ListTile(
-              leading: const Icon(Icons.emoji_events_outlined, color: kGold),
+              leading: const Icon(Sf.emoji_events_outlined, color: kGold),
               title: const Text('لوحة الشرف للتحدّيات'),
-              trailing: const Icon(Icons.chevron_left),
+              trailing: const Icon(Sf.chevron_left),
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChallengeBoardScreen())),
             ),
             const Divider(),
@@ -413,12 +414,12 @@ class _ChallengeHomeState extends State<ChallengeHome> {
                 return Column(children: [
                   for (final c in l)
                     ListTile(
-                      leading: Icon(c.mode == 'duel' ? Icons.person : Icons.groups),
+                      leading: Icon(c.mode == 'duel' ? Sf.person : Sf.groups),
                       title: Text('رمز ${c.code} — ${c.players.length} مشاركين'),
                       subtitle: Text(c.over
                           ? (c.ranked.first.uid == me ? 'انتهى — فزت 🏆' : 'انتهى — الفائز: ${c.ranked.first.name}')
                           : 'جارٍ'),
-                      trailing: const Icon(Icons.chevron_left),
+                      trailing: const Icon(Sf.chevron_left),
                       onTap: () => Navigator.of(context)
                           .push(MaterialPageRoute(builder: (_) => ChallengeRoom(code: c.code))),
                     ),
@@ -577,7 +578,7 @@ class _ChallengeRoomState extends State<ChallengeRoom> {
             Row(children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  icon: const Icon(Icons.copy),
+                  icon: const Icon(Sf.copy),
                   label: const Text('نسخ الرابط'),
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: _link));
@@ -588,7 +589,7 @@ class _ChallengeRoomState extends State<ChallengeRoom> {
               const SizedBox(width: 8),
               Expanded(
                 child: FilledButton.icon(
-                  icon: const Icon(Icons.share),
+                  icon: const Icon(Sf.share),
                   label: const Text('ادعُ'),
                   onPressed: () => Share.share('${c.hostName} يتحدّاك في أسئلة تطبيق «سلمان العماد» ⚡\n'
                       'ادخل الغرفة من هذا الرابط خلال دقيقتين:\n$_link\n(رقم الغرفة: ${c.code})'),
@@ -607,7 +608,7 @@ class _ChallengeRoomState extends State<ChallengeRoom> {
             borderRadius: BorderRadius.circular(14),
           ),
           child: const Column(children: [
-            Icon(Icons.check_circle, color: Color(0xFF2E7D32), size: 34),
+            Icon(Sf.check_circle, color: Color(0xFF2E7D32), size: 34),
             SizedBox(height: 4),
             Text('دخلتَ الغرفة', style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold, fontSize: 20, color: Color(0xFF2E7D32))),
             Text('انتظر حتى يبدأ صاحب التحدّي، أو حتى ينتهي الوقت فيبدأ وحده.',
@@ -636,7 +637,7 @@ class _ChallengeRoomState extends State<ChallengeRoom> {
       Text('في الغرفة (${c.players.length})', style: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold, fontSize: 16)),
       for (final p in c.players)
         ListTile(
-          leading: Icon(p.uid == c.host ? Icons.star : Icons.person, color: kGold),
+          leading: Icon(p.uid == c.host ? Sf.star : Sf.person, color: kGold),
           title: Text(p.uid == uid ? '${p.name} (أنت)' : p.name),
         ),
       ],
@@ -653,7 +654,7 @@ class _ChallengeRoomState extends State<ChallengeRoom> {
           padding: const EdgeInsets.only(top: 8),
           child: OutlinedButton.icon(
             style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
-            icon: const Icon(Icons.person_add_alt_1),
+            icon: const Icon(Sf.person_add_alt_1),
             label: const Text('ادعُ شخصاً برقمه'),
             onPressed: () => _inviteByNo(c),
           ),
@@ -663,7 +664,7 @@ class _ChallengeRoomState extends State<ChallengeRoom> {
           padding: const EdgeInsets.only(top: 8),
           child: FilledButton.icon(
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-            icon: const Icon(Icons.play_arrow_rounded),
+            icon: const Icon(Sf.play_arrow_rounded),
             label: Text(c.empty ? 'ابدأ الآن (بعد أن يدخل أحد)' : 'ابدأ الآن'),
             onPressed: c.empty ? null : () => Challenges.instance.startNow(c),
           ),
@@ -673,7 +674,7 @@ class _ChallengeRoomState extends State<ChallengeRoom> {
 
   List<Widget> _cancelled(Challenge c, String? uid) => [
         const SizedBox(height: 30),
-        const Icon(Icons.event_busy, size: 64, color: Colors.orange),
+        const Icon(Sf.event_busy, size: 64, color: Colors.orange),
         const SizedBox(height: 10),
         const Text('أُلغي التحدّي', textAlign: TextAlign.center,
             style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold, fontSize: 22)),
@@ -686,7 +687,7 @@ class _ChallengeRoomState extends State<ChallengeRoom> {
             style: const TextStyle(height: 1.8)),
         const SizedBox(height: 16),
         FilledButton.icon(
-          icon: const Icon(Icons.arrow_forward),
+          icon: const Icon(Sf.arrow_forward),
           label: const Text('رجوع إلى التحدّيات'),
           onPressed: () => Navigator.of(context).pop(),
         ),
@@ -696,7 +697,7 @@ class _ChallengeRoomState extends State<ChallengeRoom> {
     final done = c.players.where((p) => p.finished).length;
     return [
       const SizedBox(height: 40),
-      const Icon(Icons.hourglass_top, size: 54, color: kGold),
+      const Icon(Sf.hourglass_top, size: 54, color: kGold),
       const SizedBox(height: 10),
       Text(c.over && c.partial ? 'تُجمع النتيجة الآن…' : me?.finished == true ? 'انتظر حتى ينتهي الآخرون' : 'التحدّي جارٍ',
           textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold, fontSize: 20)),
@@ -720,7 +721,7 @@ class _ChallengeRoomState extends State<ChallengeRoom> {
         color: const Color(0xFF2E7D32),
         margin: EdgeInsets.zero,
         child: ListTile(
-          leading: const Icon(Icons.emoji_events, color: kGold, size: 36),
+          leading: const Icon(Sf.emoji_events, color: kGold, size: 36),
           title: Text(draw || r.isEmpty ? 'تعادل!' : 'الفائز: ${r.first.name}',
               style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18)),
           subtitle: const Text('انتهى التحدّي', style: TextStyle(color: Colors.white70)),
@@ -744,7 +745,7 @@ class _ChallengeRoomState extends State<ChallengeRoom> {
       const SizedBox(height: 10),
       if (c.rematch.isNotEmpty)
         FilledButton.icon(
-          icon: const Icon(Icons.replay),
+          icon: const Icon(Sf.replay),
           label: Text('${c.rematchBy} يطلب إعادة — ادخل'),
           onPressed: () async {
             final err = await Challenges.instance.join(c.rematch);
@@ -758,7 +759,7 @@ class _ChallengeRoomState extends State<ChallengeRoom> {
         )
       else if (c.players.any((p) => p.uid == uid))
         OutlinedButton.icon(
-          icon: const Icon(Icons.replay),
+          icon: const Icon(Sf.replay),
           label: const Text('إعادة (تحدٍّ جديد بنفس الطريقة)'),
           onPressed: () async {
             final (code, err) = await Challenges.instance.rematch(c);
@@ -895,7 +896,7 @@ class _ChallengePlayState extends State<ChallengePlay> {
           title: Text('سؤال ${_i + 1} من ${c.qids.length}'),
           actions: [
             if (q != null && widget.qs == null && Cloud.instance.canManageStaff)
-              IconButton(tooltip: 'تعديل السؤال', icon: const Icon(Icons.edit_note), onPressed: () => _edit(q)),
+              IconButton(tooltip: 'تعديل السؤال', icon: const Icon(Sf.edit_note), onPressed: () => _edit(q)),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Center(
@@ -970,7 +971,7 @@ class _WinBoard extends StatelessWidget {
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
           final l = snap.data ?? const [];
-          if (l.isEmpty) return const EmptyState(icon: Icons.emoji_events_outlined, text: 'لا فائزين بعد.');
+          if (l.isEmpty) return const EmptyState(icon: Sf.emoji_events_outlined, text: 'لا فائزين بعد.');
           return ListView.separated(
             itemCount: l.length,
             separatorBuilder: (_, __) => const Divider(height: 1),
@@ -999,7 +1000,7 @@ class CreditRequestsScreen extends StatelessWidget {
           builder: (context, snap) {
             final docs = snap.data?.docs ?? const [];
             if (snap.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
-            if (docs.isEmpty) return const EmptyState(icon: Icons.inbox_outlined, text: 'لا طلبات الآن.');
+            if (docs.isEmpty) return const EmptyState(icon: Sf.inbox_outlined, text: 'لا طلبات الآن.');
             return ListView.separated(
               itemCount: docs.length,
               separatorBuilder: (_, __) => const Divider(height: 1),
@@ -1022,7 +1023,7 @@ class CreditRequestsScreen extends StatelessWidget {
                         ),
                       ),
                     IconButton(
-                      icon: const Icon(Icons.close, color: Colors.red),
+                      icon: const Icon(Sf.close, color: Colors.red),
                       onPressed: () => Challenges.instance.reject(d.id),
                     ),
                   ]),
@@ -1054,13 +1055,13 @@ class _ChallengeSettingsScreenState extends State<ChallengeSettingsScreen> {
           const SizedBox(height: 8),
           Row(children: [
             IconButton.filledTonal(
-                onPressed: ch.perDay <= 0 ? null : () => ch.setSettings(perDay: ch.perDay - 1), icon: const Icon(Icons.remove)),
+                onPressed: ch.perDay <= 0 ? null : () => ch.setSettings(perDay: ch.perDay - 1), icon: const Icon(Sf.remove)),
             Expanded(
               child: Text('${ch.perDay}',
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontFamily: 'Tajawal', fontSize: 30, fontWeight: FontWeight.bold)),
             ),
-            IconButton.filledTonal(onPressed: () => ch.setSettings(perDay: ch.perDay + 1), icon: const Icon(Icons.add)),
+            IconButton.filledTonal(onPressed: () => ch.setSettings(perDay: ch.perDay + 1), icon: const Icon(Sf.add)),
           ]),
           const Text('يصل إلى الجميع خلال ست ساعات على الأكثر. ولتخبر الناس، انشر إعلاناً في الرئيسية بزر «التحدّيات».',
               style: TextStyle(color: Colors.grey, height: 1.7)),
@@ -1095,7 +1096,7 @@ class _ChallengeStatsScreenState extends State<ChallengeStatsScreen> {
           actions: [
             IconButton(
               tooltip: 'تحديث الآن',
-              icon: const Icon(Icons.refresh),
+              icon: const Icon(Sf.refresh),
               onPressed: () => setState(() => _f = Challenges.instance.staffStats(force: true)),
             ),
           ],
@@ -1105,7 +1106,7 @@ class _ChallengeStatsScreenState extends State<ChallengeStatsScreen> {
           builder: (context, snap) {
             if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
             final l = snap.data ?? const [];
-            if (l.isEmpty) return const EmptyState(icon: Icons.bar_chart, text: 'لا تحدّيات بعد.');
+            if (l.isEmpty) return const EmptyState(icon: Sf.bar_chart, text: 'لا تحدّيات بعد.');
             final total = l.fold<int>(0, (s, r) => s + (r['played'] as int));
             return ListView(children: [
               Padding(
@@ -1119,7 +1120,7 @@ class _ChallengeStatsScreenState extends State<ChallengeStatsScreen> {
                   subtitle: Text('تحدّيات: ${r['played']} · فوز: ${r['wins']} · رصيد إضافي: ${r['credits']} · أجوبة صحيحة: ${r['right']}'),
                   trailing: IconButton(
                     tooltip: 'أرسل له تحدّيات',
-                    icon: const Icon(Icons.card_giftcard, color: kGold),
+                    icon: const Icon(Sf.card_giftcard, color: kGold),
                     onPressed: () async {
                       final err = await Challenges.instance.grant('${r['uid']}', 3);
                       if (context.mounted) _say(context, err ?? 'أُرسلت 3 تحدّيات', ok: err == null);
@@ -1154,7 +1155,7 @@ class _MyMistakes extends StatelessWidget {
               padding: const EdgeInsets.all(12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(children: [
-                  const Icon(Icons.fact_check_outlined, color: kGold),
+                  const Icon(Sf.fact_check_outlined, color: kGold),
                   const SizedBox(width: 8),
                   Text('راجع أخطاءك (${qs.length})',
                       style: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold, fontSize: 17)),
@@ -1164,7 +1165,7 @@ class _MyMistakes extends StatelessWidget {
                   Text(q.text, style: const TextStyle(fontWeight: FontWeight.bold, height: 1.6)),
                   const SizedBox(height: 6),
                   Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Icon(Icons.check_circle, color: Color(0xFF2E7D32), size: 18),
+                    const Icon(Sf.check_circle, color: Color(0xFF2E7D32), size: 18),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(q.correct < q.choices.length ? q.choices[q.correct] : '',

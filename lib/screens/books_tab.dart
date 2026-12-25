@@ -1,7 +1,7 @@
 import 'dart:io' show File;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 import '../widgets/source_book.dart' show openBook;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/safe_prefs.dart';
@@ -13,6 +13,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import 'book_reader_screen.dart';
 import 'reading_plan.dart';
+import '../ui/sf.dart';
 
 /// The sheikh's books (from his Google Drive folder). Inside the app a book
 /// is downloaded and read here, without showing any outside link.
@@ -57,14 +58,14 @@ class _BooksTabState extends State<BooksTab> {
           if (!kIsWeb)
             IconButton(
               tooltip: 'دفتر ملاحظاتي',
-              icon: const Icon(Icons.edit_note),
+              icon: const Icon(Sf.edit_note),
               onPressed: () =>
                   Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ReaderNotebookScreen())),
             ),
         ],
       ),
       body: all.isEmpty
-          ? const EmptyState(icon: Icons.menu_book_outlined, text: 'ستُضاف كتب الشيخ هنا قريباً بإذن الله.')
+          ? const EmptyState(icon: Sf.menu_book_outlined, text: 'ستُضاف كتب الشيخ هنا قريباً بإذن الله.')
           : CustomScrollView(
               slivers: [
                 if (!kIsWeb)
@@ -78,7 +79,7 @@ class _BooksTabState extends State<BooksTab> {
                       onChanged: (v) => setState(() => _filter = v),
                       decoration: InputDecoration(
                         hintText: 'ابحث في عناوين الكتب',
-                        prefixIcon: const Icon(Icons.search),
+                        prefixIcon: const Icon(Sf.search),
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                         isDense: true,
                       ),
@@ -128,7 +129,7 @@ class _BookCard extends StatelessWidget {
                     gradient: const LinearGradient(
                       begin: Alignment.topRight,
                       end: Alignment.bottomLeft,
-                      colors: [Color(0xFF8C2F39), Color(0xFF2A0C12)],
+                      colors: [Color(0xFF8B5A27), Color(0xFF4A3220)],
                     ),
                     boxShadow: [
                       BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 8, offset: const Offset(0, 4)),
@@ -148,7 +149,7 @@ class _BookCard extends StatelessWidget {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const Icon(Icons.menu_book, color: kGold, size: 28),
+                            const Icon(Sf.menu_book, color: kGold, size: 28),
                             const SizedBox(height: 10),
                             Text(
                               book.title,
@@ -164,7 +165,7 @@ class _BookCard extends StatelessWidget {
                         const PositionedDirectional(
                           top: 8,
                           end: 8,
-                          child: Icon(Icons.download_done, color: kGold, size: 20),
+                          child: Icon(Sf.download_done, color: kGold, size: 20),
                         ),
                     ],
                   ),

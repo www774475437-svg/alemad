@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
+import 'package:flutter/material.dart' hide Icon;
 
 import '../data/models.dart';
 import '../data/repository.dart';
@@ -12,6 +13,9 @@ import 'books_tab.dart';
 import 'sections.dart' show ChapterGrid;
 import 'site_screens.dart';
 import 'trusted_screens.dart';
+import '../ui/kit.dart' hide kTones;
+import '../ui/sf.dart';
+import 'feed_card.dart' show BookFace;
 
 // The app follows the sheikh's own site: the same sections, in the same
 // order, each with its own page, and the same «جديد …» rows on the home page.
@@ -45,52 +49,14 @@ SiteGroup? _group(String name) {
 
 // ------------------------------------------------------------------ titles
 
-/// The title of a row on the home page, with «المزيد» at its end.
+/// The title of a row on the home page, with «الكل» at its end.
 class SectionHead extends StatelessWidget {
   final String text;
   final VoidCallback? onMore;
   const SectionHead(this.text, {super.key, this.onMore});
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(14, 24, 8, 10),
-        child: Row(children: [
-          Container(
-              width: 6,
-              height: 28,
-              decoration: BoxDecoration(color: kGold, borderRadius: BorderRadius.circular(3))),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(text,
-                style: const TextStyle(fontFamily: kUiFont, fontSize: 22, fontWeight: FontWeight.bold)),
-          ),
-          if (onMore != null)
-            TextButton(
-              onPressed: onMore,
-              child: const Text('المزيد', style: TextStyle(fontFamily: kUiFont, fontWeight: FontWeight.bold)),
-            ),
-        ]),
-      );
-}
-
-/// The button under a big row: «المزيد» opens the whole section.
-class MoreBar extends StatelessWidget {
-  final VoidCallback onTap;
-  const MoreBar({super.key, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-        child: OutlinedButton(
-          onPressed: onTap,
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size.fromHeight(44),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            side: const BorderSide(color: kGold, width: 1.2),
-          ),
-          child: const Text('المزيد', style: TextStyle(fontFamily: kUiFont, fontWeight: FontWeight.bold, fontSize: 16)),
-        ),
-      );
+  Widget build(BuildContext context) => GroupHead(text, onAll: onMore);
 }
 
 // ------------------------------------------------------------------ the sections
@@ -104,71 +70,63 @@ class SiteSectionsGrid extends StatelessWidget {
         listenable: SiteData.instance,
         builder: (context, _) {
           final items = <(IconData, String, Widget)>[
-            (Icons.badge_outlined, 'الترجمة', const BioScreen()),
-            (Icons.menu_book_rounded, 'التلاوات', const AudioGroupScreen(group: 'التلاوات')),
-            (Icons.school_rounded, 'الدروس', const SiteLessonsScreen()),
-            (Icons.campaign_rounded, 'الخطب والمحاضرات', const AudioGroupScreen(group: 'الخطب والمحاضرات')),
-            (Icons.shield_outlined, 'الردود', const AudioGroupScreen(group: 'الردود')),
-            (Icons.article_outlined, 'المقالات', const ArticlesScreen()),
-            (Icons.question_answer_outlined, 'الفتاوى', const TextsScreen(title: 'الفتاوى', sections: ['فقه العبادات', 'فقه المعاملات'])),
-            (Icons.edit_note_rounded, 'القصائد', const TextsScreen(title: 'القصائد', sections: ['القصائد'])),
-            (Icons.auto_stories_rounded, 'المؤلفات', const BooksTab()),
-            (Icons.folder_copy_outlined, 'الوثائق', const DocsScreen()),
-            (Icons.forum_rounded, 'اسأل الشيخ', const AskScreen()),
-            (Icons.groups_rounded, 'المشايخ الثقات', const TrustedScholarsScreen()),
+            (CupertinoIcons.person_crop_circle_fill, 'الترجمة', const BioScreen()),
+            (CupertinoIcons.waveform, 'التلاوات', const AudioGroupScreen(group: 'التلاوات')),
+            (CupertinoIcons.mic_fill, 'الدروس', const SiteLessonsScreen()),
+            (Sf.mosque, 'الخطب', const AudioGroupScreen(group: 'الخطب والمحاضرات')),
+            (CupertinoIcons.shield_fill, 'الردود', const AudioGroupScreen(group: 'الردود')),
+            (CupertinoIcons.doc_text_fill, 'المقالات', const ArticlesScreen()),
+            (CupertinoIcons.chat_bubble_2_fill, 'الفتاوى', const TextsScreen(title: 'الفتاوى', sections: ['فقه العبادات', 'فقه المعاملات'])),
+            (CupertinoIcons.pencil_outline, 'القصائد', const TextsScreen(title: 'القصائد', sections: ['القصائد'])),
+            (CupertinoIcons.book_fill, 'المؤلفات', const BooksTab()),
+            (CupertinoIcons.folder_fill, 'الوثائق', const DocsScreen()),
+            (CupertinoIcons.question_circle_fill, 'اسأل الشيخ', const AskScreen()),
+            (CupertinoIcons.person_2_fill, 'المشايخ', const TrustedScholarsScreen()),
           ];
           final wide = MediaQuery.sizeOf(context).width;
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(12, 14, 12, 0),
-            child: GridView.count(
-              crossAxisCount: wide > 900 ? 6 : (wide > 560 ? 4 : 3),
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              childAspectRatio: 1.12,
-              children: [
-                for (var i = 0; i < items.length; i++)
-                  PressPulse(
-                    child: Material(
-                      color: Colors.transparent,
-                      clipBehavior: Clip.antiAlias,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-                      child: Ink(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(22),
-                          color: Pal.dark(context) ? const Color(0xFF1C1C1E) : Colors.white,
-                          border: Border.all(color: Pal.dark(context) ? Colors.white10 : const Color(0x0F000000)),
-                          boxShadow: [
-                            BoxShadow(
-                                color: Colors.black.withValues(alpha: Pal.dark(context) ? .25 : .05),
-                                blurRadius: 14,
-                                offset: const Offset(0, 4)),
-                          ],
-                        ),
-                        child: InkWell(
-                          onTap: () => _push(context, items[i].$3),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
-                            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                              GradIcon(items[i].$1, tone: i, size: 48, circle: false),
-                              const SizedBox(height: 9),
-                              FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(items[i].$2,
-                                  maxLines: 1,
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                      fontFamily: kUiFont, fontSize: 13.5, fontWeight: FontWeight.w700)),
+          final cols = wide > 900 ? 6 : 4;
+          return Sheet(
+            margin: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+            padding: const EdgeInsets.fromLTRB(6, 16, 6, 8),
+            child: Column(children: [
+              for (var r = 0; r < items.length; r += cols)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    for (var i = r; i < r + cols; i++)
+                      Expanded(
+                        child: i >= items.length
+                            ? const SizedBox()
+                            : Pulse(
+                                low: .9,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(18),
+                                  onTap: () => _push(context, items[i].$3),
+                                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                                    Container(
+                                      width: 54,
+                                      height: 54,
+                                      decoration: BoxDecoration(
+                                          gradient: toneGrad(context, alpha: isDark(context) ? .20 : .10), borderRadius: BorderRadius.circular(18)),
+                                      child: ToneShade(child: Icon(items[i].$1, size: 26, color: accentOf(context))),
+                                    ),
+                                    const SizedBox(height: 7),
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                                      child: Text(items[i].$2,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          textAlign: TextAlign.center,
+                                          textScaler: TextScaler.noScaling,
+                                          style: TextStyle(fontFamily: kUiFont, fontSize: 12.8, fontWeight: FontWeight.w600, color: inkOf(context))),
+                                    ),
+                                  ]),
+                                ),
                               ),
-                            ]),
-                          ),
-                        ),
                       ),
-                    ),
-                  ),
-              ],
-            ),
+                  ]),
+                ),
+            ]),
           );
         },
       );
@@ -224,84 +182,38 @@ class _NewAudioRowState extends State<NewAudioRow> {
   Widget build(BuildContext context) {
     final list = _list;
     if (list == null || _tracks.isEmpty) return const SizedBox.shrink();
-    if (widget.big) {
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SectionHead(widget.title),
-        AutoRow(
-          height: 176,
-          step: 284,
-          gap: 12,
-          every: const Duration(seconds: 5),
-          itemCount: _tracks.length,
-          itemBuilder: (context, i) => SizedBox(
-            width: 272,
-            child: Card(
-              margin: EdgeInsets.zero,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(18),
-                onTap: () => playTracks(context, list, _tracks, i),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      CircleAvatar(
-                        radius: 20,
-                        backgroundColor: kGold,
-                        child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 26),
-                      ),
-                      const Spacer(),
-                      Text(widget.group,
-                          style: TextStyle(fontFamily: kUiFont, fontSize: 12, color: Pal.muted(context))),
-                    ]),
-                    const SizedBox(height: 10),
-                    Expanded(
-                      child: Text(_tracks[i].title,
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontFamily: kUiFont, height: 1.6, fontSize: 15.5, fontWeight: FontWeight.bold)),
-                    ),
-                  ]),
-                ),
-              ),
-            ),
-          ),
-        ),
-        MoreBar(onTap: () => _push(context, AudioGroupScreen(group: widget.group))),
-      ]);
-    }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SectionHead(widget.title, onMore: () => _push(context, AudioGroupScreen(group: widget.group))),
       AutoRow(
-        height: 122,
-        step: 232,
-        gap: 10,
-        every: const Duration(seconds: 5),
+        height: 132,
+        step: 262,
+        gap: 12,
+        every: const Duration(seconds: 6),
         itemCount: _tracks.length,
         itemBuilder: (context, i) => SizedBox(
-          width: 222,
-          child: Card(
+          width: 250,
+          child: Sheet(
             margin: EdgeInsets.zero,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(18),
-              onTap: () => playTracks(context, list, _tracks, i),
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  CircleAvatar(
-                    radius: 19,
-                    backgroundColor: kGold.withValues(alpha: 0.2),
-                    child: const Icon(Icons.play_arrow_rounded, color: kGoldChip, size: 24),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(_tracks[i].title,
-                        maxLines: 4,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(height: 1.5, fontWeight: FontWeight.w600)),
-                  ),
-                ]),
+            padding: const EdgeInsets.all(16),
+            onTap: () => playTracks(context, list, _tracks, i),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(
+                child: Text(_tracks[i].title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontFamily: kUiFont, height: 1.55, fontSize: 15.5, fontWeight: FontWeight.w700, color: inkOf(context))),
               ),
-            ),
+              Row(children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(shape: BoxShape.circle, gradient: toneGrad(context)),
+                  child: Icon(CupertinoIcons.play_fill, color: isDark(context) ? Colors.black : Colors.white, size: 16),
+                ),
+                const SizedBox(width: 10),
+                Text('استمع', style: TextStyle(fontFamily: kUiFont, fontSize: 13.5, fontWeight: FontWeight.w700, color: accentOf(context))),
+              ]),
+            ]),
           ),
         ),
       ),
@@ -322,34 +234,29 @@ class LessonFieldsRow extends StatelessWidget {
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             SectionHead('الدروس', onMore: () => _push(context, const SiteLessonsScreen())),
             AutoRow(
-              height: 104,
+              height: 134,
               step: 172,
-              gap: 10,
-              every: const Duration(seconds: 4),
+              gap: 12,
+              every: const Duration(seconds: 6),
               itemCount: fields.length,
               itemBuilder: (context, i) => SizedBox(
-                width: 162,
-                child: Material(
-                  color: brandColor(context),
-                  borderRadius: BorderRadius.circular(18),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: () => _push(context, SiteLessonsScreen(initial: i)),
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        const Icon(Icons.school_rounded, color: kGold, size: 24),
-                        const Spacer(),
-                        Text(fields[i].name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontFamily: kUiFont, color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14.5)),
-                        Text('${fields[i].lists.length} شرحاً · ${fields[i].count} درساً',
-                            style: const TextStyle(color: Colors.white70, fontSize: 11.5)),
-                      ]),
-                    ),
-                  ),
+                width: 160,
+                child: Sheet(
+                  margin: EdgeInsets.zero,
+                  padding: const EdgeInsets.all(15),
+                  onTap: () => _push(context, SiteLessonsScreen(initial: i)),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    SeriesMark(fieldIcon(fields[i].name), size: 42),
+                    const Spacer(),
+                    Text(fields[i].name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontFamily: kUiFont, color: inkOf(context), fontWeight: FontWeight.w700, fontSize: 15)),
+                    Text('${fields[i].lists.length} شرحاً · ${fields[i].count} درساً',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontFamily: kUiFont, color: mutedOf(context), fontSize: 12)),
+                  ]),
                 ),
               ),
             ),
@@ -372,52 +279,40 @@ class TextsRow extends StatelessWidget {
     if (items.isEmpty) return const SizedBox.shrink();
     final shown = items.take(10).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SectionHead(title),
+      SectionHead(title, onMore: () => _push(context, more)),
       AutoRow(
-        height: 214,
-        step: 306,
+        height: 198,
+        step: 296,
         gap: 12,
-        every: const Duration(seconds: 6),
+        every: const Duration(seconds: 7),
         itemCount: shown.length,
         itemBuilder: (context, i) {
           final f = shown[i];
-          final body = poem
-              ? f.answer.trim()
-              : f.answer.replaceAll('\n', ' ').trim();
+          final body = poem ? f.answer.trim() : f.answer.replaceAll('\n', ' ').trim();
           final cut = body.length > 260 ? body.substring(0, 260) : body;
           return SizedBox(
-            width: 292,
-            child: Card(
+            width: 284,
+            child: Sheet(
               margin: EdgeInsets.zero,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(18),
-                onTap: () => openFatwa(context, f),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(f.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontFamily: kUiFont, height: 1.5, fontSize: 16, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 6),
-                    Expanded(
-                      child: Text(cut,
-                          maxLines: poem ? 6 : 5,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              fontFamily: poem ? 'Amiri' : kUiFont,
-                              height: 1.7,
-                              fontSize: poem ? 15 : 13.5,
-                              color: Pal.muted(context))),
-                    ),
-                  ]),
+              padding: const EdgeInsets.fromLTRB(18, 15, 18, 12),
+              onTap: () => openFatwa(context, f),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(f.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontFamily: kUiFont, height: 1.5, fontSize: 16, fontWeight: FontWeight.w800, color: inkOf(context))),
+                const SizedBox(height: 6),
+                Expanded(
+                  child: Text(cut,
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontFamily: 'Amiri', height: 1.75, fontSize: 15.5, color: inkOf(context).withValues(alpha: .75))),
                 ),
-              ),
+              ]),
             ),
           );
         },
       ),
-      MoreBar(onTap: () => _push(context, more)),
     ]);
   }
 }
@@ -436,31 +331,28 @@ class NewBooksRow extends StatelessWidget {
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             SectionHead('جديد المؤلفات', onMore: () => _push(context, const BooksTab())),
             AutoRow(
-              height: 118,
-              step: 212,
-              gap: 10,
-              every: const Duration(seconds: 5),
+              height: 226,
+              step: 136,
+              gap: 16,
+              every: const Duration(seconds: 6),
               itemCount: shown.length,
               itemBuilder: (context, i) => SizedBox(
-                width: 202,
-                child: Card(
-                  margin: EdgeInsets.zero,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(18),
+                width: 120,
+                child: Pulse(
+                  low: .96,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
                     onTap: () => openBook(context, shown[i]),
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        const Icon(Icons.auto_stories_rounded, color: kGoldChip, size: 28),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(shown[i].title,
-                              maxLines: 4,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(height: 1.5, fontWeight: FontWeight.w600)),
-                        ),
-                      ]),
-                    ),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const SizedBox(height: 4),
+                      BookFace(shown[i], width: 116),
+                      const SizedBox(height: 10),
+                      Text(shown[i].title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textScaler: TextScaler.noScaling,
+                          style: TextStyle(fontFamily: kUiFont, fontSize: 13, height: 1.4, fontWeight: FontWeight.w700, color: inkOf(context))),
+                    ]),
                   ),
                 ),
               ),
@@ -484,11 +376,11 @@ class BioScreen extends StatelessWidget {
           builder: (context, _) {
             final bio = SiteData.instance.bio.trim();
             if (bio.isEmpty) {
-              return const EmptyState(icon: Icons.badge_outlined, text: 'تُحمَّل الترجمة…\nتأكد من الإنترنت ثم عد بعد قليل.');
+              return const EmptyState(icon: Sf.badge_outlined, text: 'تُحمَّل الترجمة…\nتأكد من الإنترنت ثم عد بعد قليل.');
             }
             return SelectionArea(
               child: ListView(padding: const EdgeInsets.fromLTRB(18, 14, 18, 120), children: [
-                Text(bio, style: const TextStyle(fontSize: 18, height: 2.0)),
+                Text(bio, style: const TextStyle(fontFamily: 'Amiri', fontSize: 19, height: 1.95)),
               ]),
             );
           },
@@ -515,11 +407,13 @@ class AudioGroupScreen extends StatelessWidget {
                     ? const ['الخطب المفرغة']
                     : const []);
             if (g == null && written.isEmpty) {
-              return const EmptyState(icon: Icons.headphones_outlined, text: 'تُحمَّل القائمة…');
+              return const EmptyState(icon: Sf.headphones_outlined, text: 'تُحمَّل القائمة…');
             }
-            return ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 120), children: [
+            return ListView(padding: const EdgeInsets.fromLTRB(0, 12, 0, 40), children: [
               if (g != null)
-                for (final l in g.lists) SiteListCard(key: ValueKey(l.key), list: l, icon: Icons.headphones_rounded),
+                RowsCard(indent: 78, children: [
+                  for (final l in g.lists) SeriesRow(key: ValueKey(l.key), list: l, icon: fieldIcon(group), lessons: false),
+                ]),
               if (written.isNotEmpty) ...[
                 SectionHead(group == 'الردود' ? 'الردود المكتوبة' : 'الخطب المفرغة'),
                 for (final f in written) FatwaTile(fatwa: f),
@@ -568,7 +462,7 @@ class _TextList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => items.isEmpty
-      ? const EmptyState(icon: Icons.article_outlined, text: 'لا شيء هنا بعد.')
+      ? const EmptyState(icon: Sf.article_outlined, text: 'لا شيء هنا بعد.')
       : ListView.builder(
           padding: const EdgeInsets.fromLTRB(0, 8, 0, 120),
           itemCount: items.length,
@@ -616,7 +510,7 @@ class DocsScreen extends StatelessWidget {
           builder: (context, _) {
             final cats = SiteData.instance.docs;
             if (cats.isEmpty) {
-              return const EmptyState(icon: Icons.folder_copy_outlined, text: 'تُحمَّل الوثائق…\nتأكد من الإنترنت ثم عد بعد قليل.');
+              return const EmptyState(icon: Sf.folder_copy_outlined, text: 'تُحمَّل الوثائق…\nتأكد من الإنترنت ثم عد بعد قليل.');
             }
             return ListView(
               padding: const EdgeInsets.fromLTRB(12, 12, 12, 120),
@@ -684,11 +578,11 @@ class _DocCatState extends State<_DocCat> {
           leading: CircleAvatar(
               radius: 24,
               backgroundColor: kGold.withValues(alpha: .18),
-              child: const Icon(Icons.folder_copy_outlined, color: kGoldChip)),
+              child: const Icon(Sf.folder_copy_outlined, color: kGoldChip)),
           title: Text(widget.cat.name,
               style: const TextStyle(fontFamily: kUiFont, fontWeight: FontWeight.bold, fontSize: 14.5, height: 1.6)),
           subtitle: Text('${widget.cat.count} وثيقة'),
-          trailing: Icon(_open ? Icons.expand_less : Icons.expand_more),
+          trailing: Icon(_open ? Sf.expand_less : Sf.expand_more),
           onTap: _toggle,
         ),
         if (_open && items == null)
@@ -702,12 +596,12 @@ class _DocCatState extends State<_DocCat> {
               dense: true,
               leading: Icon(
                   _first(items[i], 'audio').isNotEmpty
-                      ? Icons.play_circle_outline_rounded
+                      ? Sf.play_circle_outline_rounded
                       : _first(items[i], 'img').isNotEmpty
-                          ? Icons.image_outlined
+                          ? Sf.image_outlined
                           : _first(items[i], 'video').isNotEmpty
-                              ? Icons.smart_display_outlined
-                              : Icons.insert_drive_file_outlined,
+                              ? Sf.smart_display_outlined
+                              : Sf.insert_drive_file_outlined,
                   color: kGoldChip),
               title: Text('${items[i]['t'] ?? ''}', style: const TextStyle(fontSize: 14.5, height: 1.6)),
               onTap: () => _openDoc(items, i),

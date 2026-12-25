@@ -1,6 +1,6 @@
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 import '../data/repository.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../ui/sf.dart';
 
 /// Opens a sheet with [text] (the reader trims it to the sentence he wants),
 /// then saves it to «فوائدي المحفوظة» or turns it into a picture to share.
@@ -40,7 +41,7 @@ Future<void> benefitSheet(BuildContext context, {required String text, required 
             Row(children: [
               Expanded(
                 child: FilledButton.icon(
-                  icon: const Icon(Icons.bookmark_add_outlined),
+                  icon: const Icon(Sf.bookmark_add_outlined),
                   label: const Text('احفظ في فوائدي'),
                   onPressed: () {
                     if (c.text.trim().isEmpty) return;
@@ -54,7 +55,7 @@ Future<void> benefitSheet(BuildContext context, {required String text, required 
               const SizedBox(width: 10),
               Expanded(
                 child: OutlinedButton.icon(
-                  icon: const Icon(Icons.image_outlined),
+                  icon: const Icon(Sf.image_outlined),
                   label: const Text('صورة للمشاركة'),
                   onPressed: () {
                     if (c.text.trim().isEmpty) return;
@@ -82,7 +83,7 @@ class MyBenefitsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('دفتري')),
       floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.edit),
+        icon: const Icon(Sf.edit),
         label: const Text('اكتب فائدة'),
         onPressed: () async {
           final c = TextEditingController();
@@ -113,7 +114,7 @@ class MyBenefitsScreen extends StatelessWidget {
           final list = Repository.instance.myBenefits;
           if (list.isEmpty) {
             return const EmptyState(
-                icon: Icons.lightbulb_outline,
+                icon: Sf.lightbulb_outline,
                 text: 'دفترك فارغ.\nاكتب فائدة بنفسك، أو في الكتاب أو الجواب اضغط «فائدة» واحفظ الجملة التي تعجبك.');
           }
           return ListView.builder(
@@ -137,7 +138,7 @@ class MyBenefitsScreen extends StatelessWidget {
                     Row(mainAxisAlignment: MainAxisAlignment.end, children: [
                       IconButton(
                         tooltip: 'نسخ',
-                        icon: const Icon(Icons.copy_rounded, size: 20),
+                        icon: const Icon(Sf.copy_rounded, size: 20),
                         onPressed: () {
                           Clipboard.setData(ClipboardData(text: source.isEmpty ? text : '$text\n[$source]'));
                           ScaffoldMessenger.of(context).showSnackBar(
@@ -146,13 +147,13 @@ class MyBenefitsScreen extends StatelessWidget {
                       ),
                       IconButton(
                         tooltip: 'صورة للمشاركة',
-                        icon: const Icon(Icons.image_outlined, size: 20),
+                        icon: const Icon(Sf.image_outlined, size: 20),
                         onPressed: () => Navigator.of(context).push(
                             MaterialPageRoute(builder: (_) => BenefitImageScreen(text: text, source: source))),
                       ),
                       IconButton(
                         tooltip: 'حذف',
-                        icon: const Icon(Icons.delete_outline, size: 20),
+                        icon: const Icon(Sf.delete_outline, size: 20),
                         onPressed: () => Repository.instance.removeBenefit(at),
                       ),
                     ]),
@@ -212,12 +213,12 @@ class _BenefitImageScreenState extends State<BenefitImageScreen> {
               gradient: const LinearGradient(
                 begin: Alignment.topRight,
                 end: Alignment.bottomLeft,
-                colors: [Color(0xFF2A0C12), Color(0xFF5E1B24), Color(0xFF235A63)],
+                colors: [Color(0xFF4A3220), Color(0xFF6A4220), Color(0xFF235A63)],
               ),
               border: Border.all(color: kGold.withValues(alpha: .8), width: 1.4),
             ),
             child: Column(children: [
-              const Icon(Icons.format_quote_rounded, color: kGold, size: 34),
+              const Icon(Sf.format_quote_rounded, color: kGold, size: 34),
               const SizedBox(height: 8),
               Text(widget.text,
                   textAlign: TextAlign.center,
@@ -240,7 +241,7 @@ class _BenefitImageScreenState extends State<BenefitImageScreen> {
           onPressed: _busy ? null : _share,
           icon: _busy
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Icon(Icons.share_rounded),
+              : const Icon(Sf.share_rounded),
           label: const Text('مشاركة الصورة'),
         ),
       ]),

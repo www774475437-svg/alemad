@@ -16,8 +16,10 @@ import 'hijri_screen.dart' show OccasionCard;
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
+
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
@@ -42,12 +44,18 @@ import 'quran_screen.dart';
 import 'adhkar_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/safe_prefs.dart';
+import '../ui/kit.dart' hide kTones;
+import '../ui/sf.dart';
+import 'feed_card.dart';
 
 class HomeTab extends StatefulWidget {
   final VoidCallback onOpenSearch;
-  final VoidCallback onOpenMore;
+  final ScrollController controller;
 
-  const HomeTab({super.key, required this.onOpenSearch, required this.onOpenMore});
+  /// Opens another place of the bar («quran», «lessons»…).
+  final ValueChanged<String> onOpen;
+
+  const HomeTab({super.key, required this.controller, required this.onOpenSearch, required this.onOpen});
 
   @override
   State<HomeTab> createState() => _HomeTabState();
@@ -56,58 +64,109 @@ class HomeTab extends StatefulWidget {
 class _HomeTabState extends State<HomeTab> {
   List<Object> _feed = [];
   int _feedKey = -1;
-  List<TrustedScholar> _scholars = [];
   List<Recording> _recs = [];
-  final _home = ScrollController();
+  ScrollController get _home => widget.controller;
   bool _showTop = false;
 
-  /// The long list under the sections: every answer and article once, in an
-  /// order that changes each day, with a book and a scholar now and then.
-  /// Nothing shown in «أحدث ما نُشر» or «جواب اليوم» is repeated here.
-  List<Object> _feedFor(Repository repo) {
-    final key = repo.fatwas.length * 31 + repo.books.length * 7 + _scholars.length + _recs.length * 1000003;
+  /// The long list under the sections: articles and answers, recordings, books and videos mixed, in an
+  /// order that changes each day. When all was seen it begins again in a new order, so going down the
+  /// page never comes to an end.
+  Object _feedAt(Repository repo, int i) {
+    final base = _feedBase(repo);
+    if (base.isEmpty) return 0;
+    final round = i ~/ base.length;
+    if (round == 0) return base[i];
+    if (_round != round) {
+      _round = round;
+      _again = [...base]..shuffle(math.Random(round * 977 + _day));
+    }
+    return _again[i % base.length];
+  }
+
+  int _round = 0;
+  List<Object> _again = const [];
+  int get _day => DateTime.now().difference(DateTime(2024)).inDays;
+
+  List<Object> _feedBase(Repository repo) {
+    final key = Object.hash(repo.fatwas.length, repo.books.length, _recs.length, _tracks.length, repo.videos.length);
     if (key == _feedKey) return _feed;
     _feedKey = key;
-    final day = DateTime.now().difference(DateTime(2024)).inDays;
-    final skip = {for (final f in repo.latest()) f.id, if (repo.fatwaOfDay != null) repo.fatwaOfDay!.id};
-    final fatwas = repo.fatwas.where((f) => !skip.contains(f.id)).toList()..shuffle(math.Random(day));
-    final books = [...repo.books]..shuffle(math.Random(day));
-    // A recording now and then, at uneven distances, so the reader can listen too.
-    final recs = [..._recs]..shuffle(math.Random(day + 7));
-    const gaps = [5, 10, 7, 17, 9, 12, 6, 14];
+    _round = 0;
+    final day = _day;
+    final texts = [...repo.fatwas]..shuffle(math.Random(day));
+    final books = [...repo.books]..shuffle(math.Random(day + 1));
+    final sounds = <Object>[..._tracks, ..._recs]..shuffle(math.Random(day + 7));
+    final videos = [...repo.videos]..shuffle(math.Random(day + 3));
     final out = <Object>[];
-    var b = 0, sc = 0, r = 0, nextRec = 4;
-    for (var i = 0; i < fatwas.length; i++) {
-      out.add(fatwas[i]);
-      if (i % 6 == 5 && b < books.length) out.add(books[b++]);
-      if (i % 14 == 9 && sc < _scholars.length) out.add(_scholars[sc++]);
-      if (i == nextRec && r < recs.length) {
-        out.add(recs[r]);
-        nextRec += gaps[r % gaps.length];
-        r++;
+    var t = 0, b = 0, a = 0, v = 0;
+    // a calm measure: two to read, one to hear, and a book or a video now and then
+    for (var i = 0; t < texts.length || a < sounds.length; i++) {
+      final k = i % 7;
+      if (k == 2 || k == 5) {
+        if (a < sounds.length) out.add(sounds[a++]);
+      } else if (k == 6) {
+        if ((i ~/ 7).isEven && v < videos.length) {
+          out.add(videos[v++]);
+        } else if (b < books.length) {
+          out.add(books[b++]);
+        }
+      } else if (t < texts.length) {
+        out.add(texts[t++]);
+      } else if (a < sounds.length) {
+        out.add(sounds[a++]);
       }
     }
     return _feed = out;
   }
+
+  /// The newest of the sermons, lectures and lessons of the site, for the long list.
+  Future<void> _bringTracks() async {
+    final site = SiteData.instance;
+    if (_tracksAsked || site.audio.isEmpty) return;
+    _tracksAsked = true;
+    final out = <FeedTrack>[];
+    for (final key in const ['s6', 's7', 's16', 's1']) {
+      final l = site.listOf(key);
+      if (l == null) continue;
+      try {
+        final t = await site.tracks(key);
+        final at = [for (var i = 0; i < t.length; i++) i]..shuffle(math.Random(_day + key.hashCode));
+        out.addAll([for (final i in at.take(40)) FeedTrack(l, t, i)]);
+      } catch (_) {}
+    }
+    if (mounted) setState(() => _tracks = out);
+  }
+
+  bool _tracksAsked = false;
+  List<FeedTrack> _tracks = const [];
 
   DateTime? _updateAt;
 
   @override
   void initState() {
     super.initState();
-    _home.addListener(() {
-      final far = _home.offset > 900;
-      if (far != _showTop) setState(() => _showTop = far);
-    });
-    loadTrustedScholars().then((l) {
-      if (mounted) setState(() => _scholars = l.where((x) => x.bio.isNotEmpty).toList());
-    }).catchError((_) {});
+    _home.addListener(_onHome);
+    SiteData.instance.addListener(_bringTracks);
+    Future.delayed(const Duration(milliseconds: 1500), _bringTracks);
     Recordings.load().then((l) {
       if (mounted) setState(() => _recs = l);
     }).catchError((_) {});
     updatePublishedAt().then((v) {
       if (mounted && v != null) setState(() => _updateAt = v);
     });
+  }
+
+  void _onHome() {
+    if (!_home.hasClients) return;
+    final far = _home.offset > 1400;
+    if (far != _showTop) setState(() => _showTop = far);
+  }
+
+  @override
+  void dispose() {
+    _home.removeListener(_onHome);
+    SiteData.instance.removeListener(_bringTracks);
+    super.dispose();
   }
 
   @override
@@ -126,9 +185,10 @@ class _HomeTabState extends State<HomeTab> {
         },
         child: CustomScrollView(
         controller: _home,
-        physics: const AlwaysScrollableScrollPhysics(),
+        physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+        cacheExtent: 900,
         slivers: [
-          SliverToBoxAdapter(child: _Header(onOpenSearch: onOpenSearch, onOpenMore: widget.onOpenMore)),
+          SliverToBoxAdapter(child: _Header(onOpenSearch: onOpenSearch)),
           const SliverToBoxAdapter(child: HomeAnnouncement(place: 'top')),
           const SliverToBoxAdapter(child: LiveBanner()),
           const SliverToBoxAdapter(child: FridayKhutbaCard()),
@@ -137,12 +197,12 @@ class _HomeTabState extends State<HomeTab> {
           const SliverToBoxAdapter(child: SiteSectionsGrid()),
           // The mushaf and the verse of the day, right under the sections.
           const SliverToBoxAdapter(
-              child: Padding(padding: EdgeInsets.fromLTRB(12, 16, 12, 0), child: _QuranPromo())),
+              child: Padding(padding: EdgeInsets.fromLTRB(16, 14, 16, 0), child: _QuranPromo())),
           const SliverToBoxAdapter(child: _DailyVerse()),
           if (_updateAt != null)
             SliverToBoxAdapter(
               child: _Banner(
-                icon: Icons.system_update,
+                icon: Sf.system_update,
                 title: 'يوجد تحديث جديد للتطبيق',
                 subtitle: 'اضغط لتحميل النسخة الجديدة',
                 note: 'صدر ${updateTimeText(_updateAt!)}',
@@ -190,10 +250,10 @@ class _HomeTabState extends State<HomeTab> {
                     child: Card(
                       margin: EdgeInsets.zero,
                       child: ListTile(
-                        leading: const Icon(Icons.play_circle_fill, color: Colors.red, size: 34),
+                        leading: const Icon(Sf.play_circle_fill, color: Colors.red, size: 34),
                         title: const Text('مقاطع الشيخ المرئية'),
                         subtitle: const Text('افتح قناة الشيخ في يوتيوب'),
-                        trailing: const Icon(Icons.chevron_left),
+                        trailing: const Icon(Sf.chevron_left),
                         onTap: () => Navigator.of(context)
                             .push(MaterialPageRoute(builder: (_) => const VideosScreen())),
                       ),
@@ -218,14 +278,24 @@ class _HomeTabState extends State<HomeTab> {
           if (kIsWeb)
             const SliverToBoxAdapter(
               child: _Banner(
-                icon: Icons.android,
+                icon: Sf.android,
                 title: 'حمّل تطبيق «سلمان العماد»',
                 color: Color(0xFFB3261E),
                 subtitle: 'من جوجل بلاي — يعمل دون إنترنت',
                 url: AppConfig.apkUrl,
               ),
             ),
-          const SliverToBoxAdapter(child: SizedBox(height: 150)),
+          // The long list, which goes on as long as the reader goes down.
+          if (_feedBase(repo).isNotEmpty) ...[
+            const SliverToBoxAdapter(child: GroupHead('لك من علم الشيخ')),
+            SliverList(
+              delegate: SliverChildBuilderDelegate(
+                (context, i) => FeedCard(item: _feedAt(repo, i)),
+                addAutomaticKeepAlives: false,
+              ),
+            ),
+          ] else
+            const SliverToBoxAdapter(child: SizedBox(height: 150)),
         ],
         ),
       ),
@@ -234,21 +304,15 @@ class _HomeTabState extends State<HomeTab> {
           // Back to the top, once the reader has gone far down.
           if (_showTop)
             PositionedDirectional(
-              bottom: 96 + MediaQuery.paddingOf(context).bottom,
+              top: MediaQuery.paddingOf(context).top + 8,
               start: 16,
-              child: Material(
-                color: brandColor(context),
-                shape: const CircleBorder(side: BorderSide(color: kGold, width: 1.5)),
-                elevation: 4,
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: () =>
-                      _home.animateTo(0, duration: const Duration(milliseconds: 500), curve: Curves.easeOutCubic),
-                  child: const Padding(
-                    padding: EdgeInsets.all(11),
-                    child: Icon(Icons.keyboard_arrow_up, color: kGold, size: 28),
-                  ),
-                ),
+              child: GlassButton(
+                CupertinoIcons.chevron_up,
+                size: 42,
+                tip: 'إلى الأعلى',
+                onTap: () => _home.offset > 12000
+                    ? _home.jumpTo(0)
+                    : _home.animateTo(0, duration: const Duration(milliseconds: 600), curve: Curves.easeOutCubic),
               ),
             ),
         ],
@@ -259,167 +323,72 @@ class _HomeTabState extends State<HomeTab> {
 
 class _Header extends StatelessWidget {
   final VoidCallback onOpenSearch;
-  final VoidCallback onOpenMore;
-  const _Header({required this.onOpenSearch, required this.onOpenMore});
+  const _Header({required this.onOpenSearch});
 
   @override
   Widget build(BuildContext context) {
     final repo = Repository.instance;
-    final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    final ink = dark ? kGold : brandColor(context);
-    final soft = theme.colorScheme.onSurface.withValues(alpha: 0.65);
-    return ClipRRect(
-      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(30)),
-      child: CustomPaint(
-        painter: _PatternPainter(dark: dark),
-        child: Container(
-          padding: EdgeInsets.fromLTRB(18, MediaQuery.of(context).padding.top + 10, 18, 22),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topRight,
-              end: Alignment.bottomLeft,
-              colors: dark
-                  ? [const Color(0xE6101010), const Color(0xE61A1A1A)]
-                  : [
-                      const Color(0xF2FFFFFF),
-                      const Color(0xF2FAF7F2),
-                      kTeal.withValues(alpha: 0.07),
-                    ],
+    final dark = isDark(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top + 12, 16, 0),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Container(
+            decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? .4 : .12), blurRadius: 12, offset: const Offset(0, 4))]),
+            child: const ClipOval(child: AppLogo(size: 52)),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              ToneShade(
+                child: Text('سلمان العماد',
+                    maxLines: 1,
+                    style: TextStyle(fontFamily: kUiFont, color: accentOf(context), fontSize: 25, height: 1.35, fontWeight: FontWeight.w800)),
+              ),
+              Text('التطبيق الرسمي للشيخ',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontFamily: kUiFont, color: mutedOf(context), fontSize: 12.8, height: 1.4)),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          GlassButton(dark ? CupertinoIcons.sun_max_fill : CupertinoIcons.moon_fill,
+              size: 44, tip: dark ? 'الوضع الفاتح' : 'الوضع الداكن', onTap: () => repo.setThemeMode(dark ? ThemeMode.light : ThemeMode.dark)),
+          const SizedBox(width: 8),
+          GlassButton(CupertinoIcons.globe,
+              size: 44, tip: 'موقع الشيخ', onTap: () => launchUrl(Uri.parse('https://sh-salman.com'), mode: LaunchMode.externalApplication)),
+        ]),
+        const SizedBox(height: 16),
+        Pulse(
+          low: .98,
+          child: Material(
+            color: Pal.card(context),
+            borderRadius: BorderRadius.circular(26),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(26),
+              onTap: onOpenSearch,
+              child: SizedBox(
+                height: 52,
+                child: Row(children: [
+                  const SizedBox(width: 18),
+                  Icon(CupertinoIcons.search, size: 21, color: accentOf(context)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text('ابحث في دروس الشيخ وأجوبته وكتبه',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontFamily: kUiFont, color: mutedOf(context), fontSize: 15.5)),
+                  ),
+                ]),
+              ),
             ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  ClipOval(child: AppLogo(size: 40)),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    // A clear, strong name (the old calligraphic one ran its letters together).
-                    child: Text('سلمان العماد',
-                        maxLines: 1,
-                        style: TextStyle(
-                            fontFamily: kUiFont, color: ink, fontSize: 27, height: 1.25, fontWeight: FontWeight.w800)),
-                  ),
-                  GlassCircle(
-                    tooltip: dark ? 'الوضع الفاتح' : 'الوضع الداكن',
-                    icon: dark ? Icons.wb_sunny_outlined : Icons.nightlight_outlined,
-                    onTap: () => repo.setThemeMode(dark ? ThemeMode.light : ThemeMode.dark),
-                  ),
-                  const SizedBox(width: 8),
-                  GlassCircle(tooltip: 'المزيد', icon: Icons.menu_rounded, onTap: onOpenMore),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text('التطبيق الرسمي للشيخ سلمان بن صالح العماد',
-                  style: TextStyle(color: soft, fontSize: 14.5, height: 1.7)),
-              const SizedBox(height: 18),
-              Material(
-                color: dark ? Colors.white.withValues(alpha: .08) : Colors.white.withValues(alpha: .78),
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(22),
-                    side: BorderSide(color: Colors.white.withValues(alpha: dark ? .14 : .95))),
-                child: InkWell(
-                  onTap: onOpenSearch,
-                  borderRadius: BorderRadius.circular(22),
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 8, 8),
-                    child: Row(
-                      children: [
-                        Icon(Icons.search, color: soft),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text('ابحث في دروس الشيخ وأجوبته', style: TextStyle(color: soft, fontSize: 16)),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(colors: [toneOf(0).$1, toneOf(0).$2]),
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: Text('بحث',
-                              style: TextStyle(
-                                  color: dark ? Colors.black : Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16)),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: () => launchUrl(Uri.parse('https://sh-salman.com'), mode: LaunchMode.externalApplication),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Icon(Icons.open_in_new, size: 16, color: soft),
-                    const SizedBox(width: 6),
-                    Text('موقع الشيخ: sh-salman.com',
-                        style: TextStyle(fontFamily: kUiFont, color: soft, fontSize: 14, fontWeight: FontWeight.bold)),
-                  ]),
-                ),
-              ),
-            ],
-          ),
         ),
-      ),
+      ]),
     );
   }
-}
-
-/// Soft geometric lattice (overlapping diamonds) behind the header.
-class _PatternPainter extends CustomPainter {
-  final bool dark;
-  _PatternPainter({required this.dark});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = dark ? Colors.black : Colors.white);
-    final line = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2
-      ..color = kGold.withValues(alpha: dark ? 0.16 : 0.30);
-    void diamond(Offset c, double r) {
-      final p = Path()
-        ..moveTo(c.dx, c.dy - r)
-        ..lineTo(c.dx + r, c.dy)
-        ..lineTo(c.dx, c.dy + r)
-        ..lineTo(c.dx - r, c.dy)
-        ..close();
-      canvas.drawPath(p, line);
-    }
-
-    const step = 86.0;
-    for (var y = -step; y < size.height + step; y += step) {
-      for (var x = -step; x < size.width + step; x += step) {
-        diamond(Offset(x, y), step * 0.5);
-        canvas.drawRect(Rect.fromCenter(center: Offset(x, y), width: step * 0.5, height: step * 0.5), line);
-      }
-    }
-    // two large accents
-    final big = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
-      ..color = kGold.withValues(alpha: dark ? 0.22 : 0.40);
-    for (final r in [size.height * 0.55, size.height * 0.75]) {
-      final c = Offset(size.width * 0.12, size.height * 0.30);
-      final p = Path()
-        ..moveTo(c.dx, c.dy - r)
-        ..lineTo(c.dx + r, c.dy)
-        ..lineTo(c.dx, c.dy + r)
-        ..lineTo(c.dx - r, c.dy)
-        ..close();
-      canvas.drawPath(p, big);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_PatternPainter old) => old.dark != dark;
 }
 
 /// Announcement and series (from the online database).
@@ -466,7 +435,7 @@ class _CloudSections extends StatelessWidget {
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Row(children: [
-                                const Icon(Icons.route_outlined, color: kGold, size: 20),
+                                const Icon(Sf.route_outlined, color: kGold, size: 20),
                                 const SizedBox(width: 6),
                                 Text('${s.ids.where(Repository.instance.everRead.contains).length} من ${s.ids.length}', style: const TextStyle(color: Colors.grey, fontSize: 12)),
                               ]),
@@ -511,7 +480,7 @@ class _CloudSections extends StatelessWidget {
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Row(children: [
-                                const Icon(Icons.collections_bookmark_outlined, color: kGold, size: 20),
+                                const Icon(Sf.collections_bookmark_outlined, color: kGold, size: 20),
                                 const SizedBox(width: 6),
                                 Text('${s.ids.length} جواب', style: const TextStyle(color: Colors.grey, fontSize: 12)),
                               ]),
@@ -546,10 +515,10 @@ class _ContinueReading extends StatelessWidget {
         child: Card(
           margin: EdgeInsets.zero,
           child: ListTile(
-            leading: const Icon(Icons.auto_stories, color: kGold, size: 30),
+            leading: const Icon(Sf.auto_stories, color: kGold, size: 30),
             title: const Text('أكمل القراءة', style: TextStyle(fontWeight: FontWeight.bold)),
             subtitle: Text(book.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-            trailing: const Icon(Icons.chevron_left),
+            trailing: const Icon(Sf.chevron_left),
             onTap: () => openBook(context, book),
           ),
         ),
@@ -577,7 +546,7 @@ class _FatwaOfDay extends StatelessWidget {
               children: [
                 const Row(
                   children: [
-                    Icon(Icons.wb_sunny_outlined, color: kGold, size: 20),
+                    Icon(Sf.wb_sunny_outlined, color: kGold, size: 20),
                     SizedBox(width: 6),
                     Text('جواب اليوم',
                         style: TextStyle(color: kGoldChip, fontWeight: FontWeight.bold)),
@@ -625,7 +594,7 @@ class _Banner extends StatelessWidget {
                 Text(note!, style: const TextStyle(color: Colors.white60, fontSize: 12)),
             ],
           ),
-          trailing: Icon(Icons.download, color: color == null ? kGold : Colors.white),
+          trailing: Icon(Sf.download, color: color == null ? kGold : Colors.white),
           onTap: () => openUrl(context, url),
         ),
       ),
@@ -706,12 +675,12 @@ class _ResumeState extends State<_Resume> {
                 child: Text('أكمل:', style: TextStyle(fontWeight: FontWeight.bold)),
               ),
             ),
-            if (f != null) chip(Icons.article_outlined, withoutSymbols(f.title), () => openFatwa(context, f)),
+            if (f != null) chip(Sf.article_outlined, withoutSymbols(f.title), () => openFatwa(context, f)),
             if (_page != null)
-              chip(Icons.auto_stories_outlined, 'المصحف · صفحة $_page',
+              chip(Sf.auto_stories_outlined, 'المصحف · صفحة $_page',
                   () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const QuranScreen()))),
             if (book != null)
-              chip(Icons.menu_book_outlined, withoutSymbols(book.title),
+              chip(Sf.menu_book_outlined, withoutSymbols(book.title),
                   () => openBook(context, book)),
           ],
         ),
@@ -739,36 +708,23 @@ class _DailyVerse extends StatelessWidget {
             i = (i + 1) % q.verses.length;
           }
           final (s, v) = q.at(i);
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-            child: Card(
-              margin: EdgeInsets.zero,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(18),
-                onTap: () => Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => QuranScreen(openAt: i))),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Row(children: [
-                        Icon(Icons.auto_stories_outlined, color: kGold, size: 18),
-                        SizedBox(width: 6),
-                        Text('آية اليوم', style: TextStyle(color: kGoldChip, fontWeight: FontWeight.bold)),
-                      ]),
-                      const SizedBox(height: 6),
-                      Text(q.words(i),
-                          textDirection: TextDirection.rtl,
-                          style: const TextStyle(fontFamily: 'UthmanicHafs', fontSize: 21, height: 1.9)),
-                      const SizedBox(height: 4),
-                      Text('سورة ${q.names[s - 1]} · الآية ${QuranData.digits(v)}',
-                          style: const TextStyle(color: Colors.grey, fontSize: 12.5)),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+          return Sheet(
+            margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+            onTap: () => pushPage<void>(context, QuranScreen(openAt: i)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Icon(CupertinoIcons.book, color: accentOf(context), size: 17),
+                const SizedBox(width: 7),
+                Text('آية اليوم', style: TextStyle(fontFamily: kUiFont, color: accentOf(context), fontSize: 13.5, fontWeight: FontWeight.w700)),
+                const Spacer(),
+                Text('${q.names[s - 1]} · $v', style: TextStyle(fontFamily: kUiFont, color: mutedOf(context), fontSize: 12.5)),
+              ]),
+              const SizedBox(height: 8),
+              Text(q.words(i),
+                  textDirection: TextDirection.rtl,
+                  style: TextStyle(fontFamily: 'UthmanicHafs', fontSize: 22, height: 1.95, color: inkOf(context))),
+            ]),
           );
         },
       );
@@ -862,10 +818,10 @@ class _BookRow extends StatelessWidget {
           margin: EdgeInsets.zero,
           color: kGold.withValues(alpha: 0.12),
           child: ListTile(
-            leading: const Icon(Icons.menu_book, color: kGold, size: 30),
+            leading: const Icon(Sf.menu_book, color: kGold, size: 30),
             title: Text(book.title, style: const TextStyle(fontWeight: FontWeight.bold)),
             subtitle: const Text('من كتب الشيخ'),
-            trailing: const Icon(Icons.chevron_left),
+            trailing: const Icon(Sf.chevron_left),
             onTap: () => openBook(context, book),
           ),
         ),
@@ -892,13 +848,13 @@ class _ScholarRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(children: [
-                    const Icon(Icons.person_outline, color: kGold),
+                    const Icon(Sf.person_outline, color: kGold),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text('من سيرة ${scholar.name}',
                           style: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold, fontSize: 16)),
                     ),
-                    const Icon(Icons.chevron_left),
+                    const Icon(Sf.chevron_left),
                   ]),
                   const SizedBox(height: 6),
                   Text(scholar.bio, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(height: 1.8)),
@@ -939,25 +895,7 @@ class _SectionTitle extends StatelessWidget {
   const _SectionTitle(this.text, {this.action, this.onAction});
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 22, 8, 10),
-      child: Row(
-        children: [
-          Container(
-            width: 5,
-            height: 22,
-            decoration: BoxDecoration(color: kGold, borderRadius: BorderRadius.circular(3)),
-          ),
-          const SizedBox(width: 8),
-          Text(text,
-              style: const TextStyle(fontFamily: 'Tajawal', fontSize: 19, fontWeight: FontWeight.bold)),
-          const Spacer(),
-          if (action != null) TextButton(onPressed: onAction, child: Text(action!)),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => GroupHead(text, onAll: action == null ? null : onAction, all: action ?? 'الكل');
 }
 
 
@@ -987,7 +925,7 @@ class _TodayStrip extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.all(14),
                 child: Row(children: [
-                  const Icon(Icons.celebration_outlined, color: kGoldChip),
+                  const Icon(Sf.celebration_outlined, color: kGoldChip),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(greeting,
@@ -1007,11 +945,11 @@ class _TodayStrip extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Row(children: [
-                      const Icon(Icons.calendar_month_outlined, size: 18, color: kGold),
+                      const Icon(Sf.calendar_month_outlined, size: 18, color: kGold),
                       const SizedBox(width: 6),
                       Expanded(child: Text('$today', style: const TextStyle(fontWeight: FontWeight.w600))),
                       if (streak > 0) ...[
-                        const Icon(Icons.local_fire_department, size: 18, color: Colors.deepOrange),
+                        const Icon(Sf.local_fire_department, size: 18, color: Colors.deepOrange),
                         Text(' $streak ${streak == 1 ? 'يوم' : streak == 2 ? 'يومان' : streak <= 10 ? 'أيام' : 'يوماً'} متتالية',
                             style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
                       ],
@@ -1101,7 +1039,7 @@ class _MostSearchedState extends State<_MostSearched> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(children: [
-                            const Icon(Icons.trending_up, size: 16, color: kGold),
+                            const Icon(Sf.trending_up, size: 16, color: kGold),
                             const SizedBox(width: 4),
                             Text(repo.chapterName(f.chapter),
                                 style: const TextStyle(color: kGoldChip, fontSize: 12)),
@@ -1168,7 +1106,7 @@ class _LatestBoard extends StatelessWidget {
             child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
             child: Row(children: [
-              const Icon(Icons.campaign_rounded, color: kGold, size: 24),
+              const Icon(Sf.campaign_rounded, color: kGold, size: 24),
               const SizedBox(width: 8),
               const Text('أحدث ما نُشر',
                   style: TextStyle(fontFamily: 'Tajawal', fontSize: 19, fontWeight: FontWeight.bold, color: Colors.white)),
@@ -1181,7 +1119,7 @@ class _LatestBoard extends StatelessWidget {
               const Spacer(),
               const Text('عرض الكل',
                   style: TextStyle(fontFamily: 'Tajawal', fontSize: 14, fontWeight: FontWeight.bold, color: kGold)),
-              const Icon(Icons.chevron_left_rounded, color: kGold),
+              const Icon(Sf.chevron_left_rounded, color: kGold),
             ]),
           ),
           ),
@@ -1214,7 +1152,7 @@ class _LatestBoard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(children: [
-                            Icon(isRec ? Icons.headphones : Icons.article_outlined, color: kGold, size: 17),
+                            Icon(isRec ? Sf.headphones : Sf.article_outlined, color: kGold, size: 17),
                             const SizedBox(width: 5),
                             Text(isRec ? 'تسجيل صوتي' : (ans!.type == 'fatwa' ? 'جواب' : 'مقال'),
                                 style: const TextStyle(color: kGold, fontSize: 12, fontWeight: FontWeight.bold)),
@@ -1266,7 +1204,7 @@ class _RecordingCard extends StatelessWidget {
                     CircleAvatar(
                       radius: 15,
                       backgroundColor: kGold.withValues(alpha: 0.2),
-                      child: Icon(rec.playable ? Icons.play_arrow : Icons.send_outlined, color: kGoldChip, size: 18),
+                      child: Icon(rec.playable ? Sf.play_arrow : Sf.send_outlined, color: kGoldChip, size: 18),
                     ),
                     const SizedBox(width: 6),
                     Expanded(
@@ -1307,7 +1245,7 @@ class _RecordingRow extends StatelessWidget {
           leading: CircleAvatar(
             radius: 22,
             backgroundColor: kGold,
-            child: Icon(rec.playable ? Icons.play_arrow : Icons.send_outlined, color: Colors.black, size: 26),
+            child: Icon(rec.playable ? Sf.play_arrow : Sf.send_outlined, color: Colors.black, size: 26),
           ),
           title: Text(rec.title,
               maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(height: 1.55, fontWeight: FontWeight.w600)),
@@ -1355,7 +1293,7 @@ class _Promo extends StatelessWidget {
                     Text(subtitle, style: const TextStyle(color: Colors.white, fontSize: 13.5)),
                   ]),
                 ),
-                const Icon(Icons.chevron_left, color: Colors.white),
+                const Icon(Sf.chevron_left, color: Colors.white),
               ]),
             ),
           ),
@@ -1374,8 +1312,8 @@ class _QuranPromo extends StatelessWidget {
           final page = snap.data?.safeInt('quranPage');
           return TileCard(
             big: true,
-            icon: Icons.auto_stories_rounded,
-            tone: 1,
+            icon: Sf.auto_stories_rounded,
+            tone: 0,
             title: 'المصحف الشريف',
             subtitle: page == null ? 'مصحف المدينة برواية حفص، يعمل بلا إنترنت' : 'أكمل القراءة من صفحة $page',
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const QuranScreen())),
@@ -1414,7 +1352,7 @@ class _ReadRow extends StatelessWidget {
                   padding: const EdgeInsets.all(12),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
-                      const Icon(Icons.article_outlined, color: kGoldChip, size: 17),
+                      const Icon(Sf.article_outlined, color: kGoldChip, size: 17),
                       const SizedBox(width: 5),
                       Expanded(
                         child: Text(repo.chapterName(f.chapter),
@@ -1510,7 +1448,7 @@ class _SiteAudioRowState extends State<_SiteAudioRow> {
                     CircleAvatar(
                       radius: 15,
                       backgroundColor: kGold.withValues(alpha: 0.2),
-                      child: const Icon(Icons.play_arrow, color: kGoldChip, size: 18),
+                      child: const Icon(Sf.play_arrow, color: kGoldChip, size: 18),
                     ),
                     const SizedBox(width: 6),
                     Expanded(

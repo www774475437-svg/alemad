@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 
 import '../data/hijri.dart';
 import '../data/models.dart';
@@ -6,6 +6,7 @@ import '../data/repository.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'audio_library.dart';
+import '../ui/sf.dart';
 
 /// «آخر ما نُشر» on one page: the newest at the top, then the one before it,
 /// answers, articles and recordings together.
@@ -31,7 +32,7 @@ class LatestScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('آخر ما نُشر')),
       body: items.isEmpty
-          ? const EmptyState(icon: Icons.campaign_outlined, text: 'لا جديد الآن')
+          ? const EmptyState(icon: Sf.campaign_outlined, text: 'لا جديد الآن')
           : ListView.builder(
               padding: const EdgeInsets.only(top: 6, bottom: 24),
               itemCount: items.length,
@@ -45,7 +46,7 @@ class LatestScreen extends StatelessWidget {
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                     leading: CircleAvatar(
                       backgroundColor: Pal.soft(context),
-                      child: Icon(Icons.graphic_eq_rounded, color: Pal.accent(context)),
+                      child: Icon(Sf.graphic_eq_rounded, color: Pal.accent(context)),
                     ),
                     title: Text(r.title, maxLines: 2, overflow: TextOverflow.ellipsis),
                     subtitle: Text([

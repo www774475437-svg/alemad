@@ -8,7 +8,7 @@ p = Path("ios/Runner/Info.plist")
 d = plistlib.loads(p.read_bytes())
 d["CFBundleDisplayName"] = "الشيخ سلمان العماد"
 d["CFBundleName"] = "alemad"
-d["UIBackgroundModes"] = ["audio"]
+d["UIBackgroundModes"] = ["audio", "remote-notification"]
 d["ITSAppUsesNonExemptEncryption"] = False
 d["NSMicrophoneUsageDescription"] = "يستخدم التطبيق الميكروفون للبحث الصوتي."
 d["NSSpeechRecognitionUsageDescription"] = "يستخدم التطبيق التعرف على الكلام للبحث الصوتي."
@@ -41,7 +41,8 @@ print("Podfile patched")
 # from this very app.
 ent = Path("ios/Runner/Runner.entitlements")
 ent.write_bytes(plistlib.dumps({"com.apple.developer.devicecheck.appattest-environment": "production",
-                                "com.apple.developer.applesignin": ["Default"]}))
+                                "com.apple.developer.applesignin": ["Default"],
+                                "aps-environment": "production"}))
 proj = Path("ios/Runner.xcodeproj/project.pbxproj")
 t = proj.read_text(encoding="utf-8")
 if "CODE_SIGN_ENTITLEMENTS" not in t:
@@ -54,3 +55,33 @@ t = proj.read_text(encoding="utf-8")
 t = re.sub(r'TARGETED_DEVICE_FAMILY = "?[0-9,]+"?;', "TARGETED_DEVICE_FAMILY = 1;", t)
 proj.write_text(t, encoding="utf-8")
 print("iPhone only")
+
+# The opening: the logo by itself on the page's own colour (light by day, black by night), then the app
+# fades in from the very same picture.
+import json
+import shutil
+cat = Path("ios/Runner/Assets.xcassets")
+li = cat / "LaunchImage.imageset"
+images = []
+for mode in ("day", "night"):
+    for k in (1, 2, 3):
+        name = f"launch_{mode}@{k}x.png"
+        shutil.copy(f"tool/launcher/{name}", li / name)
+        e = {"idiom": "universal", "filename": name, "scale": f"{k}x"}
+        if mode == "night":
+            e["appearances"] = [{"appearance": "luminosity", "value": "dark"}]
+        images.append(e)
+(li / "Contents.json").write_text(json.dumps({"images": images, "info": {"version": 1, "author": "xcode"}}))
+col = cat / "LaunchPage.colorset"
+col.mkdir(parents=True, exist_ok=True)
+rgb = lambda r, g, b: {"color-space": "srgb", "components": {"red": f"{r / 255:.4f}", "green": f"{g / 255:.4f}", "blue": f"{b / 255:.4f}", "alpha": "1.000"}}
+(col / "Contents.json").write_text(json.dumps({"colors": [
+    {"idiom": "universal", "color": rgb(242, 242, 247)},
+    {"idiom": "universal", "appearances": [{"appearance": "luminosity", "value": "dark"}], "color": rgb(0, 0, 0)}],
+    "info": {"version": 1, "author": "xcode"}}))
+sb = Path("ios/Runner/Base.lproj/LaunchScreen.storyboard")
+t = sb.read_text(encoding="utf-8")
+t = re.sub(r'<color key="backgroundColor"[^>]*/>', '<color key="backgroundColor" name="LaunchPage"/>', t, count=1)
+t = re.sub(r'<image name="LaunchImage"[^>]*/>', '<image name="LaunchImage" width="190" height="190"/>\n        <namedColor name="LaunchPage"><color red="0.949" green="0.949" blue="0.969" alpha="1" colorSpace="custom" customColorSpace="sRGB"/></namedColor>', t, count=1)
+sb.write_text(t, encoding="utf-8")
+print("launch screen set:", "LaunchPage" in t)

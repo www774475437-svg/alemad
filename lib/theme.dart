@@ -1,14 +1,16 @@
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
+import 'package:flutter/material.dart' as m show Icon;
+import 'ui/sf.dart';
 
 const kGreen = Color(0xFF1E3A5F); // navy palette
 const kGold = Color(0xFFC9A54C);
 const kPaper = Color(0xFFF4ECD8);
 const kInk = Color(0xFF3B2F1E);
-const kTeal = Color(0xFF8C2F39);
-const kTealDark = Color(0xFF5E1B24);
+const kTeal = Color(0xFF8B5A27);
+const kTealDark = Color(0xFF6A4220);
 
 /// The quiet UI font of buttons, bars and titles (the reading text keeps the
 /// font the reader chose in the settings).
@@ -20,10 +22,10 @@ class Pal {
   static bool dark(BuildContext c) => Theme.of(c).brightness == Brightness.dark;
   static Color bg(BuildContext c) => Theme.of(c).scaffoldBackgroundColor;
   static Color card(BuildContext c) => Theme.of(c).cardTheme.color ?? Colors.white;
-  static Color line(BuildContext c) => dark(c) ? const Color(0xFF2C3238) : _lineOf(Theme.of(c).colorScheme.primary);
+  static Color line(BuildContext c) => dark(c) ? Colors.white12 : _lineOf(Theme.of(c).colorScheme.primary);
   static Color ink(BuildContext c) => Theme.of(c).colorScheme.onSurface;
   static Color muted(BuildContext c) => Theme.of(c).colorScheme.onSurface.withValues(alpha: .62);
-  static Color accent(BuildContext c) => dark(c) ? kGold : Theme.of(c).colorScheme.primary;
+  static Color accent(BuildContext c) => Theme.of(c).colorScheme.primary;
   static Color soft(BuildContext c) =>
       dark(c) ? const Color(0xFF262B31) : Color.lerp(card(c), Theme.of(c).colorScheme.primary, .10)!;
   static Color _lineOf(Color p) => Color.lerp(const Color(0xFFE3E3DE), p, .10)!;
@@ -39,15 +41,15 @@ ThemeData buildTheme(Brightness brightness, [String fontFamily = '', String pale
   final teal = palette == 'teal';
 
   final brand = paper ? const Color(0xFF6B5326) : (teal ? kTealDark : kGreen);
-  final accent = dark ? kGold : (teal ? kTeal : brand);
+  final accent = dark ? const Color(0xFFD6B47C) : (teal ? kTeal : brand);
   final surface = dark
-      ? (palette == 'black' ? Colors.black : const Color(0xFF111417))
+      ? Colors.black
       : (paper ? const Color(0xFFF6EFDF) : const Color(0xFFF2F2F7));
   final cardColor = dark
-      ? (palette == 'black' ? const Color(0xFF151515) : const Color(0xFF1B1F23))
+      ? const Color(0xFF1C1C1E)
       : (paper ? const Color(0xFFEFE6D1) : Colors.white);
-  final ink = dark ? const Color(0xFFECE8E1) : (paper ? kInk : (teal ? const Color(0xFF3A1E22) : const Color(0xFF1B2638)));
-  final line = dark ? const Color(0xFF2C3238) : (paper ? Color.lerp(const Color(0xFFE0DED7), accent, .12)! : const Color(0xFFE5E5EA));
+  final ink = dark ? const Color(0xFFF5F3EF) : (paper ? kInk : const Color(0xFF1C1C1E));
+  final line = dark ? const Color(0x1FFFFFFF) : (paper ? Color.lerp(const Color(0xFFE0DED7), accent, .12)! : const Color(0xFFE5E5EA));
   final ui = TextStyle(fontFamily: kUiFont, color: ink);
 
   final scheme = ColorScheme.fromSeed(
@@ -67,7 +69,11 @@ ThemeData buildTheme(Brightness brightness, [String fontFamily = '', String pale
     fontFamily: fontFamily.isEmpty ? null : fontFamily,
     colorScheme: scheme,
     scaffoldBackgroundColor: surface,
-    extensions: [BrandColors(brand: dark ? const Color(0xFF1E2329) : brand)],
+    extensions: [
+      BrandColors(
+          brand: dark ? const Color(0xFF1C1C1E) : brand,
+          shade: dark ? const Color(0xFFE2A692) : (teal ? const Color(0xFF7C3F30) : Color.lerp(accent, Colors.black, .28)!)),
+    ],
     // Bars blend with the page: no coloured band, a bold title at the start.
     // The way back: a round crystal button, the same on every page (as in «تبيان القرآن»).
     actionIconTheme: ActionIconThemeData(backButtonIconBuilder: (c) => const CrystalBack()),
@@ -91,7 +97,7 @@ ThemeData buildTheme(Brightness brightness, [String fontFamily = '', String pale
       margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(26), side: BorderSide(color: dark ? Colors.white10 : Colors.transparent)),
+          borderRadius: BorderRadius.circular(26), side: BorderSide.none),
     ),
     popupMenuTheme: PopupMenuThemeData(
       color: dark ? const Color(0xF21C1C1F) : const Color(0xF5FFFFFF),
@@ -111,7 +117,7 @@ ThemeData buildTheme(Brightness brightness, [String fontFamily = '', String pale
     ),
     bottomSheetTheme: BottomSheetThemeData(
       surfaceTintColor: Colors.transparent,
-      backgroundColor: dark ? const Color(0xFF1C1F24) : surface,
+      backgroundColor: dark ? const Color(0xFF121214) : surface,
       showDragHandle: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     ),
@@ -145,7 +151,7 @@ ThemeData buildTheme(Brightness brightness, [String fontFamily = '', String pale
       labelStyle: ui.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
       unselectedLabelStyle: ui.copyWith(fontSize: 15, fontWeight: FontWeight.w500),
       labelColor: accent,
-      unselectedLabelColor: ink.withValues(alpha: .62),
+      unselectedLabelColor: ink.withValues(alpha: .58),
       dividerColor: Colors.transparent,
       indicatorSize: TabBarIndicatorSize.tab,
       overlayColor: const WidgetStatePropertyAll(Colors.transparent),
@@ -167,11 +173,11 @@ ThemeData buildTheme(Brightness brightness, [String fontFamily = '', String pale
         shape: const StadiumBorder(),
         minimumSize: const Size(64, 50),
         padding: const EdgeInsets.symmetric(horizontal: 22),
-        backgroundColor: dark ? const Color(0xFFF2F2F2).withValues(alpha: .92) : const Color(0xFF1F1B14).withValues(alpha: .90),
+        backgroundColor: accent,
         foregroundColor: dark ? Colors.black : Colors.white,
         disabledBackgroundColor: dark ? const Color(0xFF1C1C1E) : const Color(0xFFE4E4EA),
         elevation: 0,
-        textStyle: const TextStyle(fontFamily: kUiFont, fontSize: 15.5, fontWeight: FontWeight.w800),
+        textStyle: const TextStyle(fontFamily: kUiFont, fontSize: 15.5, fontWeight: FontWeight.w700),
       ),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
@@ -210,16 +216,16 @@ ThemeData buildTheme(Brightness brightness, [String fontFamily = '', String pale
       ),
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
-      backgroundColor: dark ? kGold : accent,
+      backgroundColor: accent,
       foregroundColor: dark ? Colors.black : Colors.white,
       shape: const CircleBorder(),
       elevation: 4,
     ),
     switchTheme: SwitchThemeData(
       thumbColor: const WidgetStatePropertyAll(Colors.white),
-      thumbIcon: const WidgetStatePropertyAll(Icon(Icons.circle, color: Colors.transparent)),
+      thumbIcon: const WidgetStatePropertyAll(m.Icon(Sf.circle, color: Colors.transparent)),
       trackColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? accent : (dark ? Colors.white24 : const Color(0xFFE3E3E8))),
+          (s) => s.contains(WidgetState.selected) ? const Color(0xFF34C759) : (dark ? Colors.white24 : const Color(0xFFE3E3E8))),
       trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
       trackOutlineWidth: const WidgetStatePropertyAll(0),
       overlayColor: const WidgetStatePropertyAll(Colors.transparent),
@@ -248,12 +254,15 @@ ThemeData buildTheme(Brightness brightness, [String fontFamily = '', String pale
 /// The dark brand colour of the palette, for the coloured cards (gold on it).
 class BrandColors extends ThemeExtension<BrandColors> {
   final Color brand;
-  const BrandColors({required this.brand});
+
+  /// What the accent shades into (buttons, lines, marks).
+  final Color shade;
+  const BrandColors({required this.brand, required this.shade});
   @override
-  BrandColors copyWith({Color? brand}) => BrandColors(brand: brand ?? this.brand);
+  BrandColors copyWith({Color? brand, Color? shade}) => BrandColors(brand: brand ?? this.brand, shade: shade ?? this.shade);
   @override
   BrandColors lerp(ThemeExtension<BrandColors>? other, double t) =>
-      other is BrandColors ? BrandColors(brand: Color.lerp(brand, other.brand, t)!) : this;
+      other is BrandColors ? BrandColors(brand: Color.lerp(brand, other.brand, t)!, shade: Color.lerp(shade, other.shade, t)!) : this;
 }
 
 /// The dark brand color of the current palette (cards, icon boxes).
@@ -293,8 +302,8 @@ class CrystalBack extends StatelessWidget {
               ),
               border: Border.all(color: Colors.white.withValues(alpha: dark ? 0.18 : 0.95), width: 1),
             ),
-            child: Icon(rtl ? Icons.chevron_right_rounded : Icons.chevron_left_rounded,
-                size: 27, color: dark ? Colors.white : const Color(0xFF1F1B14)),
+            child: Icon(rtl ? Sf.chevron_right_rounded : Sf.chevron_left_rounded,
+                size: 21, color: dark ? Colors.white : const Color(0xFF1F1B14)),
           ),
         ),
       ),

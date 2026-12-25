@@ -1,5 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 
 import 'members_screen.dart';
 
@@ -12,6 +12,7 @@ import '../widgets/common.dart';
 import '../widgets/announcement.dart';
 import '../widgets/voice_recorder.dart';
 import '../services/telegram_out.dart';
+import '../ui/sf.dart';
 
 void _toast(BuildContext context, String t) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
@@ -79,7 +80,7 @@ class AskerChatScreen extends StatelessWidget {
         actions: [
           IconButton(
             tooltip: 'ملفه: قراءاته وإنجازاته',
-            icon: const Icon(Icons.account_circle_outlined),
+            icon: const Icon(Sf.account_circle_outlined),
             onPressed: () => openMember(context, uid),
           ),
         ],
@@ -91,7 +92,7 @@ class AskerChatScreen extends StatelessWidget {
           if (!snap.hasData) return const Center(child: CircularProgressIndicator());
           // Oldest first, like a chat.
           final docs = snap.data!.docs.where((d) => '${d.data()['uid']}' == uid).toList().reversed.toList();
-          if (docs.isEmpty) return const EmptyState(icon: Icons.forum_outlined, text: 'لا توجد رسائل');
+          if (docs.isEmpty) return const EmptyState(icon: Sf.forum_outlined, text: 'لا توجد رسائل');
           return ListView(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
             children: [
@@ -117,7 +118,7 @@ class AskerChatScreen extends StatelessWidget {
                             IconButton(
                               tooltip: 'تمييز بنجمة',
                               visualDensity: VisualDensity.compact,
-                              icon: Icon(d.data()['starred'] == true ? Icons.star : Icons.star_border,
+                              icon: Icon(d.data()['starred'] == true ? Sf.star : Sf.star_border,
                                   size: 20, color: d.data()['starred'] == true ? Colors.amber : null),
                               onPressed: () =>
                                   cloud.setQuestionFlag(d.id, 'starred', d.data()['starred'] != true),
@@ -126,14 +127,14 @@ class AskerChatScreen extends StatelessWidget {
                               tooltip: 'تثبيت',
                               visualDensity: VisualDensity.compact,
                               icon: Icon(
-                                  d.data()['pinned'] == true ? Icons.push_pin : Icons.push_pin_outlined,
+                                  d.data()['pinned'] == true ? Sf.push_pin : Sf.push_pin_outlined,
                                   size: 18,
                                   color: d.data()['pinned'] == true ? Colors.red : null),
                               onPressed: () =>
                                   cloud.setQuestionFlag(d.id, 'pinned', d.data()['pinned'] != true),
                             ),
                             TextButton.icon(
-                              icon: const Icon(Icons.reply, size: 18),
+                              icon: const Icon(Sf.reply, size: 18),
                               label: Text('${d.data()['reply'] ?? ''}'.isEmpty ? 'الرد' : 'تعديل الرد'),
                               onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                                 builder: (_) => ReplyScreen(
@@ -221,7 +222,7 @@ class _SheikhComposerState extends State<_SheikhComposer> {
               onPressed: _busy ? null : _send,
               icon: _busy
                   ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.send),
+                  : const Icon(Sf.send),
             ),
           ]),
         ),
@@ -242,14 +243,14 @@ class _QuestionsTabState extends State<QuestionsTab> {
         stream: Cloud.instance.blockedStream(),
         builder: (context, snap) {
           final docs = snap.data?.docs ?? [];
-          if (docs.isEmpty) return const EmptyState(icon: Icons.block, text: 'لا يوجد محظورون');
+          if (docs.isEmpty) return const EmptyState(icon: Sf.block, text: 'لا يوجد محظورون');
           return ListView(
             children: [
               for (final d in docs)
                 Card(
                   margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   child: ListTile(
-                    leading: const Icon(Icons.block, color: Colors.red),
+                    leading: const Icon(Sf.block, color: Colors.red),
                     title: Text('${d.data()['sample'] ?? ''}', maxLines: 3, overflow: TextOverflow.ellipsis),
                     subtitle: const Text('سؤال من هذا السائل'),
                     trailing: TextButton(
@@ -274,7 +275,7 @@ class _QuestionsTabState extends State<QuestionsTab> {
       ...by.entries.where((e) => has(e.value, 'pinned')),
       ...by.entries.where((e) => !has(e.value, 'pinned')),
     ];
-    if (chats.isEmpty) return const EmptyState(icon: Icons.forum_outlined, text: 'لا توجد محادثات');
+    if (chats.isEmpty) return const EmptyState(icon: Sf.forum_outlined, text: 'لا توجد محادثات');
     return ListView.builder(
       padding: const EdgeInsets.only(bottom: 16),
       itemCount: chats.length,
@@ -287,14 +288,14 @@ class _QuestionsTabState extends State<QuestionsTab> {
           child: ListTile(
             leading: CircleAvatar(
               backgroundColor: kGold.withValues(alpha: 0.18),
-              child: const Icon(Icons.person_outline, color: kGoldChip),
+              child: const Icon(Sf.person_outline, color: kGoldChip),
             ),
             title: Row(children: [
               Expanded(
                 child: Text(askerLabel(last), style: const TextStyle(fontWeight: FontWeight.bold)),
               ),
-              if (has(list, 'pinned')) const Icon(Icons.push_pin, size: 16, color: Colors.red),
-              if (has(list, 'starred')) const Icon(Icons.star, size: 18, color: Colors.amber),
+              if (has(list, 'pinned')) const Icon(Sf.push_pin, size: 16, color: Colors.red),
+              if (has(list, 'starred')) const Icon(Sf.star, size: 18, color: Colors.amber),
             ]),
             subtitle: Text('${last['text'] ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis),
             trailing: waiting > 0 ? Badge(label: Text('$waiting')) : Text('${list.length}'),
@@ -362,7 +363,7 @@ class _QuestionsTabState extends State<QuestionsTab> {
                   stream: cloud.allQuestions(),
                   builder: (context, snap) {
                     if (snap.hasError) {
-                      return const EmptyState(icon: Icons.error_outline, text: 'تعذّر تحميل الأسئلة');
+                      return const EmptyState(icon: Sf.error_outline, text: 'تعذّر تحميل الأسئلة');
                     }
                     if (!snap.hasData) return const Center(child: CircularProgressIndicator());
                     if (_filter == 'chats') return _chats(snap.data!.docs);
@@ -378,7 +379,7 @@ class _QuestionsTabState extends State<QuestionsTab> {
                       ...shown.where((d) => d.data()['pinned'] != true),
                     ];
                     if (docs.isEmpty) {
-                      return const EmptyState(icon: Icons.inbox_outlined, text: 'لا توجد أسئلة هنا');
+                      return const EmptyState(icon: Sf.inbox_outlined, text: 'لا توجد أسئلة هنا');
                     }
                     return ListView.builder(
                       padding: const EdgeInsets.only(bottom: 16),
@@ -403,7 +404,7 @@ class _QuestionsTabState extends State<QuestionsTab> {
                                         style: const TextStyle(color: kGoldChip, fontSize: 12)),
                                   ),
                                 Row(children: [
-                                  const Icon(Icons.person_outline, size: 16, color: kGoldChip),
+                                  const Icon(Sf.person_outline, size: 16, color: kGoldChip),
                                   const SizedBox(width: 4),
                                   Expanded(
                                     child: Text(askerLabel(q),
@@ -412,21 +413,21 @@ class _QuestionsTabState extends State<QuestionsTab> {
                                   IconButton(
                                     tooltip: 'محادثة هذا السائل',
                                     visualDensity: VisualDensity.compact,
-                                    icon: const Icon(Icons.forum_outlined, size: 20),
+                                    icon: const Icon(Sf.forum_outlined, size: 20),
                                     onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                                         builder: (_) => AskerChatScreen(uid: '${q['uid']}', label: askerLabel(q)))),
                                   ),
                                   IconButton(
                                     tooltip: 'تمييز بنجمة',
                                     visualDensity: VisualDensity.compact,
-                                    icon: Icon(q['starred'] == true ? Icons.star : Icons.star_border,
+                                    icon: Icon(q['starred'] == true ? Sf.star : Sf.star_border,
                                         size: 22, color: q['starred'] == true ? Colors.amber : null),
                                     onPressed: () => cloud.setQuestionFlag(d.id, 'starred', q['starred'] != true),
                                   ),
                                   IconButton(
                                     tooltip: 'تثبيت في الأعلى',
                                     visualDensity: VisualDensity.compact,
-                                    icon: Icon(q['pinned'] == true ? Icons.push_pin : Icons.push_pin_outlined,
+                                    icon: Icon(q['pinned'] == true ? Sf.push_pin : Sf.push_pin_outlined,
                                         size: 20, color: q['pinned'] == true ? Colors.red : null),
                                     onPressed: () => cloud.setQuestionFlag(d.id, 'pinned', q['pinned'] != true),
                                   ),
@@ -448,7 +449,7 @@ class _QuestionsTabState extends State<QuestionsTab> {
                                   runSpacing: 6,
                                   children: [
                                     FilledButton.icon(
-                                      icon: const Icon(Icons.reply, size: 18),
+                                      icon: const Icon(Sf.reply, size: 18),
                                       label: Text(reply.isEmpty ? 'الرد' : 'تعديل الرد'),
                                       onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                                         builder: (_) => ReplyScreen(
@@ -457,24 +458,24 @@ class _QuestionsTabState extends State<QuestionsTab> {
                                     ),
                                     if (_filter != 'hidden')
                                       OutlinedButton.icon(
-                                        icon: const Icon(Icons.visibility_off_outlined, size: 18),
+                                        icon: const Icon(Sf.visibility_off_outlined, size: 18),
                                         label: const Text('إخفاء'),
                                         onPressed: () => cloud.setQuestionStatus(d.id, 'hidden'),
                                       )
                                     else ...[
                                       OutlinedButton.icon(
-                                        icon: const Icon(Icons.undo, size: 18),
+                                        icon: const Icon(Sf.undo, size: 18),
                                         label: const Text('إرجاع'),
                                         onPressed: () => cloud.setQuestionStatus(
                                             d.id, reply.isEmpty ? 'new' : 'answered'),
                                       ),
                                       TextButton.icon(
-                                        icon: const Icon(Icons.delete_outline, size: 18, color: Colors.red),
+                                        icon: const Icon(Sf.delete_outline, size: 18, color: Colors.red),
                                         label: const Text('حذف نهائي', style: TextStyle(color: Colors.red)),
                                         onPressed: () => cloud.deleteQuestion(d.id),
                                       ),
                                       TextButton.icon(
-                                        icon: const Icon(Icons.speed, size: 18),
+                                        icon: const Icon(Sf.speed, size: 18),
                                         label: Text(cloud.askLimits.containsKey('${q['uid']}')
                                             ? 'حدّه اليومي: ${cloud.askLimits['${q['uid']}']}'
                                             : 'حدّه اليومي'),
@@ -503,7 +504,7 @@ class _QuestionsTabState extends State<QuestionsTab> {
                                         },
                                       ),
                                       TextButton.icon(
-                                        icon: const Icon(Icons.block, size: 18, color: Colors.red),
+                                        icon: const Icon(Sf.block, size: 18, color: Colors.red),
                                         label: const Text('حظر السائل', style: TextStyle(color: Colors.red)),
                                         onPressed: () async {
                                           await cloud.blockUser('${q['uid']}', text);
@@ -659,7 +660,7 @@ class _ReplyScreenState extends State<ReplyScreen> {
           ),
           const SizedBox(height: 14),
           OutlinedButton.icon(
-            icon: const Icon(Icons.link),
+            icon: const Icon(Sf.link),
             label: Text(_refId.isEmpty ? 'إحالة إلى جواب موجود في التطبيق' : 'أُحيل إلى جواب موجود ✓'),
             onPressed: _pickExisting,
           ),
@@ -704,7 +705,7 @@ class _ReplyScreenState extends State<ReplyScreen> {
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
             icon: _busy
                 ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.send),
+                : const Icon(Sf.send),
             label: Text(_publish ? 'إرسال الرد ونشره' : 'إرسال رد خاص'),
             onPressed: _busy ? null : _save,
           ),
@@ -828,13 +829,13 @@ class _AnnouncementTabState extends State<AnnouncementTab> {
             preview: true),
         const SizedBox(height: 8),
         FilledButton.icon(
-          icon: const Icon(Icons.campaign),
+          icon: const Icon(Sf.campaign),
           label: const Text('نشر الإعلان'),
           onPressed: () => _save(_text.text),
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
-          icon: const Icon(Icons.delete_outline),
+          icon: const Icon(Sf.delete_outline),
           label: const Text('إزالة الإعلان'),
           onPressed: () {
             _text.clear();
@@ -870,7 +871,7 @@ class _AnnouncementTabState extends State<AnnouncementTab> {
           const SizedBox(height: 8),
           if (AppConfig.buildNumber > 0)
             FilledButton.tonalIcon(
-              icon: const Icon(Icons.system_update),
+              icon: const Icon(Sf.system_update),
               label: Text('ألزِم الجميع بهذه النسخة (${AppConfig.version}) أو أحدث'),
               onPressed: () async {
                 final err = await Cloud.instance.setConfig(
@@ -919,7 +920,7 @@ class _MissesTabState extends State<MissesTab> {
         final items = snap.data ?? [];
         if (items.isEmpty) {
           return const EmptyState(
-              icon: Icons.search_off, text: 'لا توجد كلمات بعد.\nتظهر هنا الكلمات التي بحث عنها الناس ولم يجدوا لها جواباً.');
+              icon: Sf.search_off, text: 'لا توجد كلمات بعد.\nتظهر هنا الكلمات التي بحث عنها الناس ولم يجدوا لها جواباً.');
         }
         return ListView.builder(
           itemCount: items.length,
@@ -937,7 +938,7 @@ class _MissesTabState extends State<MissesTab> {
                 children: [
                   IconButton(
                     tooltip: 'اربطها بكلمة موجودة',
-                    icon: const Icon(Icons.link),
+                    icon: const Icon(Sf.link),
                     onPressed: () async {
                       final c = TextEditingController();
                       final target = await showDialog<String>(
@@ -968,7 +969,7 @@ class _MissesTabState extends State<MissesTab> {
                     },
                   ),
                   IconButton(
-                icon: const Icon(Icons.close),
+                icon: const Icon(Sf.close),
                 onPressed: () async {
                   await Cloud.instance.clearMiss(term);
                   setState(() => _future = Cloud.instance.topMisses());
@@ -1013,7 +1014,7 @@ class _EditAnswerScreenState extends State<EditAnswerScreen> {
         actions: [
           IconButton(
             tooltip: 'حذف الجواب',
-            icon: const Icon(Icons.delete_outline),
+            icon: const Icon(Sf.delete_outline),
             onPressed: () async {
               final ok = await showDialog<bool>(
                 context: context,
@@ -1065,7 +1066,7 @@ class _EditAnswerScreenState extends State<EditAnswerScreen> {
           const SizedBox(height: 16),
           FilledButton.icon(
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-            icon: const Icon(Icons.save),
+            icon: const Icon(Sf.save),
             label: const Text('حفظ التعديل'),
             onPressed: () async {
               final err = await Cloud.instance.updateAnswer(
@@ -1109,10 +1110,10 @@ void showSeriesSheet(BuildContext context, Fatwa fatwa) {
             const SizedBox(height: 8),
             for (final s in Cloud.instance.series)
               ListTile(
-                leading: Icon(s.track ? Icons.route_outlined : Icons.collections_bookmark_outlined, color: kGold),
+                leading: Icon(s.track ? Sf.route_outlined : Sf.collections_bookmark_outlined, color: kGold),
                 title: Text(s.title),
                 subtitle: Text('${s.track ? 'مسار' : 'سلسلة'} · ${s.ids.length} جواب'),
-                trailing: s.ids.contains(fatwa.id) ? const Icon(Icons.check, color: Colors.green) : null,
+                trailing: s.ids.contains(fatwa.id) ? const Icon(Sf.check, color: Colors.green) : null,
                 onTap: () async {
                   final err = await Cloud.instance.addToSeries(s.id, fatwa.id);
                   if (!ctx.mounted) return;
@@ -1134,7 +1135,7 @@ void showSeriesSheet(BuildContext context, Fatwa fatwa) {
             ),
             const SizedBox(height: 6),
             OutlinedButton.icon(
-              icon: const Icon(Icons.route_outlined),
+              icon: const Icon(Sf.route_outlined),
               onPressed: () async {
                 final err = await Cloud.instance.createSeries(newTitle.text, fatwa.id, track: true);
                 if (!ctx.mounted) return;
@@ -1187,11 +1188,11 @@ void showSubsSheet(BuildContext context, Chapter chapter) {
               const SizedBox(height: 8),
               for (final n in names)
                 ListTile(
-                  leading: const Icon(Icons.subdirectory_arrow_left, color: kGold),
+                  leading: const Icon(Sf.subdirectory_arrow_left, color: kGold),
                   title: Text(n),
                   trailing: IconButton(
                     tooltip: 'حذف',
-                    icon: const Icon(Icons.delete_outline),
+                    icon: const Icon(Sf.delete_outline),
                     onPressed: () => save([...names]..remove(n)),
                   ),
                 ),
@@ -1199,7 +1200,7 @@ void showSubsSheet(BuildContext context, Chapter chapter) {
               TextField(controller: c, decoration: _deco('باب فرعي جديد')),
               const SizedBox(height: 8),
               FilledButton.icon(
-                icon: const Icon(Icons.add),
+                icon: const Icon(Sf.add),
                 label: const Text('إضافة'),
                 onPressed: () {
                   final n = c.text.trim();
@@ -1310,13 +1311,13 @@ class ChaptersTab extends StatelessWidget {
                         icon: Badge(
                           isLabelVisible: (Cloud.instance.subs[c.id] ?? const []).isNotEmpty,
                           label: Text('${(Cloud.instance.subs[c.id] ?? const []).length}'),
-                          child: const Icon(Icons.account_tree_outlined),
+                          child: const Icon(Sf.account_tree_outlined),
                         ),
                         onPressed: () => showSubsSheet(context, c),
                       ),
                       IconButton(
                         tooltip: 'تغيير الرمز',
-                        icon: const Icon(Icons.emoji_symbols_outlined),
+                        icon: const Icon(Sf.emoji_symbols_outlined),
                         onPressed: () async {
                           final icon = await pickChapterIcon(context);
                           if (icon == null || !context.mounted) return;
@@ -1325,7 +1326,7 @@ class ChaptersTab extends StatelessWidget {
                       ),
                       IconButton(
                         tooltip: 'تغيير الاسم',
-                        icon: const Icon(Icons.edit),
+                        icon: const Icon(Sf.edit),
                         onPressed: () async {
                           final n = await _askName(context, 'تغيير اسم الباب', c.name);
                           if (n == null || n.isEmpty || !context.mounted) return;
@@ -1344,7 +1345,7 @@ class ChaptersTab extends StatelessWidget {
                       if (!repo.isBaseChapter(c.id))
                         IconButton(
                           tooltip: 'حذف الباب',
-                          icon: const Icon(Icons.delete_outline, color: Colors.red),
+                          icon: const Icon(Sf.delete_outline, color: Colors.red),
                           onPressed: () {
                             if (repo.countInChapter(c.id) > 0) {
                               _toast(context, 'انقل أجوبة هذا الباب إلى باب آخر أولاً');
@@ -1359,7 +1360,7 @@ class ChaptersTab extends StatelessWidget {
               ),
             const SizedBox(height: 10),
             FilledButton.icon(
-              icon: const Icon(Icons.add),
+              icon: const Icon(Sf.add),
               label: const Text('إضافة باب جديد'),
               onPressed: () => addChapterDialog(context),
             ),
@@ -1419,7 +1420,7 @@ class _AboutTabState extends State<AboutTab> {
           TextField(controller: _about, maxLines: 8, decoration: _deco('التعريف بالشيخ')),
           const SizedBox(height: 8),
           FilledButton.icon(
-            icon: const Icon(Icons.save),
+            icon: const Icon(Sf.save),
             label: const Text('حفظ النص'),
             onPressed: () async {
               final err = await Cloud.instance
@@ -1436,7 +1437,7 @@ class _AboutTabState extends State<AboutTab> {
               title: Text(l.name),
               subtitle: Text(l.url, textDirection: TextDirection.ltr, maxLines: 1, overflow: TextOverflow.ellipsis),
               trailing: IconButton(
-                icon: const Icon(Icons.delete_outline, color: Colors.red),
+                icon: const Icon(Sf.delete_outline, color: Colors.red),
                 onPressed: () => _saveLinks(repo.sheikhLinks.where((e) => e != l).toList()),
               ),
             ),
@@ -1453,7 +1454,7 @@ class _AboutTabState extends State<AboutTab> {
           TextField(controller: _url, textDirection: TextDirection.ltr, decoration: _deco('الرابط')),
           const SizedBox(height: 10),
           OutlinedButton.icon(
-            icon: const Icon(Icons.add_link),
+            icon: const Icon(Sf.add_link),
             label: const Text('إضافة حساب'),
             onPressed: () {
               if (_name.text.trim().isEmpty || !_url.text.trim().startsWith('http')) {
@@ -1484,10 +1485,10 @@ class LogTab extends StatelessWidget {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: Cloud.instance.logStream(),
       builder: (context, snap) {
-        if (snap.hasError) return const EmptyState(icon: Icons.error_outline, text: 'تعذّر تحميل السجل');
+        if (snap.hasError) return const EmptyState(icon: Sf.error_outline, text: 'تعذّر تحميل السجل');
         if (!snap.hasData) return const Center(child: CircularProgressIndicator());
         final docs = snap.data!.docs;
-        if (docs.isEmpty) return const EmptyState(icon: Icons.history, text: 'السجل فارغ');
+        if (docs.isEmpty) return const EmptyState(icon: Sf.history, text: 'السجل فارغ');
         return ListView.separated(
           itemCount: docs.length,
           separatorBuilder: (_, __) => const Divider(height: 1),
@@ -1498,7 +1499,7 @@ class LogTab extends StatelessWidget {
             final target = '${d['target'] ?? ''}';
             return ListTile(
               dense: true,
-              leading: const Icon(Icons.history, color: kGold),
+              leading: const Icon(Sf.history, color: kGold),
               title: Text('${d['action'] ?? ''}${target.isEmpty ? '' : ': $target'}',
                   maxLines: 2, overflow: TextOverflow.ellipsis),
               subtitle: Text('${d['by'] ?? ''} · $when', textDirection: TextDirection.ltr),
@@ -1547,7 +1548,7 @@ class _StaffActivityScreenState extends State<StaffActivityScreen> {
       body: FutureBuilder(
         future: _future,
         builder: (context, snap) {
-          if (snap.hasError) return const EmptyState(icon: Icons.error_outline, text: 'تعذّر التحميل');
+          if (snap.hasError) return const EmptyState(icon: Sf.error_outline, text: 'تعذّر التحميل');
           if (!snap.hasData) return const Center(child: CircularProgressIndicator());
           final all = snap.data!;
           DateTime? at(Map<String, dynamic> m) =>
@@ -1602,13 +1603,13 @@ class _StaffActivityScreenState extends State<StaffActivityScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(children: [
-                          const Icon(Icons.login, color: kGold, size: 20),
+                          const Icon(Sf.login, color: kGold, size: 20),
                           const SizedBox(width: 6),
                           Expanded(child: Text('آخر دخول: ${lastVisit == null ? 'لم يدخل بعد' : when(lastVisit)}')),
                         ]),
                         const SizedBox(height: 8),
                         Row(children: [
-                          const Icon(Icons.edit_note, color: kGold, size: 20),
+                          const Icon(Sf.edit_note, color: kGold, size: 20),
                           const SizedBox(width: 6),
                           Expanded(child: Text('آخر عمل: ${lastWork == null ? 'لا يوجد' : when(lastWork)}')),
                         ]),
@@ -1617,13 +1618,13 @@ class _StaffActivityScreenState extends State<StaffActivityScreen> {
                   ),
                 ),
                 Row(children: [
-                  stat(Icons.login, 'مرات الدخول', '${visits.length}'),
-                  stat(Icons.date_range, 'دخول هذا الأسبوع', '$visitsWeek'),
-                  stat(Icons.task_alt, 'الأعمال', '${work.length}'),
+                  stat(Sf.login, 'مرات الدخول', '${visits.length}'),
+                  stat(Sf.date_range, 'دخول هذا الأسبوع', '$visitsWeek'),
+                  stat(Sf.task_alt, 'الأعمال', '${work.length}'),
                 ]),
                 Row(children: [
-                  stat(Icons.phone_android, 'من التطبيق', '$fromApp'),
-                  stat(Icons.language, 'من الموقع', '$fromSite'),
+                  stat(Sf.phone_android, 'من التطبيق', '$fromApp'),
+                  stat(Sf.language, 'من الموقع', '$fromSite'),
                 ]),
                 if (counts.isNotEmpty) ...[
                   const Padding(
@@ -1665,7 +1666,7 @@ class _StaffActivityScreenState extends State<StaffActivityScreen> {
                 for (final m in shown.take(300))
                   ListTile(
                     dense: true,
-                    leading: Icon(m['action'] == 'دخول' ? Icons.login : Icons.history, color: kGold),
+                    leading: Icon(m['action'] == 'دخول' ? Sf.login : Sf.history, color: kGold),
                     title: Text('${m['action'] ?? ''}${'${m['target'] ?? ''}'.isEmpty ? '' : ': ${m['target']}'}',
                         maxLines: 2, overflow: TextOverflow.ellipsis),
                     subtitle: Text(at(m) == null ? '' : when(at(m)!)),
@@ -1720,7 +1721,7 @@ Future<void> showBundledEdit(BuildContext context, Fatwa f) async {
             const SizedBox(height: 14),
             FilledButton.icon(
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-              icon: const Icon(Icons.verified),
+              icon: const Icon(Sf.verified),
               label: const Text('حفظ وتحقّق'),
               onPressed: () async {
                 if (answer.text.trim().isEmpty) {

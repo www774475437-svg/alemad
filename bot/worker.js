@@ -1,3 +1,4 @@
+import { runPush } from './push.js';
 // The search bot of the sheikh's recordings and articles (Telegram).
 // A person writes what he looks for; the bot answers with buttons: the
 // recording, its written-out text, both, or the words said at that minute.
@@ -2090,6 +2091,7 @@ export default {
   },
   // كل دقيقة: الرسالة للجميع على دفعات، ثم الدرس اليومي في مواعيده
   async scheduled(event, env, ctx) {
+    ctx.waitUntil(runPush(env).catch(e => console.log('push', String(e))));
     ctx.waitUntil((async () => {
       await ensure(env);
       let busy = false;

@@ -1,12 +1,13 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/safe_prefs.dart';
 
 import '../data/models.dart';
 import '../data/repository.dart';
 import '../theme.dart';
+import '../ui/sf.dart';
 
 /// A simple reading plan for one of the sheikh's books: so many pages a
 /// day. Kept on the phone only.
@@ -106,7 +107,7 @@ class ReadingPlanCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
             child: OutlinedButton.icon(
               style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
-              icon: const Icon(Icons.event_note),
+              icon: const Icon(Sf.event_note),
               label: const Text('ابدأ خطة قراءة لكتاب'),
               onPressed: () => _start(context),
             ),
@@ -134,7 +135,7 @@ class ReadingPlanCard extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.event_note, color: kGold),
+                      const Icon(Sf.event_note, color: kGold),
                       const SizedBox(width: 8),
                       const Expanded(
                         child: Text('خطة القراءة', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
@@ -168,7 +169,7 @@ class ReadingPlanCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   FilledButton.tonalIcon(
-                    icon: const Icon(Icons.menu_book),
+                    icon: const Icon(Sf.menu_book),
                     label: const Text('متابعة القراءة'),
                     onPressed: () => onOpen(b),
                   ),

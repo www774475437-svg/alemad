@@ -1,5 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart' show Timestamp;
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 import 'tools_screens.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,6 +13,8 @@ import '../widgets/common.dart';
 import 'admin_extra.dart';
 import 'members_screen.dart';
 import 'fatwa_screen.dart';
+import '../ui/kit.dart' hide kTones;
+import '../ui/sf.dart';
 
 void _toast(BuildContext context, String t) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
@@ -40,7 +42,7 @@ class AccountScreen extends StatelessWidget {
                   radius: 44,
                   backgroundColor: kGold.withValues(alpha: 0.2),
                   backgroundImage: u.photoURL != null ? NetworkImage(u.photoURL!) : null,
-                  child: u.photoURL == null ? const Icon(Icons.person, size: 44, color: kGold) : null,
+                  child: u.photoURL == null ? const Icon(Sf.person, size: 44, color: kGold) : null,
                 ),
                 const SizedBox(height: 12),
                 Text(u.displayName ?? '',
@@ -60,7 +62,7 @@ class AccountScreen extends StatelessWidget {
                     icon: Badge(
                       isLabelVisible: cloud.newQuestions > 0,
                       label: Text('${cloud.newQuestions}'),
-                      child: const Icon(Icons.admin_panel_settings),
+                      child: const Icon(Sf.admin_panel_settings),
                     ),
                     label: Text(cloud.isFullAdmin ? 'لوحة الإدارة' : 'لوحة المحرّر',
                         style: const TextStyle(fontSize: 17)),
@@ -86,7 +88,7 @@ class AccountScreen extends StatelessWidget {
                           const SizedBox(height: 8),
                           FilledButton.icon(
                             style: FilledButton.styleFrom(backgroundColor: Colors.green),
-                            icon: const Icon(Icons.restore),
+                            icon: const Icon(Sf.restore),
                             label: const Text('استعادة حسابي'),
                             onPressed: () async {
                               final err = await cloud.cancelDeletion();
@@ -109,13 +111,13 @@ class AccountScreen extends StatelessWidget {
                 const _AskName(),
                 const SizedBox(height: 24),
                 OutlinedButton.icon(
-                  icon: const Icon(Icons.logout),
+                  icon: const Icon(Sf.logout),
                   label: const Text('تسجيل الخروج'),
                   onPressed: cloud.signOut,
                 ),
                 const SizedBox(height: 28),
                 TextButton.icon(
-                  icon: const Icon(Icons.delete_forever_outlined, color: Colors.red),
+                  icon: const Icon(Sf.delete_forever_outlined, color: Colors.red),
                   label: const Text('حذف الحساب', style: TextStyle(color: Colors.red)),
                   onPressed: () => _askDelete(context),
                 ),
@@ -128,7 +130,7 @@ class AccountScreen extends StatelessWidget {
   }
 }
 
-/// Ordinary registration with email and password, plus Google as an option.
+/// Google and Apple; and for whoever registered with an e-mail before, a small line that opens it.
 class _EmailAuthForm extends StatefulWidget {
   const _EmailAuthForm();
 
@@ -137,12 +139,13 @@ class _EmailAuthForm extends StatefulWidget {
 }
 
 class _EmailAuthFormState extends State<_EmailAuthForm> {
-  final _name = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
-  bool _register = false;
   bool _busy = false;
   bool _hide = true;
+
+  /// The old way in, for those who had registered with an e-mail before.
+  bool _old = false;
 
   Future<void> _run(Future<String?> Function() action, {String? ok}) async {
     if (_busy) return;
@@ -165,93 +168,103 @@ class _EmailAuthFormState extends State<_EmailAuthForm> {
           prefixIcon: Icon(icon),
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
         );
+    final small = TextButton.styleFrom(foregroundColor: mutedOf(context), textStyle: const TextStyle(fontFamily: kUiFont, fontSize: 13.5, fontWeight: FontWeight.w500));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Icon(Icons.account_circle_outlined, size: 76, color: kGold),
+        const SizedBox(height: 26),
+        Center(child: const BareLogo(size: 150)),
+        const SizedBox(height: 20),
+        Text('تسجيل الدخول',
+            textAlign: TextAlign.center, style: TextStyle(fontFamily: kUiFont, fontSize: 26, fontWeight: FontWeight.w800, color: inkOf(context))),
         const SizedBox(height: 8),
-        Text(_register ? 'إنشاء حساب جديد' : 'تسجيل الدخول',
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 6),
-        const Text('لتُحفظ محفوظاتك، وتسأل الشيخ ويصلك جوابه.',
-            textAlign: TextAlign.center, style: TextStyle(color: Colors.grey)),
-        const SizedBox(height: 18),
-        if (_register) ...[
-          TextField(controller: _name, decoration: deco('الاسم', Icons.person_outline)),
+        Text('لتُحفظ محفوظاتك، وتسأل الشيخ ويصلك جوابه.',
+            textAlign: TextAlign.center, style: TextStyle(fontFamily: kUiFont, fontSize: 15, height: 1.6, color: mutedOf(context))),
+        const SizedBox(height: 34),
+        if (Cloud.isApple) ...[
+          _WayIn(
+              icon: Icon(Sf.apple, size: 25, color: isDark(context) ? Colors.black : Colors.white),
+              label: 'المتابعة بحساب Apple',
+              fill: isDark(context) ? Colors.white : Colors.black,
+              ink: isDark(context) ? Colors.black : Colors.white,
+              onTap: _busy ? null : () => _run(cloud.signInWithApple)),
           const SizedBox(height: 12),
         ],
-        TextField(
-          controller: _email,
-          keyboardType: TextInputType.emailAddress,
-          textDirection: TextDirection.ltr,
-          autofillHints: const [AutofillHints.email],
-          decoration: deco('البريد الإلكتروني', Icons.email_outlined),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _password,
-          obscureText: _hide,
-          textDirection: TextDirection.ltr,
-          decoration: deco('كلمة السر', Icons.lock_outline).copyWith(
-            suffixIcon: IconButton(
-              icon: Icon(_hide ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-              onPressed: () => setState(() => _hide = !_hide),
-            ),
+        _WayIn(
+            icon: const Text('G', style: TextStyle(fontFamily: kUiFont, fontSize: 21, height: 1.2, fontWeight: FontWeight.w800, color: Color(0xFF4285F4))),
+            label: 'المتابعة بحساب جوجل',
+            fill: Pal.card(context),
+            ink: inkOf(context),
+            onTap: _busy ? null : () => _run(cloud.signIn)),
+        const SizedBox(height: 20),
+        if (_busy && !_old) const Center(child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.4))),
+        if (!_old)
+          TextButton(style: small, onPressed: () => setState(() => _old = true), child: const Text('سجّلتُ من قبل بالبريد وكلمة السر'))
+        else ...[
+          TextField(
+            controller: _email,
+            keyboardType: TextInputType.emailAddress,
+            textDirection: TextDirection.ltr,
+            autofillHints: const [AutofillHints.email],
+            decoration: deco('البريد الإلكتروني', Sf.email_outlined),
           ),
-        ),
-        const SizedBox(height: 16),
-        FilledButton(
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-          onPressed: _busy
-              ? null
-              : () => _run(() => _register
-                  ? cloud.registerEmail(_name.text, _email.text, _password.text)
-                  : cloud.signInEmail(_email.text, _password.text)),
-          child: _busy
-              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-              : Text(_register ? 'إنشاء الحساب' : 'دخول', style: const TextStyle(fontSize: 17)),
-        ),
-        TextButton(
-          onPressed: () => setState(() => _register = !_register),
-          child: Text(_register ? 'عندي حساب، أريد الدخول' : 'ليس عندي حساب، إنشاء حساب جديد'),
-        ),
-        if (!_register)
-          TextButton(
-            onPressed: () => _run(() => cloud.resetPassword(_email.text),
-                ok: 'أرسلنا إلى بريدك رسالة لتغيير كلمة السر'),
-            child: const Text('نسيت كلمة السر'),
-          ),
-        const Row(children: [
-          Expanded(child: Divider()),
-          Padding(padding: EdgeInsets.symmetric(horizontal: 10), child: Text('أو')),
-          Expanded(child: Divider()),
-        ]),
-        const SizedBox(height: 10),
-        FilledButton.tonalIcon(
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-          icon: const Text('G',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFF4285F4))),
-          label: const Text('الدخول بحساب جوجل',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-          onPressed: () => _run(cloud.signIn),
-        ),
-        if (Cloud.isApple) ...[
           const SizedBox(height: 10),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(52),
-              backgroundColor: Colors.black,
-              foregroundColor: Colors.white,
+          TextField(
+            controller: _password,
+            obscureText: _hide,
+            textDirection: TextDirection.ltr,
+            autofillHints: const [AutofillHints.password],
+            decoration: deco('كلمة السر', Sf.lock_outline).copyWith(
+              suffixIcon: IconButton(
+                style: IconButton.styleFrom(backgroundColor: Colors.transparent),
+                icon: Icon(_hide ? Sf.visibility_outlined : Sf.visibility_off_outlined, size: 21),
+                onPressed: () => setState(() => _hide = !_hide),
+              ),
             ),
-            icon: const Icon(Icons.apple, size: 26),
-            label: const Text('الدخول بحساب Apple', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-            onPressed: () => _run(cloud.signInWithApple),
+          ),
+          const SizedBox(height: 14),
+          FilledButton(
+            onPressed: _busy ? null : () => _run(() => cloud.signInEmail(_email.text, _password.text)),
+            child: _busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('دخول'),
+          ),
+          TextButton(
+            style: small,
+            onPressed: () => _run(() => cloud.resetPassword(_email.text), ok: 'أرسلنا إلى بريدك رسالة لتغيير كلمة السر'),
+            child: const Text('نسيت كلمة السر'),
           ),
         ],
       ],
     );
   }
+}
+
+/// One way to sign in: a wide quiet button with its maker's sign.
+class _WayIn extends StatelessWidget {
+  final Widget icon;
+  final String label;
+  final Color fill, ink;
+  final VoidCallback? onTap;
+  const _WayIn({required this.icon, required this.label, required this.fill, required this.ink, this.onTap});
+  @override
+  Widget build(BuildContext context) => Pulse(
+        low: .98,
+        child: Material(
+          color: fill,
+          borderRadius: BorderRadius.circular(16),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: onTap,
+            child: SizedBox(
+              height: 54,
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                icon,
+                const SizedBox(width: 10),
+                Text(label, style: TextStyle(fontFamily: kUiFont, fontSize: 17, fontWeight: FontWeight.w700, color: ink)),
+              ]),
+            ),
+          ),
+        ),
+      );
 }
 
 /// «الأكثر قراءة»
@@ -274,7 +287,7 @@ class MostReadScreen extends StatelessWidget {
               if (repo.findById(id) case final f?) (f, count),
           ];
           if (items.isEmpty) {
-            return const EmptyState(icon: Icons.trending_up, text: 'لا توجد مشاهدات بعد');
+            return const EmptyState(icon: Sf.trending_up, text: 'لا توجد مشاهدات بعد');
           }
           return ListView.builder(
             itemCount: items.length,
@@ -314,29 +327,29 @@ class AdminScreen extends StatelessWidget {
       builder: (context, _) {
         final full = cloud.isFullAdmin;
         final tabs = <(Widget, Widget)>[
-          (const Tab(icon: Icon(Icons.bar_chart), text: 'الإحصائيات'), const _StatsTab()),
+          (const Tab(icon: Icon(Sf.bar_chart), text: 'الإحصائيات'), const _StatsTab()),
           (
             Tab(
               icon: Badge(
                 isLabelVisible: cloud.newQuestions > 0,
                 label: Text('${cloud.newQuestions}'),
-                child: const Icon(Icons.forum),
+                child: const Icon(Sf.forum),
               ),
               text: 'الأسئلة',
             ),
             const QuestionsTab()
           ),
-          (const Tab(icon: Icon(Icons.edit_note), text: 'نشر ومسودات'), const _PublishTab()),
-          if (full) (const Tab(icon: Icon(Icons.campaign), text: 'الإعلان'), const AnnouncementTab()),
-          if (full) (const Tab(icon: Icon(Icons.category), text: 'الأبواب'), const ChaptersTab()),
-          if (full) (const Tab(icon: Icon(Icons.dashboard_customize), text: 'أدوات الشيخ'), const _ToolsTab()),
-          if (full) (const Tab(icon: Icon(Icons.person_pin), text: 'عن الشيخ'), const AboutTab()),
-          (const Tab(icon: Icon(Icons.flag), text: 'البلاغات'), const _ReportsTab()),
-          (const Tab(icon: Icon(Icons.search_off), text: 'بحث بلا نتيجة'), const MissesTab()),
-          if (cloud.canManageStaff) (const Tab(icon: Icon(Icons.group), text: 'المشرفون'), const _AdminsTab()),
-          if (full) (const Tab(icon: Icon(Icons.groups), text: 'المسجّلون'), const MembersTab()),
-          if (cloud.isDeveloper) (const Tab(icon: Icon(Icons.insights), text: 'الاستخدام'), const UsageTab()),
-          if (cloud.isDeveloper) (const Tab(icon: Icon(Icons.history), text: 'السجل'), const LogTab()),
+          (const Tab(icon: Icon(Sf.edit_note), text: 'نشر ومسودات'), const _PublishTab()),
+          if (full) (const Tab(icon: Icon(Sf.campaign), text: 'الإعلان'), const AnnouncementTab()),
+          if (full) (const Tab(icon: Icon(Sf.category), text: 'الأبواب'), const ChaptersTab()),
+          if (full) (const Tab(icon: Icon(Sf.dashboard_customize), text: 'أدوات الشيخ'), const _ToolsTab()),
+          if (full) (const Tab(icon: Icon(Sf.person_pin), text: 'عن الشيخ'), const AboutTab()),
+          (const Tab(icon: Icon(Sf.flag), text: 'البلاغات'), const _ReportsTab()),
+          (const Tab(icon: Icon(Sf.search_off), text: 'بحث بلا نتيجة'), const MissesTab()),
+          if (cloud.canManageStaff) (const Tab(icon: Icon(Sf.group), text: 'المشرفون'), const _AdminsTab()),
+          if (full) (const Tab(icon: Icon(Sf.groups), text: 'المسجّلون'), const MembersTab()),
+          if (cloud.isDeveloper) (const Tab(icon: Icon(Sf.insights), text: 'الاستخدام'), const UsageTab()),
+          if (cloud.isDeveloper) (const Tab(icon: Icon(Sf.history), text: 'السجل'), const LogTab()),
         ];
         return DefaultTabController(
           key: ValueKey(tabs.length),
@@ -393,16 +406,16 @@ class _StatsTab extends StatelessWidget {
           crossAxisCount: 2,
           childAspectRatio: 1.25,
           children: [
-            tile(Icons.person_outline, 'قرّاء اليوم', s['readersToday'] ?? 0),
-            tile(Icons.groups_outlined, 'قرّاء آخر 7 أيام', s['readersWeek'] ?? 0),
-            tile(Icons.visibility, 'مجموع المشاهدات', s['views'] ?? 0),
-            tile(Icons.article, 'عدد الأجوبة في التطبيق', repo.fatwas.length),
-            tile(Icons.auto_stories, 'أجوبة قُرئت', s['answersViewed'] ?? 0),
-            tile(Icons.publish, 'أجوبة نُشرت من التطبيق', s['published'] ?? 0),
-            tile(Icons.thumb_up, 'أفادهم الجواب', s['helpful'] ?? 0),
-            tile(Icons.thumb_down, 'لم يُفدهم', s['notHelpful'] ?? 0),
-            tile(Icons.flag, 'البلاغات', s['reports'] ?? 0),
-            tile(Icons.share, 'مرات نشر التطبيق', s['shares'] ?? 0),
+            tile(Sf.person_outline, 'قرّاء اليوم', s['readersToday'] ?? 0),
+            tile(Sf.groups_outlined, 'قرّاء آخر 7 أيام', s['readersWeek'] ?? 0),
+            tile(Sf.visibility, 'مجموع المشاهدات', s['views'] ?? 0),
+            tile(Sf.article, 'عدد الأجوبة في التطبيق', repo.fatwas.length),
+            tile(Sf.auto_stories, 'أجوبة قُرئت', s['answersViewed'] ?? 0),
+            tile(Sf.publish, 'أجوبة نُشرت من التطبيق', s['published'] ?? 0),
+            tile(Sf.thumb_up, 'أفادهم الجواب', s['helpful'] ?? 0),
+            tile(Sf.thumb_down, 'لم يُفدهم', s['notHelpful'] ?? 0),
+            tile(Sf.flag, 'البلاغات', s['reports'] ?? 0),
+            tile(Sf.share, 'مرات نشر التطبيق', s['shares'] ?? 0),
           ],
             ),
             const _VotesLists(),
@@ -486,7 +499,7 @@ class _AskNameState extends State<_AskName> {
               disabledBackgroundColor: Colors.green,
               disabledForegroundColor: Colors.white,
             ),
-            icon: Icon(_dirty ? Icons.save : Icons.check_circle),
+            icon: Icon(_dirty ? Sf.save : Sf.check_circle),
             label: Text(_dirty ? 'حفظ' : 'محفوظ'),
             onPressed: _dirty ? _save : null,
           ),
@@ -540,8 +553,8 @@ class _VotesLists extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            section('أكثر الأجوبة نفعاً', Icons.thumb_up, best, true),
-            section('أجوبة قيل فيها «لم يفدني»', Icons.thumb_down, worst, false),
+            section('أكثر الأجوبة نفعاً', Sf.thumb_up, best, true),
+            section('أجوبة قيل فيها «لم يفدني»', Sf.thumb_down, worst, false),
             const SizedBox(height: 20),
           ],
         );
@@ -674,13 +687,13 @@ class _PublishTabState extends State<_PublishTab> {
         const SizedBox(height: 6),
         ListTile(
           contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.schedule, color: kGold),
+          leading: const Icon(Sf.schedule, color: kGold),
           title: Text(_publishAt == null ? 'وقت النشر: الآن' : 'يُنشر في ${_fmt(_publishAt!)}'),
           trailing: _publishAt == null
               ? TextButton(onPressed: _pickTime, child: const Text('جدولة'))
               : IconButton(
                   tooltip: 'إلغاء الجدولة',
-                  icon: const Icon(Icons.close),
+                  icon: const Icon(Sf.close),
                   onPressed: () => setState(() => _publishAt = null)),
           onTap: _pickTime,
         ),
@@ -690,7 +703,7 @@ class _PublishTabState extends State<_PublishTab> {
             Expanded(
               child: OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-                icon: const Icon(Icons.save_outlined),
+                icon: const Icon(Sf.save_outlined),
                 label: const Text('حفظ مسودة'),
                 onPressed: _busy ? null : _saveDraft,
               ),
@@ -701,7 +714,7 @@ class _PublishTabState extends State<_PublishTab> {
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
                 icon: _busy
                     ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.publish),
+                    : const Icon(Sf.publish),
                 label: Text(_publishAt == null ? 'نشر' : 'جدولة'),
                 onPressed: _busy ? null : _publish,
               ),
@@ -736,12 +749,12 @@ class _PublishTabState extends State<_PublishTab> {
                   Card(
                     margin: const EdgeInsets.symmetric(vertical: 4),
                     child: ListTile(
-                      leading: const Icon(Icons.drafts_outlined, color: kGold),
+                      leading: const Icon(Sf.drafts_outlined, color: kGold),
                       title: Text('${d.data()['title'] ?? ''}'.isEmpty ? '(بلا عنوان)' : '${d.data()['title']}',
                           maxLines: 2, overflow: TextOverflow.ellipsis),
                       subtitle: Text('${d.data()['by'] ?? ''}', textDirection: TextDirection.ltr),
                       trailing: IconButton(
-                        icon: const Icon(Icons.delete_outline),
+                        icon: const Icon(Sf.delete_outline),
                         onPressed: () => Cloud.instance.deleteDraft(d.id),
                       ),
                       onTap: () => setState(() {
@@ -762,7 +775,7 @@ class _PublishTabState extends State<_PublishTab> {
                     Card(
                       margin: const EdgeInsets.symmetric(vertical: 4),
                       child: ListTile(
-                        leading: const Icon(Icons.schedule, color: kGold),
+                        leading: const Icon(Sf.schedule, color: kGold),
                         title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
                         subtitle: Text('يُنشر في ${_fmt(at)}'),
                         trailing: Row(
@@ -770,7 +783,7 @@ class _PublishTabState extends State<_PublishTab> {
                           children: [
                             IconButton(
                               tooltip: 'انشره الآن',
-                              icon: const Icon(Icons.publish),
+                              icon: const Icon(Sf.publish),
                               onPressed: () async {
                                 final err = await Cloud.instance.publishNow(id);
                                 if (!context.mounted) return;
@@ -780,7 +793,7 @@ class _PublishTabState extends State<_PublishTab> {
                             ),
                             IconButton(
                               tooltip: 'إلغاء وحذف',
-                              icon: const Icon(Icons.delete_outline),
+                              icon: const Icon(Sf.delete_outline),
                               onPressed: () async {
                                 await Cloud.instance.cancelScheduled(id);
                                 if (mounted) setState(() {});
@@ -799,7 +812,7 @@ class _PublishTabState extends State<_PublishTab> {
                     Card(
                       margin: const EdgeInsets.symmetric(vertical: 4),
                       child: ListTile(
-                        leading: const Icon(Icons.delete_sweep_outlined, color: Colors.grey),
+                        leading: const Icon(Sf.delete_sweep_outlined, color: Colors.grey),
                         title: Text('${d.data()['title'] ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis),
                         subtitle: Text('حذفه: ${d.data()['deletedBy'] ?? ''}'),
                         trailing: Row(
@@ -807,7 +820,7 @@ class _PublishTabState extends State<_PublishTab> {
                           children: [
                             IconButton(
                               tooltip: 'استرجاع',
-                              icon: const Icon(Icons.restore),
+                              icon: const Icon(Sf.restore),
                               onPressed: () async {
                                 final err = await Cloud.instance.restoreAnswer(d.id);
                                 if (!context.mounted) return;
@@ -816,7 +829,7 @@ class _PublishTabState extends State<_PublishTab> {
                             ),
                             IconButton(
                               tooltip: 'حذف نهائي',
-                              icon: const Icon(Icons.delete_forever_outlined),
+                              icon: const Icon(Sf.delete_forever_outlined),
                               onPressed: () => Cloud.instance.deleteDraft(d.id),
                             ),
                           ],
@@ -844,7 +857,7 @@ class _ReportsTab extends StatelessWidget {
       builder: (context, snap) {
         if (!snap.hasData) return const Center(child: CircularProgressIndicator());
         final docs = snap.data!.docs;
-        if (docs.isEmpty) return const EmptyState(icon: Icons.flag_outlined, text: 'لا توجد بلاغات');
+        if (docs.isEmpty) return const EmptyState(icon: Sf.flag_outlined, text: 'لا توجد بلاغات');
         return ListView.builder(
           itemCount: docs.length,
           itemBuilder: (context, i) {
@@ -859,7 +872,7 @@ class _ReportsTab extends StatelessWidget {
                 onTap: f == null ? null : () => openFatwa(context, f),
                 trailing: IconButton(
                   tooltip: 'حذف البلاغ',
-                  icon: const Icon(Icons.delete_outline),
+                  icon: const Icon(Sf.delete_outline),
                   onPressed: () => Cloud.instance.deleteReport(docs[i].id),
                 ),
               ),
@@ -905,15 +918,15 @@ class _AdminsTabState extends State<_AdminsTab> {
         const SizedBox(height: 10),
         SegmentedButton<String>(
           segments: const [
-            ButtonSegment(value: 'editor', label: Text('محرّر'), icon: Icon(Icons.edit)),
-            ButtonSegment(value: 'admin', label: Text('مشرف كامل'), icon: Icon(Icons.admin_panel_settings)),
+            ButtonSegment(value: 'editor', label: Text('محرّر'), icon: Icon(Sf.edit)),
+            ButtonSegment(value: 'admin', label: Text('مشرف كامل'), icon: Icon(Sf.admin_panel_settings)),
           ],
           selected: {_role},
           onSelectionChanged: (s) => setState(() => _role = s.first),
         ),
         const SizedBox(height: 10),
         FilledButton.icon(
-          icon: const Icon(Icons.person_add),
+          icon: const Icon(Sf.person_add),
           label: const Text('إضافة'),
           onPressed: () async {
             final err = await cloud.addAdmin(_email.text, role: _role);
@@ -924,7 +937,7 @@ class _AdminsTabState extends State<_AdminsTab> {
         ),
         const SizedBox(height: 16),
         const ListTile(
-          leading: Icon(Icons.verified, color: kGold),
+          leading: Icon(Sf.verified, color: kGold),
           title: Text(Cloud.developerEmail, textDirection: TextDirection.ltr),
           subtitle: Text('المطوّر (دائماً)'),
         ),
@@ -937,8 +950,8 @@ class _AdminsTabState extends State<_AdminsTab> {
                 for (final d in docs)
                   ListTile(
                     leading: Icon((d.data()['role'] ?? 'admin') == 'admin'
-                        ? Icons.admin_panel_settings
-                        : Icons.edit),
+                        ? Sf.admin_panel_settings
+                        : Sf.edit),
                     title: Text(d.id, textDirection: TextDirection.ltr),
                     subtitle: Text(((d.data()['role'] ?? 'admin') == 'admin' ? 'مشرف كامل' : 'محرّر') +
                         (d.data()['owner'] == true ? ' · يدير المشرفين' : '') +
@@ -955,7 +968,7 @@ class _AdminsTabState extends State<_AdminsTab> {
                             tooltip: d.data()['owner'] == true
                                 ? 'يدير المشرفين (اضغط للسحب)'
                                 : 'اسمح له بإضافة المشرفين والمحرّرين',
-                            icon: Icon(Icons.manage_accounts,
+                            icon: Icon(Sf.manage_accounts,
                                 color: d.data()['owner'] == true ? kGold : Colors.grey),
                             onPressed: () async {
                               final err = await cloud.setOwner(d.id, d.data()['owner'] != true);
@@ -964,7 +977,7 @@ class _AdminsTabState extends State<_AdminsTab> {
                           ),
                         if (d.data()['owner'] != true || cloud.isDeveloper)
                           IconButton(
-                            icon: const Icon(Icons.remove_circle_outline, color: Colors.red),
+                            icon: const Icon(Sf.remove_circle_outline, color: Colors.red),
                             onPressed: () => cloud.removeAdmin(d.id),
                           ),
                       ],
@@ -990,13 +1003,13 @@ class AppOnlyScreen extends StatelessWidget {
         body: ListView(
           padding: const EdgeInsets.all(24),
           children: [
-            const Icon(Icons.android, size: 72, color: kGold),
+            const Icon(Sf.android, size: 72, color: kGold),
             const SizedBox(height: 14),
             const Text('هذه الميزة متوفرة في تطبيق أندرويد',
                 textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
             const SizedBox(height: 20),
             FilledButton.icon(
-              icon: const Icon(Icons.download),
+              icon: const Icon(Sf.download),
               label: const Text('تحميل التطبيق'),
               onPressed: () => openUrl(context, AppConfig.apkUrl),
             ),
@@ -1075,7 +1088,7 @@ class _UsageTabState extends State<UsageTab> {
                       style: TextStyle(color: Colors.grey, fontSize: 12.5, height: 1.6)),
                 ),
                 TextButton.icon(
-                  icon: const Icon(Icons.bolt),
+                  icon: const Icon(Sf.bolt),
                   label: const Text('الآن'),
                   onPressed: () => setState(() {
                     _sel = 0;
@@ -1085,10 +1098,10 @@ class _UsageTabState extends State<UsageTab> {
               ]),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.data_usage, color: kGold),
+                leading: const Icon(Sf.data_usage, color: kGold),
                 title: const Text('الاستهلاك في Firebase'),
                 subtitle: const Text('كم استُهلك اليوم من القراءات والكتابات المجانية'),
-                trailing: const Icon(Icons.open_in_new),
+                trailing: const Icon(Sf.open_in_new),
                 onTap: () => launchUrl(
                     Uri.parse('https://console.firebase.google.com/project/alemad-3970a/firestore/databases/-default-/usage'),
                     mode: LaunchMode.externalApplication),
@@ -1154,7 +1167,7 @@ class _UsageTabState extends State<UsageTab> {
               for (final e in ppl.take(300))
                 ListTile(
                   dense: true,
-                  leading: Icon(e.key.startsWith('g') ? Icons.person_outline : Icons.verified_user, color: kGold),
+                  leading: Icon(e.key.startsWith('g') ? Sf.person_outline : Sf.verified_user, color: kGold),
                   title: Text(e.key.startsWith('g') ? 'زائر ${e.key.substring(1)}' : 'رقم ${e.key}'),
                   trailing: Text(_dur(e.value), style: const TextStyle(fontWeight: FontWeight.bold)),
                 ),
@@ -1185,10 +1198,10 @@ class _ToolsTab extends StatelessWidget {
                 ),
               );
           return ListView(padding: const EdgeInsets.all(12), children: [
-            tile(Icons.sensors, 'درس مباشر (مجلس العلم)', 'شريط أحمر في الرئيسية ورابط البث والتعليقات', c.liveOn, const LiveControlScreen()),
-            tile(Icons.event_note, 'جدول الدروس', 'الدروس القادمة وتذكير قبلها', c.timetableOn, const LessonsScreen()),
-            tile(Icons.notifications_active_outlined, 'تذكيرات السنن', 'الكهف، الاثنين والخميس، البيض، عرفة، عاشوراء', c.sunanOn, const SunanScreen()),
-            tile(Icons.calculate_outlined, 'حاسبة الزكاة', 'اعتمدها لتظهر للناس', c.zakatOn, const ZakatScreen()),
+            tile(Sf.sensors, 'درس مباشر (مجلس العلم)', 'شريط أحمر في الرئيسية ورابط البث والتعليقات', c.liveOn, const LiveControlScreen()),
+            tile(Sf.event_note, 'جدول الدروس', 'الدروس القادمة وتذكير قبلها', c.timetableOn, const LessonsScreen()),
+            tile(Sf.notifications_active_outlined, 'تذكيرات السنن', 'الكهف، الاثنين والخميس، البيض، عرفة، عاشوراء', c.sunanOn, const SunanScreen()),
+            tile(Sf.calculate_outlined, 'حاسبة الزكاة', 'اعتمدها لتظهر للناس', c.zakatOn, const ZakatScreen()),
           ]);
         },
       );

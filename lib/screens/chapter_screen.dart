@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 
 import '../data/models.dart';
 import '../data/repository.dart';
@@ -7,6 +7,7 @@ import '../services/quiz.dart';
 import 'quiz_screens.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../ui/sf.dart';
 
 class ChapterScreen extends StatefulWidget {
   final Chapter chapter;
@@ -45,7 +46,7 @@ class _ChapterScreenState extends State<ChapterScreen> {
               final on = repo.follows(widget.chapter.id);
               return IconButton(
                 tooltip: on ? 'إلغاء متابعة الباب' : 'تابِع الباب: أُخبرك بكل جواب جديد فيه',
-                icon: Icon(on ? Icons.notifications_active : Icons.notifications_none, color: on ? kGold : null),
+                icon: Icon(on ? Sf.notifications_active : Sf.notifications_none, color: on ? kGold : null),
                 onPressed: () {
                   repo.toggleFollowChapter(widget.chapter.id);
                   ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -58,7 +59,7 @@ class _ChapterScreenState extends State<ChapterScreen> {
           ),
           PopupMenuButton<String>(
             tooltip: 'الترتيب',
-            icon: const Icon(Icons.sort),
+            icon: const Icon(Sf.sort),
             initialValue: _sort,
             onSelected: (v) => setState(() => _sort = v),
             itemBuilder: (_) => const [
@@ -103,7 +104,7 @@ class _ChapterScreenState extends State<ChapterScreen> {
                   padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
                   child: OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)),
-                    icon: const Icon(Icons.quiz_outlined),
+                    icon: const Icon(Sf.quiz_outlined),
                     label: Text('اختبر نفسك (${tests.length} أسئلة)'),
                     onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                         builder: (_) => SeriesTestScreen(chapter: widget.chapter.id, name: widget.chapter.name))),
@@ -120,7 +121,7 @@ class _ChapterScreenState extends State<ChapterScreen> {
                         Padding(
                           padding: const EdgeInsetsDirectional.only(end: 8),
                           child: ChoiceChip(
-                            avatar: name.isEmpty ? null : const Icon(Icons.subdirectory_arrow_left, size: 16),
+                            avatar: name.isEmpty ? null : const Icon(Sf.subdirectory_arrow_left, size: 16),
                             label: Text(name.isEmpty ? 'كل الباب' : name),
                             selected: _sub == name,
                             onSelected: (_) => setState(() => _sub = name),
@@ -183,7 +184,7 @@ class _ChapterScreenState extends State<ChapterScreen> {
               Expanded(
                 child: items.isEmpty
                     ? EmptyState(
-                        icon: _unreadOnly && all.isNotEmpty ? Icons.task_alt : Icons.hourglass_empty,
+                        icon: _unreadOnly && all.isNotEmpty ? Sf.task_alt : Sf.hourglass_empty,
                         text: _unreadOnly && all.isNotEmpty
                             ? 'قرأت كل ما في هذا الباب، بارك الله فيك.'
                             : 'لا توجد مواد في هذا الباب بعد،\nوستُضاف قريباً بإذن الله.')

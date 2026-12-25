@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 
 import '../services/challenge.dart';
 import '../services/cloud.dart';
@@ -9,6 +9,7 @@ import '../services/tour.dart';
 import '../theme.dart';
 import 'account_screens.dart';
 import 'challenge_screens.dart' show ChallengePlay;
+import '../ui/sf.dart';
 
 void _say(BuildContext context, String text, {bool ok = true}) {
   ScaffoldMessenger.of(context)
@@ -76,10 +77,10 @@ class _TourHomeCardState extends State<TourHomeCard> {
             kids.add(Card(
               color: Colors.orange.withValues(alpha: .15),
               child: ListTile(
-                leading: const Icon(Icons.edit_calendar, color: Colors.orange),
+                leading: const Icon(Sf.edit_calendar, color: Colors.orange),
                 title: const Text('أضف أسئلة بطولة الجمعة', style: TextStyle(fontWeight: FontWeight.bold)),
                 subtitle: Text('${Tour.arabicDate(Tour.keyOf(Tour.nextStart()))} — لم تُضف أسئلتها بعد'),
-                trailing: const Icon(Icons.chevron_left),
+                trailing: const Icon(Sf.chevron_left),
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(
                     builder: (_) => TourQuestionsScreen(dayKey: Tour.keyOf(Tour.nextStart())))),
               ),
@@ -89,9 +90,9 @@ class _TourHomeCardState extends State<TourHomeCard> {
             kids.add(Card(
               color: kGold.withValues(alpha: .18),
               child: ListTile(
-                leading: const Icon(Icons.card_giftcard, color: kGold),
+                leading: const Icon(Sf.card_giftcard, color: kGold),
                 title: Text(t.prizeNote!),
-                trailing: IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => t.prizeNote = null)),
+                trailing: IconButton(icon: const Icon(Sf.close), onPressed: () => setState(() => t.prizeNote = null)),
               ),
             ));
           }
@@ -111,7 +112,7 @@ class _TourHomeCardState extends State<TourHomeCard> {
                     gradient: LinearGradient(colors: [Color(0xFF0B3D2E), Color(0xFF14532D)]),
                   ),
                   child: Row(children: [
-                    const Icon(Icons.emoji_events, color: kGold, size: 42),
+                    const Icon(Sf.emoji_events, color: kGold, size: 42),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -268,7 +269,7 @@ class _TourScreenState extends State<TourScreen> {
     } else if (_cancelled) {
       body = [
         const SizedBox(height: 30),
-        const Icon(Icons.event_busy, size: 64, color: Colors.orange),
+        const Icon(Sf.event_busy, size: 64, color: Colors.orange),
         const Text('أُلغيت البطولة لقلّة المشاركين', textAlign: TextAlign.center,
             style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold, fontSize: 20)),
         const Text('موعدنا الجمعة القادمة إن شاء الله.', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey)),
@@ -276,7 +277,7 @@ class _TourScreenState extends State<TourScreen> {
     } else if (_in && _played) {
       body = [
         const SizedBox(height: 40),
-        const Icon(Icons.hourglass_top, size: 54, color: kGold),
+        const Icon(Sf.hourglass_top, size: 54, color: kGold),
         const Text('أنهيتَ أسئلتك، انتظر حتى ينتهي الآخرون', textAlign: TextAlign.center,
             style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold, fontSize: 19)),
         if (tour.joinedRt)
@@ -297,7 +298,7 @@ class _TourScreenState extends State<TourScreen> {
       appBar: AppBar(title: const Text('بطولة الجمعة'), actions: [
         IconButton(
           tooltip: 'سجلّ البطولات',
-          icon: const Icon(Icons.history),
+          icon: const Icon(Sf.history),
           onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TourRecordScreen())),
         ),
       ]),
@@ -314,7 +315,7 @@ class _TourScreenState extends State<TourScreen> {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(children: [
-            const Icon(Icons.emoji_events, color: kGold, size: 52),
+            const Icon(Sf.emoji_events, color: kGold, size: 52),
             Text(Tour.arabicDate(key), style: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold, fontSize: 18)),
             Text('الساعة 9 مساءً بتوقيت مكة · ${_localTime(start)} بتوقيتك', style: const TextStyle(color: Colors.grey)),
             const SizedBox(height: 10),
@@ -331,7 +332,7 @@ class _TourScreenState extends State<TourScreen> {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(color: _green.withValues(alpha: .12), borderRadius: BorderRadius.circular(14)),
           child: Column(children: [
-            const Icon(Icons.check_circle, color: _green, size: 34),
+            const Icon(Sf.check_circle, color: _green, size: 34),
             const Text('أنت في البطولة', style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold, fontSize: 20, color: _green)),
             Text(
                 tour.joinedRt
@@ -349,7 +350,7 @@ class _TourScreenState extends State<TourScreen> {
       else if (!signed)
         FilledButton.icon(
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-          icon: const Icon(Icons.login),
+          icon: const Icon(Sf.login),
           label: const Text('سجّل الدخول لتشارك'),
           onPressed: () async {
             await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountScreen()));
@@ -361,7 +362,7 @@ class _TourScreenState extends State<TourScreen> {
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
           icon: _busy
               ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-              : const Icon(Icons.bolt),
+              : const Icon(Sf.bolt),
           label: Text(isOpen ? 'ادخل البطولة' : 'يُفتح الدخول قبل البطولة بعشر دقائق'),
           onPressed: !isOpen || _busy ? null : _join,
         ),
@@ -382,7 +383,7 @@ class _TourScreenState extends State<TourScreen> {
         color: _green,
         margin: EdgeInsets.zero,
         child: ListTile(
-          leading: const Icon(Icons.emoji_events, color: kGold, size: 36),
+          leading: const Icon(Sf.emoji_events, color: kGold, size: 36),
           title: Text(r.isEmpty || r.first.score <= 0 ? 'انتهت البطولة' : 'بطل الجمعة: ${r.first.name}',
               style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18)),
           subtitle: Text(mineAt >= 0 ? 'ترتيبك: ${mineAt + 1} من ${r.length}' : 'انتهت البطولة',
@@ -473,7 +474,7 @@ class _Day extends StatelessWidget {
     final q = (h['q'] as num?)?.toInt() ?? 0;
     return Card(
       child: ExpansionTile(
-        leading: const Icon(Icons.emoji_events, color: kGold),
+        leading: const Icon(Sf.emoji_events, color: kGold),
         title: Text(Tour.arabicDate('${h['d']}')),
         subtitle: Text(top.isEmpty || ((top.first['s'] as num?) ?? 0) <= 0
             ? (n < 2 ? 'أُلغيت لقلّة المشاركين' : 'بلا فائز')
@@ -542,13 +543,13 @@ class _TourAdminScreenState extends State<TourAdminScreen> {
                   for (final d in Tour.coming(5))
                     Card(
                       child: ListTile(
-                        leading: Icon(Icons.event,
+                        leading: Icon(Sf.event,
                             color: (snap.data![Tour.keyOf(d)] ?? 0) > 0 ? _green : Colors.orange),
                         title: Text(Tour.arabicDate(Tour.keyOf(d))),
                         subtitle: Text((snap.data![Tour.keyOf(d)] ?? 0) > 0
                             ? '${snap.data![Tour.keyOf(d)]} سؤالاً جاهزة'
                             : 'لم تُضف أسئلتها بعد'),
-                        trailing: const Icon(Icons.chevron_left),
+                        trailing: const Icon(Sf.chevron_left),
                         onTap: () async {
                           await Navigator.of(context).push(
                               MaterialPageRoute(builder: (_) => TourQuestionsScreen(dayKey: Tour.keyOf(d))));
@@ -561,9 +562,9 @@ class _TourAdminScreenState extends State<TourAdminScreen> {
             ),
             const Divider(),
             ListTile(
-              leading: const Icon(Icons.history),
+              leading: const Icon(Sf.history),
               title: const Text('سجلّ البطولات وأبطال السنة'),
-              trailing: const Icon(Icons.chevron_left),
+              trailing: const Icon(Sf.chevron_left),
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TourRecordScreen())),
             ),
           ]),
@@ -729,11 +730,11 @@ class _TourQuestionsScreenState extends State<TourQuestionsScreen> {
         },
         child: Scaffold(
           appBar: AppBar(title: Text(Tour.arabicDate(widget.dayKey)), actions: [
-            IconButton(tooltip: 'لصق أسئلة كثيرة', icon: const Icon(Icons.content_paste), onPressed: _paste),
+            IconButton(tooltip: 'لصق أسئلة كثيرة', icon: const Icon(Sf.content_paste), onPressed: _paste),
           ]),
           floatingActionButton: FloatingActionButton.extended(
             onPressed: () => _edit(),
-            icon: const Icon(Icons.add),
+            icon: const Icon(Sf.add),
             label: const Text('سؤال'),
           ),
           body: _loading
@@ -756,7 +757,7 @@ class _TourQuestionsScreenState extends State<TourQuestionsScreen> {
                             style: const TextStyle(color: _green)),
                         onTap: () => _edit(i),
                         trailing: IconButton(
-                          icon: const Icon(Icons.delete_outline),
+                          icon: const Icon(Sf.delete_outline),
                           onPressed: () => setState(() {
                             _qs.removeAt(i);
                             _dirty = true;

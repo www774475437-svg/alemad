@@ -1,9 +1,7 @@
-import 'dart:math' as math;
-import 'dart:ui' as ui;
-
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/material.dart' hide Icon;
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/safe_prefs.dart';
 
@@ -19,6 +17,9 @@ import 'sections.dart';
 import 'extra_screens.dart';
 import 'home_tab.dart';
 import 'more_tab.dart';
+import '../ui/nav.dart';
+import '../ui/sf.dart';
+import 'quran_tab.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -27,47 +28,42 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
+class _HomeShellState extends State<HomeShell> {
   String _tab = 'home';
-  String _from = 'home';
   final Set<String> _opened = {'home'};
   bool _collapsed = false;
 
-  /// While a finger slides along the bar: the place under it (the lens follows the finger).
-  int? _drag;
-  double _dx = 0;
-  int _lastScroll = 0;
-  late final AnimationController _slide =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 520), value: 1);
-
   void _goTo(String id) {
-    HapticFeedback.selectionClick();
     if (_collapsed) setState(() => _collapsed = false);
-    if (id == _tab) return;
-    setState(() {
-      _from = _tab;
-      _tab = id;
-    });
-    _slide.forward(from: 0);
+    if (id == _tab) {
+      // a second press on the open place takes it back to its top
+      final c = _tops[id];
+      if (c != null && c.hasClients) {
+        c.animateTo(0, duration: const Duration(milliseconds: 480), curve: Curves.easeOutCubic);
+      }
+      return;
+    }
+    setState(() => _tab = id);
   }
+
+  final Map<String, ScrollController> _tops = {for (final id in ['home', 'lessons', 'quran', 'library', 'more']) id: ScrollController()};
+
+  void _search() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EverythingSearchScreen()));
 
   @override
   void dispose() {
-    _slide.dispose();
+    for (final c in _tops.values) {
+      c.dispose();
+    }
     super.dispose();
   }
 
-  /// Reading down a page shrinks the bar to one circle; a quick flick up
-  /// brings it back (as in «منتقيات الشعر»).
-  bool _onScroll(ScrollNotification n) {
-    if (n.metrics.axis != Axis.vertical || n.depth != 0 || n is! ScrollUpdateNotification) return false;
-    final d = n.scrollDelta ?? 0;
-    final now = DateTime.now().microsecondsSinceEpoch;
-    final dt = (now - _lastScroll) / 1000.0;
-    _lastScroll = now;
-    if (d > 1.5 && !_collapsed && n.metrics.pixels > 60) {
+  /// Going down a page folds the bar into one circle; going up opens it again.
+  bool _onScroll(UserScrollNotification n) {
+    if (n.metrics.axis != Axis.vertical) return false;
+    if (n.direction == ScrollDirection.reverse && !_collapsed && n.metrics.pixels > 40) {
       setState(() => _collapsed = true);
-    } else if (_collapsed && (n.metrics.pixels < 10 || (d < 0 && dt > 0 && dt < 80 && d / dt < -1.6))) {
+    } else if (n.direction == ScrollDirection.forward && _collapsed) {
       setState(() => _collapsed = false);
     }
     return false;
@@ -124,188 +120,92 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
         }
         final staff = cloud.ready && cloud.isAdmin;
         // «الإدارة» exists only for the developer, the sheikh, admins and editors.
-        final ids = ['home', 'lessons', 'mutun', 'audio', 'library', if (staff) 'admin', 'more'];
+        final ids = ['home', 'lessons', 'quran', 'library', if (staff) 'admin', 'more'];
         var index = ids.indexOf(_tab);
         if (index < 0) index = 0;
         _opened.add(ids[index]);
         Widget page(String id) {
           // Each page is built the first time it is opened, to start fast.
           if (!_opened.contains(id)) return const SizedBox.shrink();
-          switch (id) {
-            case 'home':
-              return HomeTab(
-                // Search opens as a full page over home, with a back arrow.
-                onOpenSearch: () =>
-                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EverythingSearchScreen())),
-                onOpenMore: () => _goTo('more'),
-              );
-            case 'lessons':
-              return const LessonsTab();
-            case 'mutun':
-              return const MutunTab();
-            case 'audio':
-              return const SiteAudioTab();
-            case 'library':
-              return const LibraryTab();
-            case 'admin':
-              return const AdminScreen();
-            default:
-              return const MoreTab();
-          }
+          return switch (id) {
+            'home' => HomeTab(controller: _tops[id]!, onOpenSearch: _search, onOpen: _goTo),
+            'lessons' => LessonsTab(controller: _tops[id]!),
+            'quran' => QuranTab(controller: _tops[id]!),
+            'library' => LibraryTab(controller: _tops[id]!),
+            'admin' => const AdminScreen(),
+            _ => MoreTab(controller: _tops[id]!),
+          };
         }
 
-        (IconData, IconData, String, int) dest(String id) {
-          switch (id) {
-            case 'home':
-              return (Icons.home_outlined, Icons.home_rounded, 'الرئيسية', 0);
-            case 'lessons':
-              return (Icons.school_outlined, Icons.school_rounded, 'الدروس', 0);
-            case 'mutun':
-              return (Icons.auto_stories_outlined, Icons.auto_stories_rounded, 'المتون', 0);
-            case 'audio':
-              return (Icons.headphones_outlined, Icons.headphones_rounded, 'الصوتيات', 0);
-            case 'library':
-              return (Icons.local_library_outlined, Icons.local_library_rounded, 'المكتبة', 0);
-            case 'admin':
-              return (Icons.admin_panel_settings_outlined, Icons.admin_panel_settings, 'الإدارة', cloud.newQuestions);
-            default:
-              return (Icons.grid_view_outlined, Icons.grid_view_rounded, 'المزيد', cloud.unseenReplies);
-          }
-        }
+        (IconData, String, int) dest(String id) => switch (id) {
+              'home' => (CupertinoIcons.house_fill, 'الرئيسية', 0),
+              'lessons' => (CupertinoIcons.mic_fill, 'الدروس', 0),
+              'quran' => (CupertinoIcons.book_fill, 'المصحف', 0),
+              'library' => (CupertinoIcons.bookmark_fill, 'المكتبة', 0),
+              'admin' => (CupertinoIcons.slider_horizontal_3, 'الإدارة', cloud.newQuestions),
+              _ => (CupertinoIcons.square_grid_2x2_fill, 'المزيد', cloud.unseenReplies),
+            };
 
         final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
-        final bottom = MediaQuery.paddingOf(context).bottom;
-        const barH = 66.0;
-        final from = ids.indexOf(_from) < 0 ? index : ids.indexOf(_from);
+        final body = Column(children: [
+          Expanded(
+            child: IndexedStack(
+              index: index,
+              children: [
+                for (final id in ids)
+                  KeyedSubtree(key: ValueKey(id), child: TickerMode(enabled: id == ids[index], child: page(id))),
+              ],
+            ),
+          ),
+          const _OfflineBar(),
+        ]);
         // Laptop and wide screens: the sections stand in a side column.
         if (MediaQuery.sizeOf(context).width >= 900) {
           return Scaffold(
             body: Row(children: [
-              _SideNav(
-                items: [for (final id in ids) dest(id)],
-                index: index,
-                onTap: (i) => _goTo(ids[i]),
-                onSearch: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EverythingSearchScreen())),
-              ),
-              Expanded(
-                child: Column(children: [
-                  Expanded(
-                    child: IndexedStack(
-                      index: index,
-                      children: [for (final id in ids) KeyedSubtree(key: ValueKey(id), child: page(id))],
-                    ),
-                  ),
-                  const _OfflineBar(),
-                ]),
-              ),
+              _SideNav(items: [for (final id in ids) dest(id)], index: index, onTap: (i) => _goTo(ids[i]), onSearch: _search),
+              Expanded(child: body),
             ]),
           );
         }
         return Scaffold(
+          resizeToAvoidBottomInset: ids[index] == 'admin',
           body: Stack(children: [
             Positioned.fill(
-              child: NotificationListener<ScrollNotification>(
+              child: NotificationListener<UserScrollNotification>(
                 onNotification: _onScroll,
-                child: AnimatedPadding(
-                  duration: const Duration(milliseconds: 260),
-                  curve: Curves.easeOut,
-                  // pages end above the bar, so it never covers their last lines
-                  // The home page runs under the crystal bar (it ends with room for it).
-                  padding: EdgeInsets.only(bottom: keyboard || ids[index] == 'home' ? 0 : barH + 14 + bottom),
-                  child: Column(children: [
-                    Expanded(
-                      child: IndexedStack(
-                        index: index,
-                        children: [for (final id in ids) KeyedSubtree(key: ValueKey(id), child: page(id))],
-                      ),
-                    ),
-                    const _OfflineBar(),
-                  ]),
-                ),
+                child: ids[index] == 'admin'
+                    ? Padding(padding: EdgeInsets.only(bottom: keyboard ? 0 : 76 + MediaQuery.paddingOf(context).bottom), child: body)
+                    : body,
               ),
             ),
+            // what scrolls under the clock and the battery fades there, so they stay clear to read
             Positioned(
-              left: 12,
-              right: 12,
-              bottom: 10 + bottom,
-              height: barH,
+              top: 0,
+              left: 0,
+              right: 0,
+              height: MediaQuery.paddingOf(context).top,
+              child: IgnorePointer(child: ColoredBox(color: Pal.bg(context).withValues(alpha: .90))),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
               child: AnimatedSlide(
                 duration: const Duration(milliseconds: 280),
                 curve: Curves.easeOutCubic,
                 offset: keyboard ? const Offset(0, 2) : Offset.zero,
-                child: IgnorePointer(
-                  ignoring: keyboard,
-                  child: LayoutBuilder(builder: (context, box) {
-                    final full = box.maxWidth - barH - 10;
-                    return Stack(children: [
-                      // The round search button keeps its place.
-                      PositionedDirectional(
-                        end: 0,
-                        child: PressPulse(
-                          depth: .88,
-                          child: _Glass(
-                          width: barH,
-                          height: barH,
-                          child: InkWell(
-                            customBorder: const CircleBorder(),
-                            onTap: () {
-                              HapticFeedback.selectionClick();
-                              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EverythingSearchScreen()));
-                            },
-                            child: Center(child: Icon(Icons.search_rounded, size: 30, color: Pal.ink(context))),
-                          ),
-                        ),
-                        ),
-                      ),
-                      // The bar: full, or shrunk to one circle while reading down a page.
-                      PositionedDirectional(
-                        start: 0,
-                        child: TweenAnimationBuilder<double>(
-                          tween: Tween(end: _collapsed ? 0.0 : 1.0),
-                          duration: const Duration(milliseconds: 460),
-                          curve: Curves.easeOutBack,
-                          builder: (context, t, _) {
-                            final w = barH + (full - barH) * t;
-                            final open = t.clamp(0.0, 1.0);
-                            final cur = dest(ids[index]);
-                            return _Glass(
-                              width: w < barH ? barH : w,
-                              height: barH,
-                              child: Stack(children: [
-                                if (open > 0.02)
-                                  Opacity(
-                                    opacity: Curves.easeIn.transform(open),
-                                    child: OverflowBox(
-                                      alignment: AlignmentDirectional.centerStart,
-                                      minWidth: full,
-                                      maxWidth: full,
-                                      child: AnimatedBuilder(
-                                        animation: _slide,
-                                        builder: (context, _) => _items(context, full, barH, ids, index, from, dest),
-                                      ),
-                                    ),
-                                  ),
-                                if (open < 0.98)
-                                  Opacity(
-                                    opacity: 1 - open,
-                                    child: GestureDetector(
-                                      behavior: HitTestBehavior.opaque,
-                                      onTap: () => _goTo(_tab),
-                                      child: Center(
-                                        child: Transform.scale(
-                                          scale: 1.15 - 0.15 * open,
-                                          child: Icon(cur.$2, color: Pal.accent(context), size: 28),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                              ]),
-                            );
-                          },
-                        ),
-                      ),
-                    ]);
-                  }),
+                child: SafeArea(
+                  top: false,
+                  minimum: const EdgeInsets.only(bottom: 6),
+                  child: NavBar(
+                    items: [for (final id in ids) dest(id)],
+                    selected: index,
+                    collapsed: _collapsed,
+                    onTap: (i) => _goTo(ids[i]),
+                    onSearch: _search,
+                    onExpand: () => setState(() => _collapsed = false),
+                  ),
                 ),
               ),
             ),
@@ -313,248 +213,6 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
         );
       },
     );
-  }
-
-  /// The tabs with the lens: it slides to the chosen place, and while a finger slides along the
-  /// bar it becomes a drop of glass that follows the finger (as in «تبيان القرآن»).
-  Widget _items(BuildContext context, double full, double barH, List<String> ids, int index, int from,
-      (IconData, IconData, String, int) Function(String) dest) {
-    const pad = 5.0;
-    final inner = full - pad * 2;
-    final item = inner / ids.length;
-    final t = _slide.value;
-    final pos = from + (index - from) * Curves.easeOutBack.transform(t);
-    final stretch = math.sin(math.pi * t) * item * 0.38 * (index - from).abs().clamp(0, 1);
-    final squash = 1 - math.sin(math.pi * t) * 0.14;
-    final pillH = barH - pad * 2;
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    final dark = Pal.dark(context);
-    final live = _drag != null;
-    double along(double x) => (rtl ? inner - (x - pad) : x - pad).clamp(0.0, inner);
-    int at(double x) => (along(x) / item).floor().clamp(0, ids.length - 1);
-    final lw = item + 14;
-    final dropStart = (_dx - lw / 2).clamp(-4.0, inner - lw + 4.0) + pad;
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onHorizontalDragStart: (d) => setState(() {
-        _dx = along(d.localPosition.dx);
-        _drag = at(d.localPosition.dx);
-      }),
-      onHorizontalDragUpdate: (d) {
-        final i = at(d.localPosition.dx);
-        if (i != _drag) HapticFeedback.selectionClick();
-        setState(() {
-          _dx = along(d.localPosition.dx);
-          _drag = i;
-        });
-      },
-      onHorizontalDragCancel: () => setState(() => _drag = null),
-      onHorizontalDragEnd: (_) {
-        final i = _drag;
-        setState(() => _drag = null);
-        if (i != null) _goTo(ids[i]);
-      },
-      child: Stack(children: [
-        // At rest: a quiet grey pill under the open place.
-        PositionedDirectional(
-          start: pad + pos * item - stretch / 2,
-          top: pad + (pillH * (1 - squash)) / 2,
-          width: item + stretch,
-          height: pillH * squash,
-          child: AnimatedOpacity(
-            duration: const Duration(milliseconds: 160),
-            opacity: live ? 0 : 1,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: (dark ? Colors.white : Colors.black).withValues(alpha: dark ? 0.12 : 0.065),
-                borderRadius: BorderRadius.circular(32),
-              ),
-            ),
-          ),
-        ),
-        // Under a sliding finger: the drop of glass.
-        AnimatedPositionedDirectional(
-          duration: const Duration(milliseconds: 70),
-          start: live ? dropStart : pad + index * item - 7,
-          top: 2,
-          bottom: 2,
-          width: lw,
-          child: IgnorePointer(
-            child: TweenAnimationBuilder<double>(
-              tween: Tween<double>(end: live ? 1 : 0),
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOut,
-              builder: (_, v, __) => CustomPaint(painter: _DropPainter(v, dark)),
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.all(pad),
-          child: Row(children: [
-            for (var i = 0; i < ids.length; i++)
-              Expanded(
-                child: AnimatedScale(
-                  scale: live && _drag == i ? 1.14 : 1,
-                  duration: const Duration(milliseconds: 180),
-                  curve: Curves.easeOut,
-                  child: _NavItem(
-                    item: dest(ids[i]),
-                    selected: live ? _drag == i : i == index,
-                    small: ids.length > 6,
-                    onTap: () => _goTo(ids[i]),
-                  ),
-                ),
-              ),
-          ]),
-        ),
-      ]),
-    );
-  }
-}
-
-/// The drop of glass under the finger: clear in the middle, bright at the top, a thin sheen of
-/// colour round its edge, and a soft shadow under it. [t] is 0 when asleep (nothing drawn).
-class _DropPainter extends CustomPainter {
-  final double t;
-  final bool dark;
-  const _DropPainter(this.t, this.dark);
-
-  @override
-  void paint(Canvas canvas, Size s) {
-    if (t <= 0) return;
-    final rr = RRect.fromRectAndRadius(Offset.zero & s, Radius.circular(s.height / 2));
-    canvas.drawRRect(
-        rr.shift(const Offset(0, 4)),
-        Paint()
-          ..color = Colors.black.withValues(alpha: (dark ? 0.40 : 0.16) * t)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9));
-    canvas.drawRRect(
-        rr,
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: dark
-                ? [Colors.white.withValues(alpha: 0.30 * t), Colors.white.withValues(alpha: 0.12 * t)]
-                : [Colors.white.withValues(alpha: 0.98 * t), Colors.white.withValues(alpha: 0.72 * t)],
-          ).createShader(Offset.zero & s));
-    canvas.drawRRect(
-        rr.deflate(0.9),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.8
-          ..shader = SweepGradient(colors: [
-            Colors.white.withValues(alpha: t),
-            const Color(0xFF8FD0FF).withValues(alpha: 0.85 * t),
-            Colors.white.withValues(alpha: t),
-            const Color(0xFFFFB7DA).withValues(alpha: 0.75 * t),
-            Colors.white.withValues(alpha: t),
-            const Color(0xFFFFE19A).withValues(alpha: 0.85 * t),
-            Colors.white.withValues(alpha: t),
-          ]).createShader(Offset.zero & s));
-    final hi = RRect.fromRectAndRadius(
-        Rect.fromLTWH(s.width * 0.2, 3, s.width * 0.6, s.height * 0.22), Radius.circular(s.height * 0.11));
-    canvas.drawRRect(
-        hi,
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Colors.white.withValues(alpha: (dark ? 0.30 : 0.9) * t), Colors.white.withValues(alpha: 0)],
-          ).createShader(hi.outerRect));
-  }
-
-  @override
-  bool shouldRepaint(_DropPainter o) => o.t != t || o.dark != dark;
-}
-
-/// Frosted-glass capsule (the bar and the search circle).
-class _Glass extends StatelessWidget {
-  final double width, height;
-  final Widget child;
-  const _Glass({required this.width, required this.height, required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = Pal.dark(context);
-    final r = BorderRadius.circular(height / 2 + 4);
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        borderRadius: r,
-        boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.35 : 0.10), blurRadius: 22, offset: const Offset(0, 8)),
-          BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.2 : 0.04), blurRadius: 3, offset: const Offset(0, 1)),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: r,
-        child: BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: 26, sigmaY: 26),
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: r,
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: dark
-                    ? [Colors.white.withValues(alpha: 0.16 * 0.8), Colors.white.withValues(alpha: 0.07 * 0.8)]
-                    : [Colors.white.withValues(alpha: 0.82 * 0.8), Colors.white.withValues(alpha: 0.62 * 0.8)],
-              ),
-              border: Border.all(color: Colors.white.withValues(alpha: dark ? 0.18 : 0.9), width: 1.2),
-            ),
-            child: Material(type: MaterialType.transparency, child: child),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _NavItem extends StatelessWidget {
-  final (IconData, IconData, String, int) item;
-  final bool selected, small;
-  final VoidCallback onTap;
-  const _NavItem({required this.item, required this.selected, required this.small, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final color = selected ? Pal.accent(context) : Pal.ink(context).withValues(alpha: .86);
-    Widget icon = AnimatedScale(
-      scale: selected ? 1.16 : 1,
-      duration: const Duration(milliseconds: 420),
-      curve: Curves.easeOutBack,
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 220),
-        child: Icon(selected ? item.$2 : item.$1, key: ValueKey(selected), color: color, size: small ? 23 : 25),
-      ),
-    );
-    if (item.$4 > 0) icon = Badge(label: Text('${item.$4}'), child: icon);
-    return PressPulse(
-      depth: .86,
-      child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        icon,
-        const SizedBox(height: 2),
-        // The whole name, made smaller when it is long («المشايخ الثقات»).
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: AnimatedDefaultTextStyle(
-            duration: const Duration(milliseconds: 220),
-            style: TextStyle(
-                fontFamily: kUiFont,
-                fontSize: small ? 10 : 11.5,
-                height: 1.1,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w700,
-                color: color),
-            child: Text(item.$3, maxLines: 1, softWrap: false, textScaler: TextScaler.noScaling),
-          ),
-        ),
-      ]),
-    ));
   }
 }
 
@@ -587,13 +245,13 @@ class _OfflineBarState extends State<_OfflineBar> {
                     child: const Padding(
                       padding: EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                       child: Row(children: [
-                        Icon(Icons.wifi_off_rounded, color: Colors.white, size: 18),
+                        Icon(Sf.wifi_off_rounded, color: Colors.white, size: 18),
                         SizedBox(width: 8),
                         Expanded(
-                          child: Text('أنت بلا إنترنت — تقرأ المحفوظ في جهازك',
+                          child: Text('أنت بلا إنترنت، تقرأ المحفوظ في جهازك',
                               style: TextStyle(color: Colors.white, fontSize: 13)),
                         ),
-                        Icon(Icons.refresh, color: Colors.white70, size: 18),
+                        Icon(Sf.refresh, color: Colors.white70, size: 18),
                       ]),
                     ),
                   ),
@@ -605,7 +263,7 @@ class _OfflineBarState extends State<_OfflineBar> {
 
 /// The side column of sections on wide screens.
 class _SideNav extends StatelessWidget {
-  final List<(IconData, IconData, String, int)> items;
+  final List<(IconData, String, int)> items;
   final int index;
   final ValueChanged<int> onTap;
   final VoidCallback onSearch;
@@ -642,7 +300,7 @@ class _SideNav extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   child: Row(children: [
-                    Icon(Icons.search_rounded, color: Pal.muted(context)),
+                    Icon(Sf.search_rounded, color: Pal.muted(context)),
                     const SizedBox(width: 8),
                     Text('بحث', style: TextStyle(color: Pal.muted(context), fontSize: 15)),
                   ]),
@@ -662,18 +320,18 @@ class _SideNav extends StatelessWidget {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
                       child: Row(children: [
-                        Icon(i == index ? items[i].$2 : items[i].$1,
+                        Icon(items[i].$1,
                             color: i == index ? accent : Pal.ink(context).withValues(alpha: .78), size: 25),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: Text(items[i].$3,
+                          child: Text(items[i].$2,
                               style: TextStyle(
                                   fontFamily: kUiFont,
                                   fontSize: 16,
                                   fontWeight: i == index ? FontWeight.bold : FontWeight.w600,
                                   color: i == index ? accent : Pal.ink(context))),
                         ),
-                        if (items[i].$4 > 0) Badge(label: Text('${items[i].$4}')),
+                        if (items[i].$3 > 0) Badge(label: Text('${items[i].$3}')),
                       ]),
                     ),
                   ),

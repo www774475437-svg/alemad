@@ -1,12 +1,13 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 import 'package:http/http.dart' as http;
 
 import '../config.dart';
 import '../data/repository.dart' show normalizeArabic;
 import '../services/audio_center.dart';
 import '../theme.dart';
+import '../ui/sf.dart';
 
 /// The text of a recording of the sheikh's site, written out by machine and
 /// kept in the `tr` branch. Each passage carries its second: a tap on it
@@ -120,7 +121,7 @@ class _TranscriptScreenState extends State<TranscriptScreen> {
           TextField(
             decoration: const InputDecoration(
               hintText: 'ابحث داخل هذا التسجيل',
-              prefixIcon: Icon(Icons.search),
+              prefixIcon: Icon(Sf.search),
               isDense: true,
               border: OutlineInputBorder(),
             ),
@@ -165,7 +166,7 @@ class _TranscriptScreenState extends State<TranscriptScreen> {
                             ),
                             const SizedBox(width: 10),
                             Expanded(
-                              child: Text(r.$2, style: const TextStyle(fontSize: 17, height: 1.9)),
+                              child: Text(r.$2, style: const TextStyle(fontFamily: 'Amiri', fontSize: 19, height: 1.85)),
                             ),
                           ]),
                         ),

@@ -1,7 +1,8 @@
 import 'dart:async';
+import 'dart:ui' show PointerDeviceKind;
 import 'widgets/common.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'services/safe_prefs.dart';
@@ -34,9 +35,16 @@ import 'screens/adhkar_screen.dart';
 import 'screens/quiz_screens.dart' show QuizHomeScreen;
 import 'screens/profile_screen.dart' show DashboardScreen;
 import 'widgets/common.dart' show openFatwa, openUrl;
+import 'screens/account_screens.dart' show AdminScreen;
+import 'screens/ask_screen.dart' show AskScreen;
+import 'screens/quran_screen.dart' show QuranScreen;
+import 'screens/tools_screens.dart' show LiveRoomScreen;
+import 'services/push.dart';
+import 'ui/sf.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await SymAtlas.load();
   await AudioCenter.init();
   playerNavKey = appNavKey;
   final prefs = await SharedPreferences.getInstance();
@@ -58,7 +66,11 @@ Future<void> main() async {
     }
   };
   runApp(const AlemadApp());
-  Cloud.instance.init();
+  Cloud.instance.init().then((_) {
+    Push.I.onOpen = _openFromPush;
+    // a little after the first page, so the phone's question does not cover it
+    Future.delayed(const Duration(seconds: 5), Push.I.start);
+  });
   // Daily site data first, then the channel itself (new posts within minutes).
   loadFreshPosts().whenComplete(() => LiveFeed.refresh());
   Timer.periodic(const Duration(minutes: 10), (_) => LiveFeed.refresh());
@@ -85,6 +97,7 @@ Future<void> main() async {
     await Profiles.instance.load(); // pages of the people one follows; «new follower» notice
     await Prayer.instance.load();
     await Prayer.instance.pushWidget();
+    await Prayer.instance.scheduleAlerts();
     await Quiz.instance.load();
     await HomeWidgets.push();
   });
@@ -95,6 +108,7 @@ Future<void> main() async {
       Repository.instance.dailyNotification,
       hour: Repository.instance.notifyHour,
       minute: Repository.instance.notifyMinute,
+      quiet: true,
     ),
   );
   // A notification to every reader when a new version comes out.
@@ -102,6 +116,17 @@ Future<void> main() async {
 }
 
 final appNavKey = GlobalKey<NavigatorState>();
+
+/// Pages glide under the finger as on the iPhone, on every phone; a mouse may drag them too.
+class _Glide extends MaterialScrollBehavior {
+  const _Glide();
+  @override
+  Set<PointerDeviceKind> get dragDevices => PointerDeviceKind.values.toSet();
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) => const BouncingScrollPhysics(parent: RangeMaintainingScrollPhysics());
+  @override
+  Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) => child;
+}
 
 /// «الوضع السهل»: roomier buttons everywhere (the letters grow with the text size).
 class _Easy extends StatelessWidget {
@@ -137,7 +162,7 @@ Future<void> _askRating() async {
   final go = await showDialog<bool>(
     context: ctx,
     builder: (d) => AlertDialog(
-      icon: const Icon(Icons.star_rounded, size: 44, color: Color(0xFFC9A227)),
+      icon: const Icon(Sf.star_rounded, size: 44, color: Color(0xFFC9A227)),
       title: const Text('هل أعجبك التطبيق؟'),
       content: const Text('تقييمك في جوجل بلاي يساعد غيرك على الوصول إلى أجوبة الشيخ، ولا يأخذ منك إلا دقيقة. جزاك الله خيراً.',
           textAlign: TextAlign.center, style: TextStyle(height: 1.8)),
@@ -150,6 +175,17 @@ Future<void> _askRating() async {
   if (go == true && ctx.mounted) {
     openUrl(ctx, 'https://play.google.com/store/apps/details?id=com.alemad.alemad');
   }
+}
+
+/// A touched notification opens what it speaks of.
+void _openFromPush(String kind) {
+  final Widget? page = switch (kind) {
+    'questions' => const AdminScreen(),
+    'answer' => const AskScreen(),
+    'live' => const LiveRoomScreen(),
+    _ => null,
+  };
+  if (page != null) appNavKey.currentState?.push(MaterialPageRoute(builder: (_) => page));
 }
 
 Future<void> _openFromWidget() async {
@@ -208,6 +244,7 @@ class AlemadApp extends StatelessWidget {
         navigatorKey: appNavKey,
         title: 'الشيخ سلمان العماد',
         debugShowCheckedModeBanner: false,
+        scrollBehavior: const _Glide(),
         locale: const Locale('ar'),
         supportedLocales: const [Locale('ar')],
         localizationsDelegates: const [
@@ -215,8 +252,8 @@ class AlemadApp extends StatelessWidget {
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
         ],
-        theme: buildTheme(Brightness.light, repo.fontFamily, repo.palette),
-        darkTheme: buildTheme(Brightness.dark, repo.fontFamily, repo.palette),
+        theme: buildTheme(Brightness.light, kUiFont, repo.palette),
+        darkTheme: buildTheme(Brightness.dark, kUiFont, repo.palette),
         themeMode: repo.palette == 'black'
             ? ThemeMode.dark
             : (repo.palette == 'paper' ? ThemeMode.light : repo.effectiveThemeMode),
@@ -229,8 +266,10 @@ class AlemadApp extends StatelessWidget {
             child: _Easy(
             on: repo.easyMode,
             child: ListenableBuilder(
-            listenable: AudioCenter.instance,
-            builder: (context, _) => AudioCenter.instance.current == null
+            listenable: Listenable.merge([AudioCenter.instance, QuranScreen.open]),
+            // the open mushaf shows its own reciter
+            builder: (context, _) => AudioCenter.instance.current == null ||
+                    (QuranScreen.open.value > 0 && AudioCenter.instance.current!.url.contains('everyayah.com'))
                 ? child!
                 : Column(children: [
                     const NowPlayingBar(),
@@ -304,8 +343,8 @@ class _Desk extends StatelessWidget {
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
           colors: dark
-              ? const [Color(0xFF0C0C0E), Color(0xFF1A1014), Color(0xFF0C0C0E)]
-              : const [Color(0xFFF3E7E2), Color(0xFFFBF7F4), Color(0xFFEFE3D0)],
+              ? const [Color(0xFF0C0C0E), Color(0xFF0C0C0E), Color(0xFF0C0C0E)]
+              : const [Color(0xFFE9E9EE), Color(0xFFE9E9EE), Color(0xFFE9E9EE)],
         ),
       ),
       child: Center(
@@ -316,8 +355,7 @@ class _Desk extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(26),
-              border: Border.all(color: kGold.withValues(alpha: .45)),
-              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? .5 : .16), blurRadius: 40, offset: const Offset(0, 14))],
+                            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? .5 : .16), blurRadius: 40, offset: const Offset(0, 14))],
             ),
             child: MediaQuery(
               data: mq.copyWith(size: Size(maxWidth, mq.size.height - 36)),

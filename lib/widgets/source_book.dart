@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 import 'package:pdfrx/pdfrx.dart';
 
 import '../data/models.dart';
@@ -7,6 +7,7 @@ import '../data/repository.dart';
 import '../screens/book_reader_screen.dart';
 import '../theme.dart';
 import 'common.dart' show openUrl;
+import '../ui/sf.dart';
 
 /// The sheikh's book a question was taken from, if it is in the library.
 Book? sourceBook(String id) => id.isEmpty ? null : Repository.instance.books.where((b) => b.id == id).firstOrNull;
@@ -110,7 +111,7 @@ class SourceBookButton extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 alignment: AlignmentDirectional.centerStart,
               ),
-              icon: const Icon(Icons.menu_book, size: 26),
+              icon: const Icon(Sf.menu_book, size: 26),
               label: label,
               onPressed: () => openSourceBook(context, b),
             )
@@ -119,7 +120,7 @@ class SourceBookButton extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 alignment: AlignmentDirectional.centerStart,
               ),
-              icon: const Icon(Icons.menu_book_outlined),
+              icon: const Icon(Sf.menu_book_outlined),
               label: label,
               onPressed: () => openSourceBook(context, b),
             ),

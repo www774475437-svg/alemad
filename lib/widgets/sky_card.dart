@@ -1,11 +1,12 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 
 import '../data/hijri.dart';
 import '../services/prayer.dart';
 import '../theme.dart';
+import '../ui/sf.dart';
 
 /// The sky behind the prayer card: several colours blending into each other
 /// and flowing slowly side to side, changing with the time of day.
@@ -193,13 +194,14 @@ class _PrayerSkyCardState extends State<PrayerSkyCard> {
             onTap: widget.onTap,
             child: SkyBackground(
               sky: SkyPalette.at(now, times),
+              radius: const BorderRadius.all(Radius.circular(26)),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
                 child: times == null || next == null
                     ? SizedBox(
                         height: 120,
                         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                          const Icon(Icons.mosque_outlined, color: white, size: 32),
+                          const Icon(Sf.mosque_outlined, color: white, size: 32),
                           const SizedBox(height: 8),
                           const Text('اضغط لمعرفة أوقات الصلاة',
                               style: TextStyle(fontFamily: 'Tajawal', color: white, fontSize: 18, fontWeight: FontWeight.bold)),
@@ -261,3 +263,9 @@ class _PrayerSkyCardState extends State<PrayerSkyCard> {
         },
       );
 }
+
+/// «5:21 ص»: a time as it is read.
+String prayerClock(DateTime d) => '${_PrayerSkyCardState.hm(d)} ${d.hour < 12 ? 'ص' : 'م'}';
+
+/// «15 دقيقة», «7 س 15 د».
+String prayerLeft(Duration d) => _PrayerSkyCardState.left(d);

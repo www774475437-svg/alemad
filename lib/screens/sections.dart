@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
+import 'package:flutter/material.dart' hide Icon;
 
 import '../data/models.dart';
 import '../data/repository.dart';
@@ -12,203 +13,317 @@ import 'chapter_screen.dart';
 import 'content_screens.dart';
 import 'favorites_tab.dart';
 import 'my_benefits.dart';
+import 'feed_card.dart' show BookFace;
+import 'lessons_search_screen.dart';
+import 'site_home.dart' show SiteLessonsScreen, siteTexts;
 import 'site_screens.dart';
+import '../services/site_data.dart';
+import '../ui/kit.dart' hide kTones;
+import '../ui/sf.dart';
+import '../widgets/source_book.dart' show openBook;
 
 /// Whether a title is a Friday sermon.
 bool isKhutba(String title) => title.contains('خطبة') || title.contains('خطب ') || title.contains('الخطبة');
 
-/// «الدروس»: the learning series with their progress, the videos, and the
-/// Friday sermons on their own.
-class LessonsTab extends StatelessWidget {
-  const LessonsTab({super.key});
-
+/// «الدروس»: everything one listens to, in one tidy place: the lessons by their field, the mutun, the
+/// recitations, the sermons, the replies, the videos and the reading paths.
+class LessonsTab extends StatefulWidget {
+  final ScrollController controller;
+  const LessonsTab({super.key, required this.controller});
   @override
-  Widget build(BuildContext context) => DefaultTabController(
-        length: 4,
-        child: Scaffold(
-          appBar: AppBar(
-            title: const Text('الدروس'),
-            bottom: const TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [
-              Tab(text: 'الدروس العلمية'),
-              Tab(text: 'مسارات القراءة'),
-              Tab(text: 'المرئيات'),
-              Tab(text: 'خطب الجمعة'),
-            ]),
-          ),
-          body: const TabBarView(children: [SiteLessonsView(), _SeriesList(), _VideoList(), _KhutbaList()]),
-        ),
-      );
+  State<LessonsTab> createState() => _LessonsTabState();
 }
 
-class _SeriesList extends StatelessWidget {
-  const _SeriesList();
-
-  @override
-  Widget build(BuildContext context) {
-    final cloud = Cloud.instance, repo = Repository.instance;
-    return ListenableBuilder(
-      listenable: Listenable.merge([cloud, repo]),
-      builder: (context, _) {
-        final list = cloud.series;
-        if (list.isEmpty) {
-          return const EmptyState(
-              icon: Icons.school_outlined, text: 'لم تُضف مسارات بعد.\nتظهر هنا مسارات لقراءة مقالات الشيخ مرتّبة، مع ما أنجزته من كل مسار.');
-        }
-        final read = repo.everRead;
-        return ListView.builder(
-          padding: const EdgeInsets.all(12),
-          itemCount: list.length,
-          itemBuilder: (context, i) {
-            final s = list[i];
-            final total = s.ids.where((id) => repo.findById(id) != null).length;
-            final done = s.ids.where(read.contains).length;
-            final part = total == 0 ? 0.0 : (done / total).clamp(0.0, 1.0);
-            return Card(
-              margin: const EdgeInsets.only(bottom: 10),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(18),
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SeriesScreen(seriesId: s.id))),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Row(children: [
-                    SizedBox(
-                      width: 54,
-                      height: 54,
-                      child: Stack(alignment: Alignment.center, children: [
-                        CircularProgressIndicator(
-                            value: part, strokeWidth: 5, color: kGold, backgroundColor: kGold.withValues(alpha: .18)),
-                        Text('${(part * 100).round()}٪', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
-                      ]),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(s.title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontFamily: kUiFont, fontSize: 16.5, fontWeight: FontWeight.bold, height: 1.5)),
-                        const SizedBox(height: 4),
-                        Text(done >= total && total > 0 ? 'أتممت السلسلة ($total)' : 'أنجزت $done من $total',
-                            style: TextStyle(color: Pal.muted(context), fontSize: 13)),
-                      ]),
-                    ),
-                    const Icon(Icons.chevron_left),
-                  ]),
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-}
-
-class _VideoList extends StatelessWidget {
-  const _VideoList();
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Repository.instance,
-        builder: (context, _) {
-          final list = Repository.instance.videos.where((v) => !isKhutba(v.title)).toList();
-          if (list.isEmpty) return const EmptyState(icon: Icons.play_circle_outline, text: 'لا مقاطع بعد');
-          return ListView.separated(
-            padding: const EdgeInsets.all(12),
-            itemCount: list.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 12),
-            itemBuilder: (context, i) => VideoCard(video: list[i]),
-          );
-        },
-      );
-}
-
-/// Friday sermons, seen and heard, gathered in one place.
-class _KhutbaList extends StatefulWidget {
-  const _KhutbaList();
-
-  @override
-  State<_KhutbaList> createState() => _KhutbaListState();
-}
-
-class _KhutbaListState extends State<_KhutbaList> {
-  List<Recording> _recs = [];
+class _LessonsTabState extends State<LessonsTab> {
+  static const _places = ['الدروس العلمية', 'المتون', 'الخطب والمحاضرات', 'التلاوات', 'الردود', 'المرئيات', 'مسارات القراءة', 'تسجيلات القناة'];
+  int _at = 0;
+  List<Recording> _recs = const [];
 
   @override
   void initState() {
     super.initState();
     Recordings.load().then((l) {
-      if (mounted) setState(() => _recs = l.where((r) => isKhutba(r.title)).toList());
+      if (mounted) setState(() => _recs = l);
     }).catchError((_) {});
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Repository.instance,
-        builder: (context, _) {
-          final videos = Repository.instance.videos.where((v) => isKhutba(v.title)).toList();
-          if (videos.isEmpty && _recs.isEmpty) {
-            return const EmptyState(
-                icon: Icons.mosque_outlined, text: 'تظهر هنا خطب الجمعة للشيخ، المرئية والصوتية، حين تُنشر في قناته.');
-          }
-          return ListView(padding: const EdgeInsets.all(12), children: [
-            for (final v in videos) Padding(padding: const EdgeInsets.only(bottom: 12), child: VideoCard(video: v)),
-            for (final r in _recs)
-              Card(
-                margin: const EdgeInsets.only(bottom: 8),
-                child: ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: kGold.withValues(alpha: .18),
-                    child: const Icon(Icons.play_arrow, color: kGoldChip),
+  Widget build(BuildContext context) => Scaffold(
+        body: ListenableBuilder(
+          listenable: Listenable.merge([SiteData.instance, Repository.instance, Cloud.instance]),
+          builder: (context, _) => CustomScrollView(
+            controller: widget.controller,
+            slivers: [
+              SliverToBoxAdapter(child: SizedBox(height: MediaQuery.paddingOf(context).top)),
+              SliverToBoxAdapter(
+                child: PageHead(title: 'الدروس', actions: [
+                  IconButton(
+                      tooltip: 'اسأل الدروس',
+                      style: IconButton.styleFrom(backgroundColor: Colors.transparent),
+                      icon: const Icon(CupertinoIcons.lightbulb, size: 22),
+                      onPressed: () => pushPage<void>(context, const LessonsSearchScreen())),
+                  IconButton(
+                      tooltip: 'ما نزّلته',
+                      style: IconButton.styleFrom(backgroundColor: Colors.transparent),
+                      icon: const Icon(CupertinoIcons.cloud_download, size: 22),
+                      onPressed: () => pushPage<void>(context, const StorageScreen())),
+                ]),
+              ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 4),
+                  child: Pills<int>(
+                    scroll: true,
+                    values: [for (var i = 0; i < _places.length; i++) i],
+                    selected: _at,
+                    label: (i) => _places[i],
+                    onChanged: (i) => setState(() => _at = i),
                   ),
-                  title: Text(r.title, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(height: 1.5)),
-                  subtitle: Text([if (r.dur.isNotEmpty) '⏱ ${r.dur}', r.date].join('  ·  ')),
-                  onTap: () => openRecording(context, r, list: _recs),
                 ),
               ),
+              ..._body(context),
+              SliverToBoxAdapter(child: SizedBox(height: barRoom(context))),
+            ],
+          ),
+        ),
+      );
+
+  Widget _wait(IconData i, String t) => SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.only(top: 60), child: EmptyState(icon: i, text: t)));
+
+  List<Widget> _body(BuildContext context) => switch (_at) {
+        0 => _lessons(context),
+        1 => [
+            SiteData.instance.levels.isEmpty
+                ? _wait(CupertinoIcons.book, 'تُحمَّل المتون…')
+                : const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.only(top: 10), child: MutunBody())),
+          ],
+        2 => _group(context, 'الخطب والمحاضرات', 'الخطب المفرغة'),
+        3 => _group(context, 'التلاوات', null),
+        4 => _group(context, 'الردود', 'الردود المكتوبة'),
+        5 => _videos(),
+        6 => _paths(context),
+        _ => _channel(context),
+      };
+
+  /// The fields of knowledge one after another, each with its first series and «الكل».
+  List<Widget> _lessons(BuildContext context) {
+    final fields = SiteData.instance.lessons;
+    if (fields.isEmpty) return [_wait(CupertinoIcons.mic, 'تُحمَّل قائمة الدروس…')];
+    return [
+      const SliverToBoxAdapter(child: ContinueListeningCard()),
+      SliverList.builder(
+        itemCount: fields.length,
+        itemBuilder: (context, i) {
+          final f = fields[i];
+          final lists = [...f.lists]..sort((a, b) => b.count.compareTo(a.count));
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            GroupHead(f.name,
+                all: 'الكل ${f.lists.length}', onAll: f.lists.length > 4 ? () => pushPage<void>(context, SiteLessonsScreen(initial: i)) : null),
+            RowsCard(indent: 78, children: [
+              for (final l in lists.take(4)) SeriesRow(key: ValueKey(l.key), list: l, icon: fieldIcon(f.name)),
+            ]),
           ]);
         },
-      );
+      ),
+    ];
+  }
+
+  List<Widget> _group(BuildContext context, String name, String? written) {
+    SiteGroup? g;
+    for (final x in SiteData.instance.audio) {
+      if (x.name == name) g = x;
+    }
+    final texts = written == null ? const <Fatwa>[] : siteTexts([written]);
+    if (g == null && texts.isEmpty) return [_wait(CupertinoIcons.waveform, 'تُحمَّل القائمة…')];
+    return [
+      if (g != null)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: RowsCard(indent: 78, children: [
+              for (final l in g.lists) SeriesRow(key: ValueKey(l.key), list: l, icon: name == 'التلاوات' ? CupertinoIcons.waveform : fieldIcon(name), lessons: false),
+            ]),
+          ),
+        ),
+      if (texts.isNotEmpty) ...[
+        SliverToBoxAdapter(child: GroupHead(written!)),
+        SliverList.builder(itemCount: texts.length, itemBuilder: (context, i) => FatwaTile(fatwa: texts[i])),
+      ],
+    ];
+  }
+
+  List<Widget> _videos() {
+    final list = Repository.instance.videos;
+    if (list.isEmpty) return [_wait(CupertinoIcons.play_rectangle, 'لا مقاطع بعد')];
+    return [
+      const SliverToBoxAdapter(child: SizedBox(height: 10)),
+      SliverList.builder(
+        itemCount: list.length,
+        itemBuilder: (context, i) => Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 12), child: VideoCard(video: list[i])),
+      ),
+    ];
+  }
+
+  List<Widget> _paths(BuildContext context) {
+    final repo = Repository.instance;
+    final list = Cloud.instance.series;
+    if (list.isEmpty) {
+      return [_wait(CupertinoIcons.map, 'لم تُضف مسارات بعد.\nتظهر هنا مسارات لقراءة مقالات الشيخ مرتّبة، مع ما أنجزته من كل مسار.')];
+    }
+    final read = repo.everRead;
+    return [
+      const SliverToBoxAdapter(child: SizedBox(height: 10)),
+      SliverList.builder(
+        itemCount: list.length,
+        itemBuilder: (context, i) {
+          final s = list[i];
+          final total = s.ids.where((id) => repo.findById(id) != null).length;
+          final done = s.ids.where(read.contains).length;
+          final part = total == 0 ? 0.0 : (done / total).clamp(0.0, 1.0);
+          return ListCell(
+            first: i == 0,
+            last: i == list.length - 1,
+            indent: 78,
+            child: InkWell(
+              onTap: () => pushPage<void>(context, SeriesScreen(seriesId: s.id)),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Row(children: [
+                  SeriesMark(CupertinoIcons.doc_text_fill, part: part),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(s.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontFamily: kUiFont, fontSize: 16, fontWeight: FontWeight.w700, height: 1.5, color: inkOf(context))),
+                      Text(done >= total && total > 0 ? 'أتممت السلسلة ($total)' : 'أنجزت $done من $total',
+                          style: TextStyle(fontFamily: kUiFont, color: mutedOf(context), fontSize: 13)),
+                    ]),
+                  ),
+                  Icon(CupertinoIcons.chevron_left, size: 15, color: mutedOf(context).withValues(alpha: .5)),
+                ]),
+              ),
+            ),
+          );
+        },
+      ),
+    ];
+  }
+
+  List<Widget> _channel(BuildContext context) {
+    if (_recs.isEmpty) return [_wait(CupertinoIcons.mic, 'تُحمَّل تسجيلات القناة…')];
+    return [
+      SliverToBoxAdapter(child: GroupHead('${_recs.length} تسجيلاً', all: 'السلاسل والبحث', onAll: () => pushPage<void>(context, const AudioLibraryScreen()))),
+      SliverList.builder(
+        itemCount: _recs.length,
+        itemBuilder: (context, i) {
+          final r = _recs[i];
+          return ListCell(
+            first: i == 0,
+            last: i == _recs.length - 1,
+            indent: 66,
+            child: InkWell(
+              onTap: () => openRecording(context, r, list: _recs),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                child: Row(children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(shape: BoxShape.circle, gradient: toneGrad(context, alpha: isDark(context) ? .20 : .11)),
+                    child: Icon(r.playable ? CupertinoIcons.play_fill : CupertinoIcons.paperplane_fill, size: 16, color: accentOf(context)),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(r.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontFamily: kUiFont, fontSize: 15.5, height: 1.45, fontWeight: FontWeight.w600, color: inkOf(context))),
+                      Text([if (r.dur.isNotEmpty) r.dur, r.date].join(' · '),
+                          style: TextStyle(fontFamily: kUiFont, fontSize: 12.5, color: mutedOf(context))),
+                    ]),
+                  ),
+                ]),
+              ),
+            ),
+          );
+        },
+      ),
+    ];
+  }
 }
 
-/// «المكتبة»: the books, what the reader saved, and his own notebook.
+/// «المكتبة»: the books on their shelf, what the reader saved, and his own notebook.
 class LibraryTab extends StatelessWidget {
-  const LibraryTab({super.key});
+  final ScrollController controller;
+  const LibraryTab({super.key, required this.controller});
 
   @override
   Widget build(BuildContext context) {
     final repo = Repository.instance;
-    void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
     return Scaffold(
-      appBar: AppBar(title: const Text('المكتبة')),
       body: ListenableBuilder(
         listenable: repo,
-        builder: (context, _) => ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 140), children: [
-          TileCard(
-            big: true,
-            icon: Icons.menu_book_rounded,
-            tone: 0,
-            title: 'كتب الشيخ',
-            subtitle: repo.books.isEmpty ? 'تُضاف قريباً' : '${repo.books.length} كتاباً، تُقرأ داخل التطبيق',
-            onTap: () => go(const BooksTab()),
-          ),
-          TileCard(
-            big: true,
-            icon: Icons.bookmark_rounded,
-            tone: 3,
-            title: 'المحفوظات',
-            subtitle: 'ما حفظته، وما أجّلته للقراءة، ومجلداتك',
-            onTap: () => go(const FavoritesTab()),
-          ),
-          TileCard(
-            big: true,
-            icon: Icons.edit_note_rounded,
-            tone: 1,
-            title: 'دفتري',
-            subtitle: repo.myBenefits.isEmpty ? 'فوائد تقتبسها أو تكتبها بنفسك' : '${repo.myBenefits.length} فائدة في دفترك',
-            onTap: () => go(const MyBenefitsScreen()),
-          ),
-        ]),
+        builder: (context, _) {
+          final books = repo.books;
+          return CustomScrollView(controller: controller, slivers: [
+            SliverToBoxAdapter(child: SizedBox(height: MediaQuery.paddingOf(context).top)),
+            const SliverToBoxAdapter(child: PageHead(title: 'المكتبة')),
+            SliverToBoxAdapter(
+              child: GroupCard(children: [
+                GroupTile(
+                    icon: CupertinoIcons.bookmark_fill,
+                    title: 'المحفوظات',
+                    subtitle: 'ما حفظته، وما أجّلته للقراءة، ومجلداتك',
+                    onTap: () => pushPage<void>(context, const FavoritesTab())),
+                GroupTile(
+                    icon: CupertinoIcons.pencil_outline,
+                    title: 'دفتري',
+                    subtitle: repo.myBenefits.isEmpty ? 'فوائد تقتبسها أو تكتبها بنفسك' : '${repo.myBenefits.length} فائدة في دفترك',
+                    onTap: () => pushPage<void>(context, const MyBenefitsScreen())),
+                GroupTile(
+                    icon: CupertinoIcons.clock_fill,
+                    title: 'علاماتي الصوتية',
+                    subtitle: 'الدقائق التي حفظتها من الدروس',
+                    onTap: () => pushPage<void>(context, const AudioMarksScreen())),
+              ]),
+            ),
+            SliverToBoxAdapter(
+              child: GroupHead(books.isEmpty ? 'كتب الشيخ' : 'كتب الشيخ · ${books.length}', all: 'بحث وخطة قراءة', onAll: () => pushPage<void>(context, const BooksTab())),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+              sliver: SliverLayoutBuilder(builder: (context, c) {
+                final n = (c.crossAxisExtent / 125).floor().clamp(3, 8);
+                final w = (c.crossAxisExtent - (n - 1) * 18) / n;
+                return SliverGrid.builder(
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: n, crossAxisSpacing: 18, mainAxisSpacing: 18, mainAxisExtent: w * 1.42 + 52),
+                  itemCount: books.length,
+                  itemBuilder: (context, i) => Pulse(
+                    low: .96,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => openBook(context, books[i]),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        BookFace(books[i], width: w),
+                        const SizedBox(height: 10),
+                        Text(books[i].title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            textScaler: TextScaler.noScaling,
+                            style: TextStyle(fontFamily: kUiFont, fontSize: 13, height: 1.4, fontWeight: FontWeight.w700, color: inkOf(context))),
+                      ]),
+                    ),
+                  ),
+                );
+              }),
+            ),
+            SliverToBoxAdapter(child: SizedBox(height: barRoom(context))),
+          ]);
+        },
       ),
     );
   }
@@ -237,7 +352,7 @@ class LatestLessonCard extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topRight,
               end: Alignment.bottomLeft,
-              colors: [Color(0xFF2A0C12), Color(0xFF8C2F39), Color(0xFF3A1018)],
+              colors: [Color(0xFF4A3220), Color(0xFF8B5A27), Color(0xFF4A3220)],
             ),
           ),
           child: InkWell(
@@ -273,7 +388,7 @@ class LatestLessonCard extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: const BoxDecoration(color: kGold, shape: BoxShape.circle),
-                    child: Icon(v != null ? Icons.play_arrow_rounded : Icons.headphones_rounded, color: Colors.black, size: 26),
+                    child: Icon(v != null ? Sf.play_arrow_rounded : Sf.headphones_rounded, color: Colors.black, size: 26),
                   ),
                   const SizedBox(width: 10),
                   Text(v != null ? 'شاهد الآن' : 'استمع الآن',

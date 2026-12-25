@@ -33,7 +33,13 @@ class _AutoRowState extends State<AutoRow> {
   void initState() {
     super.initState();
     _timer = Timer.periodic(widget.every, (_) {
-      if (!mounted || !_scroll.hasClients) return;
+      if (!mounted || !_scroll.hasClients || !TickerMode.valuesOf(context).enabled) return;
+      // a row that is not on the screen rests, so the page scrolls lightly
+      final box = context.findRenderObject();
+      if (box is! RenderBox || !box.attached || !box.hasSize) return;
+      final y = box.localToGlobal(Offset.zero).dy;
+      if (y + box.size.height < 0 || y > MediaQuery.sizeOf(context).height) return;
+      if (Scrollable.maybeOf(context)?.position.isScrollingNotifier.value ?? false) return;
       final p = _scroll.position;
       if (p.maxScrollExtent <= 0 || p.isScrollingNotifier.value) return;
       if (p.pixels >= p.maxScrollExtent - 4) _forward = false;
@@ -56,7 +62,8 @@ class _AutoRowState extends State<AutoRow> {
         child: ListView.separated(
           controller: _scroll,
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          physics: const BouncingScrollPhysics(),
           itemCount: widget.itemCount,
           separatorBuilder: (context, i) => SizedBox(width: widget.gap),
           itemBuilder: widget.itemBuilder,

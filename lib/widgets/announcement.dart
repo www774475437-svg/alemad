@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 
 import '../screens/quiz_screens.dart';
 import '../services/cloud.dart';
 import '../theme.dart';
+import '../ui/sf.dart';
 
 /// Colours the staff can give the announcement: background and name.
 const annColors = <String, (Color, String)>{
@@ -57,7 +58,7 @@ class AnnouncementCard extends StatelessWidget {
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(18)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(Icons.campaign, color: light ? fg : kGold),
+          Icon(Sf.campaign, color: light ? fg : kGold),
           const SizedBox(width: 10),
           Expanded(child: Text(text, style: TextStyle(color: fg, fontSize: 15, height: 1.7))),
         ]),
@@ -67,7 +68,7 @@ class AnnouncementCard extends StatelessWidget {
             style: FilledButton.styleFrom(
                 backgroundColor: light ? const Color(0xFF3A2A00) : Colors.white,
                 foregroundColor: light ? Colors.white : bg),
-            icon: Icon(action == 'challenges' ? Icons.bolt : Icons.quiz_outlined),
+            icon: Icon(action == 'challenges' ? Sf.bolt : Sf.quiz_outlined),
             label: Text(button.trim().isNotEmpty ? button.trim() : 'افتح الأسئلة'),
             onPressed: () => _open(context),
           ),

@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 import 'package:share_plus/share_plus.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -15,6 +15,7 @@ import '../services/cloud.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'content_screens.dart';
+import '../ui/sf.dart';
 
 // ---------------------------------------------------------------------------
 // «المشايخ الثقات»: a fixed list chosen by the developer. Biographies and the
@@ -94,7 +95,7 @@ class TrustedScholarsScreen extends StatelessWidget {
         actions: [
           IconButton(
             tooltip: 'قائمة أضافها المشرفون',
-            icon: const Icon(Icons.playlist_add_check),
+            icon: const Icon(Sf.playlist_add_check),
             onPressed: () =>
                 Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ScholarsScreen())),
           ),
@@ -120,7 +121,7 @@ class TrustedScholarsScreen extends StatelessWidget {
                     padding: EdgeInsets.all(16),
                     child: Row(
                       children: [
-                        Icon(Icons.smart_toy_outlined, color: Colors.white, size: 30),
+                        Icon(Sf.smart_toy_outlined, color: Colors.white, size: 30),
                         SizedBox(width: 12),
                         Expanded(
                           child: Text('بحث الفتاوى من كتب الثقات\nباستخدام الذكاء الاصطناعي',
@@ -131,7 +132,7 @@ class TrustedScholarsScreen extends StatelessWidget {
                                   height: 1.5,
                                   fontWeight: FontWeight.bold)),
                         ),
-                        Icon(Icons.chevron_left, color: Colors.white),
+                        Icon(Sf.chevron_left, color: Colors.white),
                       ],
                     ),
                   ),
@@ -146,7 +147,7 @@ class TrustedScholarsScreen extends StatelessWidget {
                     leading: CircleAvatar(
                       radius: 24,
                       backgroundColor: kGold.withValues(alpha: 0.18),
-                      child: Icon(Icons.person_outline, color: kGoldChip),
+                      child: Icon(Sf.person_outline, color: kGoldChip),
                     ),
                     title: Text(s.name,
                         style: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold, fontSize: 17)),
@@ -154,7 +155,7 @@ class TrustedScholarsScreen extends StatelessWidget {
                       if (s.death != null) 'ت ${_ar(s.death!)} هـ',
                       if (s.books.isNotEmpty) '${_ar(s.books.length)} كتاباً',
                     ].join(' · ')),
-                    trailing: const Icon(Icons.chevron_left),
+                    trailing: const Icon(Sf.chevron_left),
                     onTap: () => Navigator.of(context)
                         .push(MaterialPageRoute(builder: (_) => ScholarPage(scholar: s))),
                   ),
@@ -238,7 +239,7 @@ class _ScholarPageState extends State<ScholarPage> {
                 onChanged: (v) => setState(() => _q = v),
                 decoration: InputDecoration(
                   hintText: 'ابحث في أسماء الكتب',
-                  prefixIcon: const Icon(Icons.search),
+                  prefixIcon: const Icon(Sf.search),
                   isDense: true,
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                 ),
@@ -255,10 +256,10 @@ class _ScholarPageState extends State<ScholarPage> {
             Card(
               margin: const EdgeInsets.only(bottom: 6),
               child: ListTile(
-                leading: const Icon(Icons.menu_book_outlined, color: kGold),
+                leading: const Icon(Sf.menu_book_outlined, color: kGold),
                 title: Text(b.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                 subtitle: Text('${_ar(b.pages)} صفحة${b.pdf ? ' · له نسخة مصوّرة للتنزيل في «تراث»' : ''}'),
-                trailing: const Icon(Icons.chevron_left),
+                trailing: const Icon(Sf.chevron_left),
                 onTap: () => openTurath(context, 'https://app.turath.io/book/${b.id}'),
               ),
             ),
@@ -541,7 +542,7 @@ class _TrustedFatwaScreenState extends State<TrustedFatwaScreen> {
                         child: Text('السجل', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
                       ),
                       TextButton.icon(
-                        icon: const Icon(Icons.add),
+                        icon: const Icon(Sf.add),
                         label: const Text('بحث جديد'),
                         onPressed: () {
                           Navigator.pop(ctx);
@@ -578,12 +579,12 @@ class _TrustedFatwaScreenState extends State<TrustedFatwaScreen> {
                             final e = list[i];
                             final d = DateTime.fromMillisecondsSinceEpoch(((e['time'] ?? 0) as num).toInt());
                             return ListTile(
-                              leading: const Icon(Icons.chat_bubble_outline),
+                              leading: const Icon(Sf.chat_bubble_outline),
                               title: Text('${e['q']}', maxLines: 2, overflow: TextOverflow.ellipsis),
                               subtitle: Text('${d.year}/${d.month}/${d.day}'),
                               trailing: IconButton(
                                 tooltip: 'حذف',
-                                icon: const Icon(Icons.delete_outline),
+                                icon: const Icon(Sf.delete_outline),
                                 onPressed: () async {
                                   list.removeAt(i);
                                   (await SharedPreferences.getInstance()).setString(_historyKey, jsonEncode(list));
@@ -770,8 +771,8 @@ class _TrustedFatwaScreenState extends State<TrustedFatwaScreen> {
         title: const Text('بحث الفتاوى من كتب الثقات', style: TextStyle(fontSize: 17)),
         actions: [
           if (_found.isNotEmpty && !_busy)
-            IconButton(tooltip: 'مشاركة المحادثة مع المصادر', icon: const Icon(Icons.share_outlined), onPressed: _share),
-          IconButton(tooltip: 'السجل', icon: const Icon(Icons.menu), onPressed: _openHistory),
+            IconButton(tooltip: 'مشاركة المحادثة مع المصادر', icon: const Icon(Sf.share_outlined), onPressed: _share),
+          IconButton(tooltip: 'السجل', icon: const Icon(Sf.menu), onPressed: _openHistory),
         ],
       ),
       body: ListView(
@@ -790,7 +791,7 @@ class _TrustedFatwaScreenState extends State<TrustedFatwaScreen> {
           FilledButton.icon(
             style: FilledButton.styleFrom(
                 backgroundColor: const Color(0xFF2E7D32), foregroundColor: Colors.white, minimumSize: const Size(0, 48)),
-            icon: const Icon(Icons.search),
+            icon: const Icon(Sf.search),
             label: const Text('ابحث في كتب المشايخ', style: TextStyle(fontSize: 16)),
             onPressed: _busy ? null : _search,
           ),
@@ -801,7 +802,7 @@ class _TrustedFatwaScreenState extends State<TrustedFatwaScreen> {
               child: TextButton.icon(
                 style: TextButton.styleFrom(
                     foregroundColor: const Color(0xFFB3261E), visualDensity: VisualDensity.compact),
-                icon: const Icon(Icons.android, size: 18),
+                icon: const Icon(Sf.android, size: 18),
                 label: const Text('حمّل التطبيق من جوجل بلاي لاستعمال هذا البحث',
                     style: TextStyle(fontSize: 13, decoration: TextDecoration.underline)),
                 onPressed: () => openTurath(context, AppConfig.apkUrl),
@@ -871,7 +872,7 @@ class _TrustedFatwaScreenState extends State<TrustedFatwaScreen> {
         padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Row(children: [
-            Icon(Icons.help_outline, color: kGold),
+            Icon(Sf.help_outline, color: kGold),
             SizedBox(width: 6),
             Text('استيضاح قبل البحث', style: TextStyle(fontWeight: FontWeight.bold)),
           ]),
@@ -904,12 +905,12 @@ class _TrustedFatwaScreenState extends State<TrustedFatwaScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Wrap(spacing: 8, runSpacing: 4, children: [
             ActionChip(
-              avatar: const Icon(Icons.menu_book_outlined, size: 18, color: kGold),
+              avatar: const Icon(Sf.menu_book_outlined, size: 18, color: kGold),
               label: const Text('ما الدليل؟'),
               onPressed: () => _search(followUp: 'ما الدليل على ذلك؟'),
             ),
             ActionChip(
-              avatar: const Icon(Icons.people_outline, size: 18, color: kGold),
+              avatar: const Icon(Sf.people_outline, size: 18, color: kGold),
               label: const Text('قول عالم آخر'),
               onPressed: () {
                 for (final f in _found) {
@@ -927,7 +928,7 @@ class _TrustedFatwaScreenState extends State<TrustedFatwaScreen> {
               hintText: 'اسأل متابعةً عن نفس المسألة…',
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
               suffixIcon: IconButton(
-                icon: const Icon(Icons.send),
+                icon: const Icon(Sf.send),
                 onPressed: () {
                   final t = _follow.text.trim();
                   if (t.isEmpty) return;
@@ -1014,7 +1015,7 @@ class _TrustedFatwaScreenState extends State<TrustedFatwaScreen> {
                   Align(
                     alignment: AlignmentDirectional.centerEnd,
                     child: TextButton.icon(
-                      icon: Icon(f.reported ? Icons.check : Icons.flag_outlined, size: 18),
+                      icon: Icon(f.reported ? Sf.check : Sf.flag_outlined, size: 18),
                       label: Text(f.reported ? 'وصل البلاغ' : 'إبلاغ عن خطأ في التلخيص'),
                       onPressed: f.reported
                           ? null
@@ -1039,7 +1040,7 @@ class _TrustedFatwaScreenState extends State<TrustedFatwaScreen> {
         for (final h in f.hits) _hitCard(h, f.at, mark),
         if (f.at + 1 < _order.length)
           OutlinedButton.icon(
-            icon: const Icon(Icons.skip_next),
+            icon: const Icon(Sf.skip_next),
             label: Text('ابحث عند الشيخ التالي: ${_order[f.at + 1].$2}'),
             onPressed: f.queries.isEmpty ? null : () => _plainSearch(f, f.at + 1, _run),
           ),
@@ -1074,7 +1075,7 @@ class _TrustedFatwaScreenState extends State<TrustedFatwaScreen> {
                 alignment: WrapAlignment.end,
                 children: [
                   TextButton.icon(
-                    icon: const Icon(Icons.copy, size: 18),
+                    icon: const Icon(Sf.copy, size: 18),
                     label: const Text('نسخ'),
                     onPressed: () {
                       Clipboard.setData(
@@ -1084,19 +1085,19 @@ class _TrustedFatwaScreenState extends State<TrustedFatwaScreen> {
                     },
                   ),
                   TextButton.icon(
-                    icon: const Icon(Icons.article_outlined, size: 18),
+                    icon: const Icon(Sf.article_outlined, size: 18),
                     label: const Text('الصفحة كاملة'),
                     onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                         builder: (_) => _TurathPage(hit: h, scholar: _order[at].$2, mark: mark))),
                   ),
                   TextButton.icon(
-                    icon: const Icon(Icons.open_in_new, size: 18),
+                    icon: const Icon(Sf.open_in_new, size: 18),
                     label: const Text('فتح في «تراث»'),
                     onPressed: () => openTurath(context, h.url),
                   ),
                   TextButton.icon(
                     style: TextButton.styleFrom(foregroundColor: const Color(0xFFC62828)),
-                    icon: const Icon(Icons.flag_outlined, size: 18),
+                    icon: const Icon(Sf.flag_outlined, size: 18),
                     label: const Text('أخطأ'),
                     onPressed: () async {
                       final err = await Cloud.instance.reportAi('$_asked\nنقل غير مناسب: ${h.source}\n${h.url}', _plain(h.text));
@@ -1172,7 +1173,7 @@ class _TurathPageState extends State<_TurathPage> {
         actions: [
           IconButton(
             tooltip: 'فتح في «تراث»',
-            icon: const Icon(Icons.open_in_new),
+            icon: const Icon(Sf.open_in_new),
             onPressed: () => openTurath(context, 'https://app.turath.io/book/${h.bookId}/$_pg'),
           ),
         ],
@@ -1222,7 +1223,7 @@ class _TurathPageState extends State<_TurathPage> {
           children: [
             Expanded(
               child: TextButton.icon(
-                icon: const Icon(Icons.chevron_right),
+                icon: const Icon(Sf.chevron_right),
                 label: const Text('الصفحة السابقة'),
                 onPressed: _pg <= 1
                     ? null
@@ -1234,7 +1235,7 @@ class _TurathPageState extends State<_TurathPage> {
             ),
             Expanded(
               child: TextButton.icon(
-                icon: const Icon(Icons.chevron_left),
+                icon: const Icon(Sf.chevron_left),
                 label: const Text('الصفحة التالية'),
                 iconAlignment: IconAlignment.end,
                 onPressed: () {

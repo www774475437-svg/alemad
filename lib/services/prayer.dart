@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'notifications.dart';
 import 'safe_prefs.dart';
 
 import '../data/hijri.dart';
@@ -92,6 +93,9 @@ class Prayer extends ChangeNotifier {
   bool hanafi = false;
   bool loaded = false;
 
+  /// The prayers whose time calls the reader (index into [names]).
+  Set<int> alerts = {};
+
   bool get hasPlace => lat != null && lng != null;
 
   Future<void> load() async {
@@ -102,6 +106,7 @@ class Prayer extends ChangeNotifier {
     place = p.safeString('prPlace') ?? '';
     method = p.safeString('prMethod') ?? 'mwl';
     hanafi = p.safeBool('prHanafi') ?? false;
+    alerts = {for (final x in p.safeStringList('prAlerts') ?? const <String>[]) int.tryParse(x) ?? 0};
     loaded = true;
     notifyListeners();
   }
@@ -115,6 +120,36 @@ class Prayer extends ChangeNotifier {
     await p.setBool('prHanafi', hanafi);
     await pushWidget();
     notifyListeners();
+    await scheduleAlerts();
+  }
+
+  /// Turns the call of one prayer on or off; false when the phone does not allow notifications.
+  Future<bool> setAlert(int i, bool on) async {
+    if (on && !await PrayerNotifications.ask()) return false;
+    on ? alerts.add(i) : alerts.remove(i);
+    notifyListeners();
+    final p = await SharedPreferences.getInstance();
+    await p.setStringList('prAlerts', [for (final x in alerts) '$x']);
+    await scheduleAlerts();
+    return true;
+  }
+
+  /// The calls of the coming week; renewed each time the app opens.
+  Future<void> scheduleAlerts() async {
+    final items = <(DateTime, String, String)>[];
+    final now = DateTime.now();
+    if (hasPlace) {
+      for (var d = 0; d < 7; d++) {
+        final t = timesOf(DateTime(now.year, now.month, now.day + d));
+        if (t == null) break;
+        for (final i in [0, 2, 3, 4, 5]) {
+          if (!alerts.contains(i)) continue;
+          final name = i == 2 && t[i].weekday == DateTime.friday ? 'الجمعة' : names[i];
+          items.add((t[i], 'حان وقت صلاة $name', place.isEmpty || place == 'موقعك الحالي' ? 'حيّ على الصلاة' : 'بتوقيت $place'));
+        }
+      }
+    }
+    await PrayerNotifications.replace(items);
   }
 
   Future<void> setCity((String, double, double) c) async {

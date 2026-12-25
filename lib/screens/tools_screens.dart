@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Icon;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/safe_prefs.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -12,6 +12,7 @@ import '../services/reminders.dart';
 import '../services/telegram_out.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../ui/sf.dart';
 
 void _say(BuildContext context, String text, {bool ok = true}) {
   ScaffoldMessenger.of(context)
@@ -63,7 +64,7 @@ class _ZakatScreenState extends State<ZakatScreen> {
     if (!cloud.zakatOn && !staff) {
       return Scaffold(
         appBar: AppBar(title: const Text('حاسبة الزكاة')),
-        body: const EmptyState(icon: Icons.calculate_outlined, text: 'تُتاح قريباً بإذن الله.'),
+        body: const EmptyState(icon: Sf.calculate_outlined, text: 'تُتاح قريباً بإذن الله.'),
       );
     }
     final goldValue = _n('gold') * _n('goldPrice');
@@ -242,7 +243,7 @@ class _LessonsScreenState extends State<LessonsScreen> {
               ]),
               const SizedBox(height: 6),
               OutlinedButton.icon(
-                icon: const Icon(Icons.schedule),
+                icon: const Icon(Sf.schedule),
                 label: Text('الوقت: $time'),
                 onPressed: () async {
                   final p = time.split(':');
@@ -293,10 +294,10 @@ class _LessonsScreenState extends State<LessonsScreen> {
           return Scaffold(
             appBar: AppBar(title: const Text('جدول دروس الشيخ')),
             floatingActionButton: staff
-                ? FloatingActionButton.extended(onPressed: () => _edit(), icon: const Icon(Icons.add), label: const Text('درس'))
+                ? FloatingActionButton.extended(onPressed: () => _edit(), icon: const Icon(Sf.add), label: const Text('درس'))
                 : null,
             body: !lessonsVisible() && !staff
-                ? const EmptyState(icon: Icons.event_note_outlined, text: 'يُضاف جدول الدروس قريباً بإذن الله.')
+                ? const EmptyState(icon: Sf.event_note_outlined, text: 'يُضاف جدول الدروس قريباً بإذن الله.')
                 : ListView(padding: const EdgeInsets.all(12), children: [
                     if (staff)
                       Card(
@@ -350,13 +351,13 @@ class _LessonTile extends StatelessWidget {
         onLongPress: onEdit,
         leading: CircleAvatar(
           backgroundColor: kGold.withValues(alpha: .18),
-          child: Icon(kind == 'live' ? Icons.live_tv : kind == 'book' ? Icons.menu_book : Icons.mosque, color: kGoldChip),
+          child: Icon(kind == 'live' ? Sf.live_tv : kind == 'book' ? Sf.menu_book : Sf.mosque, color: kGoldChip),
         ),
         title: Text('${m['title']}', style: const TextStyle(fontWeight: FontWeight.bold)),
         subtitle: Text('${_days[((m['day'] as num?)?.toInt() ?? 0).clamp(0, 7)]} · ${m['time']}${place.isEmpty ? '' : ' · $place'}'),
         trailing: IconButton(
           tooltip: 'ذكّرني قبل الدرس',
-          icon: Icon(asked ? Icons.notifications_active : Icons.notifications_none, color: asked ? kGold : null),
+          icon: Icon(asked ? Sf.notifications_active : Sf.notifications_none, color: asked ? kGold : null),
           onPressed: onRemind,
         ),
       ),
@@ -392,7 +393,7 @@ class LessonsHomeCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
             child: Material(
               borderRadius: BorderRadius.circular(18),
-              color: const Color(0xFF4A1620),
+              color: const Color(0xFF5C3D22),
               child: InkWell(
                 borderRadius: BorderRadius.circular(18),
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LessonsScreen())),
@@ -400,7 +401,7 @@ class LessonsHomeCard extends StatelessWidget {
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), border: Border.all(color: kGold)),
                   child: Row(children: [
-                    const Icon(Icons.mosque, color: kGold, size: 34),
+                    const Icon(Sf.mosque, color: kGold, size: 34),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -411,7 +412,7 @@ class LessonsHomeCard extends StatelessWidget {
                             style: const TextStyle(color: kGold)),
                       ]),
                     ),
-                    const Icon(Icons.chevron_left, color: kGold),
+                    const Icon(Sf.chevron_left, color: kGold),
                   ]),
                 ),
               ),
@@ -532,7 +533,7 @@ class LiveBanner extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.all(14),
                   child: Row(children: [
-                    const Icon(Icons.sensors, color: Colors.white),
+                    const Icon(Sf.sensors, color: Colors.white),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -598,7 +599,7 @@ class _LiveControlScreenState extends State<LiveControlScreen> {
         FilledButton.icon(
           style: FilledButton.styleFrom(
               minimumSize: const Size.fromHeight(52), backgroundColor: on ? Colors.grey.shade700 : const Color(0xFFC62828)),
-          icon: Icon(on ? Icons.stop : Icons.sensors),
+          icon: Icon(on ? Sf.stop : Sf.sensors),
           label: Text(on ? 'أنهِ الدرس المباشر' : 'ابدأ: أظهر الشريط للناس'),
           onPressed: () => _set(!on),
         ),
