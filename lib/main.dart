@@ -39,7 +39,7 @@ import 'widgets/common.dart' show openFatwa, openUrl;
 import 'screens/account_screens.dart' show AdminScreen;
 import 'screens/ask_screen.dart' show AskScreen;
 import 'screens/quran_screen.dart' show QuranScreen;
-import 'screens/live_room.dart' show LiveRoomScreen;
+import 'screens/live_room.dart' show LiveDoor, LiveRoomScreen;
 import 'screens/live_tab.dart' show LiveStrip;
 import 'services/live.dart';
 import 'services/push.dart';
@@ -219,6 +219,9 @@ Route<dynamic>? onGenerateRoute(RouteSettings settings) {
   if (name.startsWith('/i/')) {
     DayLog.instance.invitedBy(name.substring(3));
   }
+  if (name == '/live') {
+    return MaterialPageRoute(settings: settings, builder: (_) => Repository.instance.onboarded ? const LiveDoor() : const OnboardingScreen());
+  }
   final clip = clipRoute(name);
   if (clip != null) return MaterialPageRoute(settings: settings, builder: (_) => clip);
   if (name.startsWith('/s/')) {
@@ -298,6 +301,12 @@ class AlemadApp extends StatelessWidget {
         // A shared link to one fatwa opens it directly, with home underneath.
         onGenerateInitialRoutes: (initial) {
           if (initial.startsWith('/i/')) DayLog.instance.invitedBy(initial.substring(3));
+          if (initial == '/live' && Repository.instance.onboarded) {
+            return [
+              MaterialPageRoute(settings: const RouteSettings(name: '/'), builder: (_) => const HomeShell()),
+              MaterialPageRoute(settings: RouteSettings(name: initial), builder: (_) => const LiveDoor()),
+            ];
+          }
           final clip = clipRoute(initial);
           if (clip != null) {
             return [

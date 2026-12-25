@@ -5,10 +5,12 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart' hide Icon;
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 
+import '../config.dart';
 import '../data/models.dart' show Book;
 import '../services/audio_center.dart';
 import '../services/cloud.dart';
@@ -184,9 +186,125 @@ Future<void> beginLive(BuildContext context) async {
     return;
   }
   if (e == null && Cloud.instance.isAdmin) {
-    if (p.minutes == 0) await TelegramOut.queueText('الشيخ في بث مباشر الآن${p.title.isEmpty ? '' : ': ${p.title}'}\n\nاستمعوا من التطبيق، خانة «البث».');
     if (next != null) await Cloud.instance.setConfig('livenext', {'at': 0, 'title': ''}, 'بدأ البث المعلن');
   }
+}
+
+/// «لدى الشيخ بث مباشر بعنوان …»: the title is said only when there is one.
+String _titled(String t) => t.trim().isEmpty ? '' : ' بعنوان: «${t.trim()}»';
+
+/// What a listener sends to his friends.
+void shareLive() {
+  final c = Cloud.instance, who = c.liveWho.isEmpty ? 'الشيخ سلمان العماد' : c.liveWho;
+  Share.share('لدى $who بث مباشر الآن${_titled(c.liveTitle)}.\nأنصحك بالدخول إليه:\n${AppConfig.liveLink}');
+}
+
+DateTime? _calledAt;
+String? _calledFor;
+
+/// The call to the broadcast: the sheikh picks a wording, changes it as he likes, ticks the links, and sends it himself.
+Future<bool> callToLive(BuildContext context, {required String title, required bool waiting}) async {
+  const sheikh = 'الشيخ سلمان العماد';
+  final t = _titled(title);
+  final words = [
+    if (waiting) 'يبدأ بعد قليل بث مباشر ل$sheikh$t.\nادخلوا من التطبيق.'.replaceFirst('لالشيخ', 'للشيخ'),
+    'ادخلوا البث المباشر الآن على التطبيق.\nلدى $sheikh بث مباشر$t.',
+    'ننصحكم بالدخول إلى البث المباشر للشيخ سلمان العماد$t.',
+  ];
+  var pick = 0, live = true, app = false, busy = false;
+  final text = TextEditingController(text: words[0]);
+  final ok = await riseSheet<bool>(context, 'أرسل إلى قناة تيليجرام', line: 'لا يُرسل شيء حتى تضغط «أرسل»', (x, set) => [
+        RowsCard(margin: EdgeInsets.zero, indent: 16, children: [
+          for (final (i, w) in words.indexed)
+            InkWell(
+              onTap: () => set(() {
+                pick = i;
+                text.text = w;
+              }),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 11, 14, 11),
+                child: Row(children: [
+                  Expanded(child: Text(w.replaceAll('\n', ' '), maxLines: 2, overflow: TextOverflow.ellipsis, style: _t(14, FontWeight.w600, inkOf(x), 1.6))),
+                  const SizedBox(width: 10),
+                  Icon(i == pick ? CupertinoIcons.checkmark_circle_fill : CupertinoIcons.circle, size: 23, color: i == pick ? accentOf(x) : mutedOf(x)),
+                ]),
+              ),
+            ),
+        ]),
+        const SizedBox(height: 14),
+        TextField(controller: text, minLines: 3, maxLines: 7, decoration: const InputDecoration(labelText: 'عدّلها كما تحب')),
+        const SizedBox(height: 14),
+        RowsCard(margin: EdgeInsets.zero, indent: 16, children: [
+          CheckboxListTile(
+              title: Text('رابط البث المباشر', style: _t(15.2, FontWeight.w700, inkOf(x))),
+              subtitle: Text('يفتح البث في التطبيق، على الآيفون والسامسونج', style: _t(12.6, FontWeight.w500, mutedOf(x), 1.6)),
+              value: live,
+              onChanged: (v) => set(() => live = v ?? true)),
+          CheckboxListTile(
+              title: Text('رابط التطبيق', style: _t(15.2, FontWeight.w700, inkOf(x))),
+              subtitle: Text('لمن لم يحمّله بعد', style: _t(12.6, FontWeight.w500, mutedOf(x), 1.6)),
+              value: app,
+              onChanged: (v) => set(() => app = v ?? false)),
+        ]),
+        const SizedBox(height: 18),
+        SoftButton(
+            label: busy ? 'يُرسل…' : 'أرسل إلى القناة',
+            icon: CupertinoIcons.paperplane_fill,
+            onTap: busy
+                ? null
+                : () async {
+                    if (text.text.trim().isEmpty) return;
+                    if (_calledAt != null && _calledFor == Cloud.instance.liveRoom && !await confirm(x, 'أرسلتها من قبل', 'أُرسلت رسالة عن هذا البث في ${liveHour(_calledAt!)}. أترسل أخرى؟', yes: 'أرسل أخرى')) return;
+                    set(() => busy = true);
+                    final e = await TelegramOut.queueLive(text.text.trim(), live: live, app: app);
+                    if (!x.mounted) return;
+                    if (e != null) {
+                      set(() => busy = false);
+                      return toast(x, e, bad: true);
+                    }
+                    _calledAt = DateTime.now();
+                    _calledFor = Cloud.instance.liveRoom;
+                    Navigator.pop(x, true);
+                  }),
+        TextButton(
+            onPressed: () => Share.share([text.text.trim(), if (live) AppConfig.liveLink, if (app) 'التطبيق: ${AppConfig.appLink}'].join('\n')),
+            child: Text('أرسلها في مكان آخر', style: _t(14, FontWeight.w700, accentOf(x)))),
+      ]);
+  if (ok == true && context.mounted) toast(context, 'تصل إلى القناة خلال دقيقتين');
+  return ok == true;
+}
+
+/// Where the link of the broadcast leads: it waits a moment for the news of the broadcast, then enters.
+class LiveDoor extends StatefulWidget {
+  const LiveDoor({super.key});
+  @override
+  State<LiveDoor> createState() => _LiveDoorState();
+}
+
+class _LiveDoorState extends State<LiveDoor> {
+  bool _late = false;
+  Timer? _t;
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer(const Duration(seconds: 9), () => mounted ? setState(() => _late = true) : null);
+    Live.I.peek();
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  bool _in = false; // once in, the room itself says that it ended
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: Cloud.instance,
+      builder: (context, _) {
+        if (Cloud.instance.liveOn) _in = true;
+        return _in || _late ? const LiveRoomScreen() : Scaffold(appBar: AppBar(title: const Text('البث المباشر')), body: const Center(child: CircularProgressIndicator()));
+      });
 }
 
 // ------------------------------------------------------------------ the room, as a listener sees it
@@ -246,6 +364,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('البث المباشر'), actions: [
+          if (Cloud.instance.liveOn) const TopAction(CupertinoIcons.share_up, tip: 'شارك البث', onTap: shareLive),
           if (RoomLink.I.boss && !LiveMic.I.busy && !kIsWeb)
             TopAction(CupertinoIcons.mic_fill, tip: 'ارجع إلى إدارة البث', onTap: () async {
               final id = '${RoomLink.I.st['id']}';
@@ -899,6 +1018,19 @@ class _MicScreenState extends State<MicScreen> with WidgetsBindingObserver {
             body: SafeArea(
               child: Column(children: [
                 m.state == MicState.wait ? _count(context) : _voice(context),
+                if (Cloud.instance.isAdmin && m.state != MicState.starting && MediaQuery.viewInsetsOf(context).bottom == 0)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: SoftButton(
+                      soft: true,
+                      height: 44,
+                      icon: _calledFor == Cloud.instance.liveRoom && _calledAt != null ? CupertinoIcons.checkmark_alt : CupertinoIcons.paperplane_fill,
+                      label: _calledFor == Cloud.instance.liveRoom && _calledAt != null ? 'أُرسل إلى القناة ${liveHour(_calledAt!)}' : 'أرسل رابط البث إلى القناة',
+                      onTap: () async {
+                        if (await callToLive(context, title: m.title, waiting: m.state == MicState.wait) && mounted) setState(() {});
+                      },
+                    ),
+                  ),
                 if (_hint >= 0 && _hint < _hints.length && m.state != MicState.starting) _teach(context),
                 const ShownPage(),
                 Padding(

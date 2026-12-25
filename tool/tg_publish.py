@@ -107,6 +107,16 @@ def fmt(text, aid=''):
     return body
 
 
+def live_text(m):
+    """What the sheikh wrote about his broadcast, with the links he ticked under it."""
+    body = html.escape((m.get('text') or '').strip()[:3500], quote=False)
+    for key, word in (('live', 'اضغط هنا لدخول البث المباشر'), ('app', 'اضغط هنا لتحميل التطبيق')):
+        u = m.get(key) or ''
+        if u.startswith('https://alemad-auw.pages.dev/'):
+            body += f'\n\n📲 <a href="{html.escape(u)}">{word}</a>'
+    return body
+
+
 def tg(method, **params):
     req = urllib.request.Request(f'https://api.telegram.org/bot{TOKEN}/{method}',
                                  data=json.dumps(params).encode(), headers={'Content-Type': 'application/json'})
@@ -175,7 +185,13 @@ def main():
             continue
         kind, text, aid = m.get('kind'), (m.get('text') or '').strip(), m.get('answerId') or ''
         try:
-            if kind == 'text' and text:
+            if kind == 'text' and text.startswith('الشيخ في بث مباشر الآن'):
+                pass  # the app before 2.0 sent this by itself; now only the sheikh's own press sends
+            elif kind == 'live' and text:
+                if int(m.get('at', 0)) > now - 3 * 3600000:  # an old call to a broadcast is of no use
+                    r = tg('sendMessage', chat_id=MAIN, text=live_text(m), parse_mode='HTML', link_preview_options={'is_disabled': True})
+                    state['ids'].append(r['result']['message_id'])
+            elif kind == 'text' and text:
                 r = tg('sendMessage', chat_id=MAIN, text=fmt(text, aid), parse_mode='HTML', link_preview_options={'is_disabled': True})
                 mid = r['result']['message_id']
                 state['ids'].append(mid)

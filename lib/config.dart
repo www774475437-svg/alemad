@@ -23,6 +23,10 @@ class AppConfig {
   static const version = '2.0.0';
 
   /// Short link: channel answers are «…/#/a/<number>».
+  /// One link for every phone: opens the broadcast in the app, or the phone's own store, or the site.
+  static const liveLink = 'https://alemad-auw.pages.dev/live';
+  static const appLink = 'https://alemad-auw.pages.dev/app';
+
   static String fatwaLink(String id) =>
       id.startsWith('tg-') ? '$siteUrl#/a/${id.substring(3)}' : '$siteUrl#/fatwa/$id';
 

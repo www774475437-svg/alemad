@@ -56,6 +56,23 @@ class LiveStrip extends StatelessWidget {
 
   /// «البث» itself is open: its own card says it.
   static final here = ValueNotifier<bool>(false);
+
+  /// The app was opened for the first time: whoever took it for the broadcast that is on now is brought into it.
+  static bool first = false;
+  static void enterAtFirst(BuildContext context) {
+    if (!first) return;
+    first = false;
+    final c = Cloud.instance, till = DateTime.now().add(const Duration(seconds: 15));
+    void look() {
+      if (!c.liveOn && DateTime.now().isBefore(till)) return;
+      c.removeListener(look);
+      if (c.liveOn && context.mounted && DateTime.now().isBefore(till)) pushPage<void>(context, const LiveRoomScreen());
+    }
+
+    c.addListener(look);
+    look();
+  }
+
   static final changes = Listenable.merge([Cloud.instance, home, away, here, LiveMic.I, AudioCenter.own, AudioCenter.instance]);
   static bool get shown {
     final c = Cloud.instance;

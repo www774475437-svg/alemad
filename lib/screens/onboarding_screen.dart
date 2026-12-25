@@ -8,6 +8,7 @@ import '../ui/kit.dart';
 import '../ui/sf.dart';
 import '../widgets/common.dart' show BareLogo;
 import 'home_shell.dart';
+import 'live_tab.dart' show LiveStrip;
 
 /// The first opening: one quiet page that says what is in the app, then the app itself.
 class OnboardingScreen extends StatelessWidget {
@@ -71,6 +72,7 @@ class OnboardingScreen extends StatelessWidget {
                       style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
                       onPressed: () {
                         Repository.instance.setOnboarded();
+                        LiveStrip.first = true;
                         Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const HomeShell()));
                       },
                       child: const Text('متابعة', style: TextStyle(fontFamily: kUiFont, fontSize: 17.5, fontWeight: FontWeight.w700)),

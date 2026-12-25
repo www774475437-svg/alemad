@@ -59,6 +59,27 @@ class TelegramOut {
     }
   }
 
+  /// The call to a broadcast, as the sheikh wrote it, with the links he chose under it.
+  static Future<String?> queueLive(String text, {bool live = true, bool app = false}) async {
+    try {
+      await _db.collection('tgQueue').add({
+        'kind': 'live',
+        'channel': 'main',
+        'text': text,
+        if (live) 'live': AppConfig.liveLink,
+        if (app) 'app': AppConfig.appLink,
+        'answerId': '',
+        'at': DateTime.now().millisecondsSinceEpoch,
+        'by': Cloud.instance.email,
+        'made': FieldValue.serverTimestamp(),
+      });
+      await _kick();
+      return null;
+    } catch (_) {
+      return 'تعذّر الإرسال، تأكد من الاتصال';
+    }
+  }
+
   /// After an edit in the app, the same post in the channel is edited too.
   static Future<void> queueEdit(String answerId, String text) async {
     if (!(await posted()).containsKey(answerId)) return;

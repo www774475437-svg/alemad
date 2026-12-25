@@ -523,7 +523,7 @@ class LiveControlScreen extends StatefulWidget {
 class _LiveControlScreenState extends State<LiveControlScreen> {
   late final _url = TextEditingController(text: Cloud.instance.liveUrl);
   late final _title = TextEditingController(text: Cloud.instance.liveTitle);
-  bool _announce = true;
+  bool _announce = false;
 
   Future<void> _set(bool on) async {
     if (on && youtubeId(_url.text) == null) {
@@ -534,7 +534,7 @@ class _LiveControlScreenState extends State<LiveControlScreen> {
     final err = await Cloud.instance.setConfig(
         'live', {'on': on, 'sound': false, 'url': _url.text.trim(), 'title': _title.text.trim(), 'room': room}, on ? 'بدء درس مباشر' : 'إنهاء الدرس المباشر');
     if (on && err == null && _announce) {
-      await TelegramOut.queueText('الشيخ في درس مباشر الآن${_title.text.trim().isEmpty ? '' : ': ${_title.text.trim()}'}\n\n${_url.text.trim()}');
+      await TelegramOut.queueLive('لدى الشيخ سلمان العماد بث مباشر الآن${_title.text.trim().isEmpty ? '' : ' بعنوان: «${_title.text.trim()}»'}.\nادخلوا البث المباشر الآن على التطبيق.');
     }
     if (mounted) _say(context, err ?? (on ? 'ظهر البث للناس' : 'انتهى الدرس'), ok: err == null);
     if (mounted) setState(() {});

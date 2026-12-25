@@ -75,7 +75,10 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => LiveStrip.home.value = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      LiveStrip.home.value = true;
+      if (mounted) LiveStrip.enterAtFirst(context);
+    });
     _showWhatsNewOnce();
   }
 
