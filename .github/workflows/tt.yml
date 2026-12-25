@@ -1,0 +1,26 @@
+name: Transcription check
+on: {push: {branches: [yt-test]}}
+permissions: {contents: read}
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main, path: code, sparse-checkout: tool}
+      - uses: actions/checkout@v4
+        with: {ref: site, path: site}
+      - env: {ALEMAD_BOT_TOKEN: "${{ secrets.TELEGRAM_BOT_TOKEN }}"}
+        run: |
+          mkdir out; cat > t.py <<'P'
+          import sys, json, time; sys.path.insert(0, 'code/tool')
+          import tafreegh as t
+          print(t.ask('state'))
+          for it in t.all_items('site'):
+              if it['name'] in ('c77_2233', 'c21_2224', 's6_701'):
+                  a = time.time(); d, why = t.write_out(it, '.'); print(it['name'], why, d and (d['sec'], d['m'], len(d['s'])), round(time.time() - a))
+                  json.dump(d, open('out/%s.json' % it['name'], 'w'), ensure_ascii=False)
+          P
+          python3 t.py
+      - uses: actions/upload-artifact@v4
+        with: {name: out, path: out}
