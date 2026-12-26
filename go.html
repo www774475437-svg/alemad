@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>الشيخ سلمان العماد</title>
+<meta name="description" content="أجوبة الشيخ سلمان بن صالح العماد ودروسه وكتبه">
+<meta property="og:title" content="الشيخ سلمان العماد"><meta property="og:description" content="أجوبة الشيخ سلمان بن صالح العماد ودروسه وكتبه">
+<meta property="og:image" content="https://alemad-auw.pages.dev/icons/Icon-512.png"><meta property="og:type" content="website">
+<style>body{font-family:system-ui,-apple-system,sans-serif;background:#0f3b3a;color:#fff;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;text-align:center}
+.c{padding:28px;max-width:360px}a{display:block;margin:12px 0;padding:14px;border-radius:14px;background:#fff;color:#0f3b3a;text-decoration:none;font-weight:700}
+a.o{background:transparent;color:#fff;border:1px solid #fff8}p{opacity:.85}</style></head>
+<body><div class="c"><h2>الشيخ سلمان العماد</h2><p>جارٍ الفتح…</p>
+<a id="app" href="#">افتح في التطبيق</a><a id="store" href="#">حمّل التطبيق</a><a class="o" id="web" href="./">اقرأ في الموقع</a></div>
+<script>
+// يفتح الجواب نفسه في التطبيق إن كان مثبتًا، وإلا فمتجر الجوال (جوجل بلاي أو آب ستور)، وفي الحاسوب يفتح الموقع.
+var SCHEME = 'alemad', PKG = 'com.alemad.alemad';
+var PLAY = 'https://play.google.com/store/apps/details?id=' + PKG;
+var APPSTORE = '';   // رابط آب ستور حين يُنشر التطبيق هناك
+var route = (location.hash || '#/').slice(1);
+if (route.charAt(0) !== '/') route = '/' + route;
+var web = './#' + route;
+var ua = navigator.userAgent || '';
+var android = /android/i.test(ua), ios = /iphone|ipad|ipod/i.test(ua) || (/Macintosh/.test(ua) && 'ontouchend' in document);
+var appUrl = SCHEME + '://open' + route;
+var intent = 'intent://open' + route + '#Intent;scheme=' + SCHEME + ';package=' + PKG + ';S.browser_fallback_url=' + encodeURIComponent(PLAY) + ';end';
+var store = android ? PLAY : (ios ? (APPSTORE || web) : web);
+document.getElementById('app').href = android ? intent : appUrl;
+document.getElementById('store').href = store;
+document.getElementById('web').href = web;
+if (!android && !ios) document.getElementById('store').style.display = 'none';
+if (android) { location.href = intent; }
+else if (ios) {
+  var t = Date.now(); location.href = appUrl;
+  setTimeout(function () { if (!document.hidden && Date.now() - t < 2500) location.replace(store); }, 1600);
+} else { location.replace(web); }
+</script></body></html>
