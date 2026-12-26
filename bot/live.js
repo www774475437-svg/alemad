@@ -2,7 +2,7 @@
 // socket), everyone listening gets it at once from one long answer each, and the whole of it is kept so
 // that it can be cut, named and published afterwards. One room, one object.
 import { DurableObject } from 'cloudflare:workers';
-import { tellApp } from './push.js';
+import { tellApp, tellAsk } from './push.js';
 import { hear, chapters } from './words.js';
 
 const PROJECT = 'alemad-3970a';
@@ -10,6 +10,7 @@ const RATES = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12
 const FLUSH = 344; // frames of one kept piece, about eight seconds
 const LEFT = 3 * 3600; // seconds without the sheikh's phone at all before a forgotten broadcast is closed and kept
 const KEPT = 30 * 86400e3; // how long what was deleted can still be brought back
+const ENDED = 3 * 3600e3; // how long people are told that a broadcast ended
 const SAID = 6000; // between two comments of one person
 const CORS = {
   'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, range, *', 'access-control-allow-methods': 'GET,POST,OPTIONS',
@@ -149,6 +150,8 @@ const parse = (t, d) => { try { return t ? JSON.parse(t) : d; } catch { return d
 const token = req => (req.headers.get('authorization') || '').replace(/^Bearer /, '');
 const line = (t, n) => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 
+const p0 = w => w?.uid || Math.random().toString(36).slice(2);
+
 export class LiveRoom extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -157,8 +160,10 @@ export class LiveRoom extends DurableObject {
       frames INTEGER DEFAULT 0, state TEXT, keep TEXT, key TEXT, seq INTEGER DEFAULT 0, by TEXT)`);
     sql.exec('CREATE TABLE IF NOT EXISTS part(rec TEXT, n INTEGER, f0 INTEGER, cnt INTEGER, sizes BLOB, data BLOB, PRIMARY KEY(rec, n))');
     const has = new Set([...sql.exec('PRAGMA table_info(rec)')].map(c => c.name));
+    // open: may be heard before it is published · fin: when it ended · trial: nobody sees it · tg: the message about it in the channel · sum: how many came
     // room: how the room is set (JSON) · series · who speaks · marks: moments · gone: when deleted · tele: goes to Telegram · doc: its words · job: writing it out
-    for (const [c, t] of [['room', 'TEXT'], ['series', 'TEXT'], ['who', 'TEXT'], ['marks', 'TEXT'], ['gone', 'INTEGER'], ['tele', 'INTEGER'], ['doc', 'TEXT'], ['job', 'TEXT']]) {
+    for (const [c, t] of [['room', 'TEXT'], ['series', 'TEXT'], ['who', 'TEXT'], ['marks', 'TEXT'], ['gone', 'INTEGER'], ['tele', 'INTEGER'], ['doc', 'TEXT'], ['job', 'TEXT'],
+      ['open', 'INTEGER'], ['fin', 'INTEGER'], ['trial', 'INTEGER'], ['tg', 'TEXT'], ['sum', 'TEXT']]) {
       if (!has.has(c)) sql.exec(`ALTER TABLE rec ADD COLUMN ${c} ${t}`);
     }
     // vis: «all», or «host» for the sheikh alone; dest: whom a private answer is for; q: a question put before the sheikh; done: the second it was answered at
@@ -168,6 +173,7 @@ export class LiveRoom extends DurableObject {
     sql.exec('CREATE TABLE IF NOT EXISTS speaker(email TEXT PRIMARY KEY, name TEXT, at INTEGER)');
     sql.exec('CREATE TABLE IF NOT EXISTS blob(id TEXT PRIMARY KEY, rec TEXT, type TEXT, at INTEGER, data BLOB)');
     sql.exec('CREATE TABLE IF NOT EXISTS heard(rec TEXT, n INTEGER, f0 INTEGER, f1 INTEGER, tries INTEGER DEFAULT 0, body TEXT, PRIMARY KEY(rec, n))');
+    sql.exec('CREATE TABLE IF NOT EXISTS head(rec TEXT, who TEXT, PRIMARY KEY(rec, who))');
     this.ears = new Set();
     this.peers = new Map(); // socket → who is in the room
     this.tail = []; // the last seconds, for whoever comes in
@@ -220,7 +226,8 @@ export class LiveRoom extends DurableObject {
     if (p === '/live/rec') return this.edit(req);
     if (p === '/live/speakers') return this.speakers(req);
     if (p === '/live/put') return this.put(req, u);
-    if (p === '/live/out') return this.outbox(req);
+    if (p === '/live/out') return this.outbox(req, u);
+    if (p === '/live/tg') return this.message(req);
     let m = p.match(/^\/live\/rec\/([a-z0-9]+)\.m4a$/);
     if (m) return this.file(req, u, m[1]);
     m = p.match(/^\/live\/rec\/([a-z0-9]+)\/(text|talk)$/);
@@ -234,20 +241,30 @@ export class LiveRoom extends DurableObject {
   get sec() { return this.rec ? ((this.rec.frames || 0) + this.wait.length) * 1024 / (RATES[this.conf?.sr] || 44100) : 0; }
   get count() { let n = 0; for (const p of this.peers.values()) if (!p.boss) n++; return Math.max(n, this.ears.size); }
 
-  state() {
-    if (!this.rec) return { on: false };
+  /** How it stands. [inside]: said to the sheikh's own side, which alone knows of a trial. */
+  state(inside) {
+    if (!this.rec || (this.rec.trial && !inside)) return { on: false, last: this.last() || null };
     const r = this.room;
     return {
+      ...(inside ? { trial: !!this.rec.trial, open: !!this.rec.open } : {}),
       on: true, id: this.rec.id, title: this.rec.title, series: this.rec.series || '', who: this.rec.who || '', since: this.rec.at, n: this.count, now: Date.now(),
       phase: r.phase, begin: r.begin, mode: r.mode, talk: r.talk, hands: r.hands, muted: r.muted, away: r.phase === 'on' && !this.voice, floor: r.floor && r.floor.name,
       book: r.book, photo: r.photo, sound: !!this.conf && r.phase === 'on', quiet: Date.now() - this.heard > 4000,
     };
   }
 
+  /** The one that ended a little while ago, so that whoever comes for it is told. */
+  last() {
+    const r = this.one("SELECT * FROM rec WHERE state<>'live' AND trial IS NULL AND gone IS NULL AND fin > ? ORDER BY fin DESC LIMIT 1", Date.now() - ENDED);
+    return r ? { id: r.id, title: r.title || '', who: r.who || '', at: r.at, end: r.fin, can: r.state === 'pub' || !!r.open } : undefined;
+  }
+  came(who) { if (who && this.rec) this.sql.exec('INSERT OR IGNORE INTO head(rec,who) VALUES(?,?)', this.rec.id, String(who).slice(0, 64)); }
+
   // ---- listening
 
   listen(req, u) {
-    if (!this.rec || this.room.phase !== 'on') return out({ on: false }, 404);
+    if (!this.rec || this.rec.trial || this.room.phase !== 'on') return out({ on: false }, 404);
+    this.came(u.searchParams.get('d'));
     const room = this;
     let ear;
     // «now»: for the sheikh hearing the one he let speak, with as little of the past as can be
@@ -291,6 +308,7 @@ export class LiveRoom extends DurableObject {
       if (this.told !== this.count) { this.told = this.count; this.all({ t: 'n', n: this.told }); }
       const away = this.room.phase === 'on' && !this.voice;
       if (away !== this.wasAway) { this.wasAway = away; this.tell(); }
+      if (this.told > (this.peak || 0)) this.peak = this.told;
       if (++tick % 60 === 0) this.mirror();
     }, 1000);
   }
@@ -299,7 +317,7 @@ export class LiveRoom extends DurableObject {
 
   all(m, only) { const s = J(m); for (const [ws, p] of this.peers) if (!only || only(p)) try { ws.send(s); } catch { this.peers.delete(ws); } }
   bosses(m) { this.all(m, p => p.boss || p.mod); }
-  tell() { this.all({ t: 'st', ...this.state() }); }
+  tell() { this.all({ t: 'st', ...this.state(true), trial: this.rec?.trial ? true : undefined }); }
   crowd() {
     if (this.crowding) return;
     this.crowding = setTimeout(() => {
@@ -359,13 +377,14 @@ export class LiveRoom extends DurableObject {
 
   async hello(ws, m) {
     const who = m.token ? await person(this.env, m.token) : null;
-    if (!this.rec) { ws.send('{"t":"end"}'); return ws.close(1000, 'end'); }
-    const boss = !!who && (who.staff || (who.email && who.email === this.rec.by));
+    const boss = !!who && !!this.rec && (who.staff || (who.email && who.email === this.rec.by));
+    if (!this.rec || (this.rec.trial && !boss)) { ws.send('{"t":"end"}'); return ws.close(1000, 'end'); }
+    if (!boss) this.came(m.d || p0(who));
     const p = { uid: who?.uid || null, name: line(m.name || who?.name, 40) || 'متابع', boss, mod: !!who && this.room.mods.includes(who.uid), hand: 0, last: 0 };
     const fresh = p.uid && !boss && ![...this.peers.values()].some(x => x.uid === p.uid);
     this.peers.set(ws, p);
     const rows = [...this.sql.exec('SELECT * FROM msg WHERE rec=? ORDER BY id DESC LIMIT 200', this.rec.id)].reverse().filter(x => this.sees(x, p));
-    ws.send(J({ t: 'hi', boss, mod: p.mod, out: this.room.out.includes(p.uid), st: this.state(), msgs: rows.map(x => this.shape(x, p)), marks: boss ? parse(this.rec.marks, []) : undefined }));
+    ws.send(J({ t: 'hi', boss, mod: p.mod, out: this.room.out.includes(p.uid), st: this.state(true), msgs: rows.map(x => this.shape(x, p)), marks: boss ? parse(this.rec.marks, []) : undefined }));
     if (fresh && !m.quiet && this.room.mode !== 'khutba') this.all({ t: 'in', name: p.name });
     this.crowd();
   }
@@ -441,6 +460,7 @@ export class LiveRoom extends DurableObject {
       if (m.photo === null) r.photo = null;
       if (m.title !== undefined) { this.rec.title = line(m.title, 160); this.sql.exec('UPDATE rec SET title=? WHERE id=?', this.rec.title, this.rec.id); }
       if (m.series !== undefined) { this.rec.series = line(m.series, 120); this.sql.exec('UPDATE rec SET series=? WHERE id=?', this.rec.series, this.rec.id); }
+      if (typeof m.open === 'boolean') { this.rec.open = m.open ? 1 : 0; this.sql.exec('UPDATE rec SET open=? WHERE id=?', this.rec.open, this.rec.id); }
       if (m.start && r.phase === 'wait') this.start();
       this.save();
       this.tell();
@@ -506,7 +526,7 @@ export class LiveRoom extends DurableObject {
           try { old?.close(4000, 'moved'); } catch { /* gone */ }
           if (!this.rec) this.begin(m, who, sp);
           this.heard = this.seen = Date.now();
-          ws.send(J({ ok: true, id: this.rec.id, seq: this.seq, since: this.rec.at, n: this.count, st: this.state() }));
+          ws.send(J({ ok: true, id: this.rec.id, seq: this.seq, since: this.rec.at, n: this.count, st: this.state(true) }));
           this.tell();
         } else if (!ok || ok === 'guest') ws.close(4003, 'no');
         else if (m.title !== undefined && this.rec) {
@@ -534,13 +554,13 @@ export class LiveRoom extends DurableObject {
     const key = [...crypto.getRandomValues(new Uint8Array(12))].map(x => x.toString(36)).join('');
     const o = m.room || {};
     this.room = this.setup({
-      phase: +o.begin > Date.now() ? 'wait' : 'on', begin: +o.begin || 0, hands: o.hands !== false,
+      phase: +o.begin > Date.now() && !o.trial ? 'wait' : 'on', begin: o.trial ? 0 : +o.begin || 0, hands: o.hands !== false,
       mode: ['dars', 'khutba', 'quran'].includes(o.mode) ? o.mode : 'dars', talk: ['all', 'host', 'off'].includes(o.talk) ? o.talk : 'all',
     });
-    this.sql.exec("INSERT INTO rec(id,title,at,state,key,by,series,who,room) VALUES(?,?,?,'live',?,?,?,?,?)", id, line(m.title, 160), Date.now(), key, who.email,
-      line(o.series, 120) || null, sp ? sp.name : line(o.who, 60) || null, J(this.room));
+    this.sql.exec("INSERT INTO rec(id,title,at,state,key,by,series,who,room,open,trial) VALUES(?,?,?,'live',?,?,?,?,?,?,?)", id, line(m.title, 160), Date.now(), key, who.email,
+      line(o.series, 120) || null, sp ? sp.name : line(o.who, 60) || null, J(this.room), o.open && !o.trial ? 1 : 0, o.trial ? 1 : null);
     this.rec = this.one('SELECT * FROM rec WHERE id=?', id);
-    this.conf = null; this.seq = 0; this.tail = []; this.wait = []; this.rest = new Uint8Array(0); this.wasAway = false; this.seen = Date.now();
+    this.conf = null; this.seq = 0; this.tail = []; this.wait = []; this.rest = new Uint8Array(0); this.wasAway = false; this.seen = Date.now(); this.peak = 0; this.told = undefined;
     this.beat();
     this.arm();
     this.mirror(true);
@@ -556,9 +576,10 @@ export class LiveRoom extends DurableObject {
 
   /** The app's own database is told, so every phone knows it, and the notification goes out. */
   mirror(loud) {
-    const r = this.rec, m = this.room;
+    const r = this.rec, m = this.room, z = r ? null : this.last();
+    if (r?.trial) return;
     const live = r ? { on: true, sound: true, title: r.title, room: String(r.at), rec: r.id, url: '', n: this.count, talk: m.talk !== 'off', phase: m.phase, begin: m.begin, mode: m.mode, who: r.who || '' }
-      : { on: false, sound: true, title: '', room: '', url: '', n: 0, talk: true };
+      : { on: false, sound: true, title: '', room: '', url: '', n: 0, talk: true, ...(z ? { last: z.id, lastTitle: z.title, lastEnd: z.end, lastCan: z.can } : {}) };
     this.ctx.waitUntil(tellApp(this.env, live, loud || !r).catch(e => console.log('mirror', String(e))));
   }
 
@@ -610,14 +631,20 @@ export class LiveRoom extends DurableObject {
     for (const e of this.ears) { try { e.c.close(); } catch { /* gone */ } }
     this.ears.clear();
     this.tail = [];
-    this.mirror(true);
-    const kept = secs >= 5;
+    const kept = secs >= 5, n = (q, ...a) => this.one(q, r.id, ...a).n;
+    if (kept) {
+      const sum = { came: n('SELECT COUNT(*) AS n FROM head WHERE rec=?'), most: Math.max(this.peak || 0, 0),
+        said: n("SELECT COUNT(*) AS n FROM msg WHERE rec=? AND uid<>'sheikh'"), asked: n('SELECT COUNT(*) AS n FROM msg WHERE rec=? AND q>0') };
+      sum.came = Math.max(sum.came, sum.most);
+      this.sql.exec("UPDATE rec SET state='draft', fin=?, sum=? WHERE id=?", Math.min(Date.now(), (this.seen || Date.now()) + 5000), J(sum), r.id);
+    }
+    this.sql.exec('DELETE FROM head WHERE rec=?', r.id);
+    if (!r.trial) this.mirror(true);
     for (const [ws, p] of this.peers) { try { ws.send(J({ t: 'end', id: kept && p.boss ? r.id : undefined, secs: Math.round(secs) })); ws.close(1000, 'end'); } catch { /* gone */ } }
     this.peers.clear();
     try { this.guest?.close(1000, 'end'); } catch { /* gone */ }
     this.guest = null;
     if (!kept) { this.drop(r.id); return null; }
-    this.sql.exec("UPDATE rec SET state='draft' WHERE id=?", r.id);
     this.write(r.id);
     return { id: r.id, secs };
   }
@@ -670,6 +697,48 @@ export class LiveRoom extends DurableObject {
     }
   }
 
+  // ---- the message about it in the channel
+
+  /** What the message becomes once the broadcast is over: when it was, and where its recording is. */
+  after(r) {
+    const at = (t, o) => new Intl.DateTimeFormat('ar-EG-u-nu-latn', { timeZone: 'Asia/Riyadh', ...o }).format(t).replace(/[\u200e\u200f]/g, '');
+    const hour = t => at(t, { hour: 'numeric', minute: '2-digit' }), end = r.fin || r.at;
+    const where = r.gone ? '' : r.state === 'pub' ? (r.tele >= 2 ? 'تجد التسجيل في القناة وفي تطبيق الشيخ.' : 'تجد التسجيل في تطبيق الشيخ.')
+      : r.open ? 'تستطيع أن تستمع إليه الآن في تطبيق الشيخ.' : 'سيُنشر التسجيل في تطبيق الشيخ قريبًا إن شاء الله.';
+    return [`انتهى البث المباشر ${r.who ? `مع ${r.who}` : 'للشيخ سلمان العماد'}`, r.title ? `«${r.title}»` : null, '',
+      `بدأ الساعة ${hour(r.at)}، وانتهى الساعة ${hour(end)} بتوقيت مكة المكرمة.`, at(r.at, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), '',
+      where, 'وتجد البثوث القادمة كلها في التطبيق.'].filter(x => x !== null && (x || x === '')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  tg(r) {
+    const t = parse(r.tg, null), can = !r.gone && (r.state === 'pub' || !!r.open);
+    return { sent: !!t, follow: t?.follow !== false, end: t?.end || '', auto: this.after(r), can };
+  }
+  /** The sheikh sent the message, changed what it becomes at the end, or wants it left as it is. */
+  async message(req) {
+    if (req.method !== 'POST') return out({ error: 'post' }, 405);
+    if (!await staff(this.env, token(req))) return out({ error: 'no' }, 403);
+    const m = await req.json(), r = this.one('SELECT * FROM rec WHERE id=?', String(m.id));
+    if (!r) return out({ error: 'gone' }, 404);
+    const t = { ...parse(r.tg, {}) };
+    if (typeof m.follow === 'boolean') t.follow = m.follow;
+    if (m.end !== undefined) t.end = String(m.end || '').trim().slice(0, 3000);
+    this.sql.exec('UPDATE rec SET tg=? WHERE id=?', J(t), r.id);
+    if (this.rec?.id === r.id) this.rec.tg = J(t);
+    return out({ ok: true, tg: this.tg({ ...r, tg: J(t) }) });
+  }
+
+  /** Questions of the room that were not answered go to «اسأل الشيخ», each under the name of who asked it. */
+  left(id) {
+    return [...this.sql.exec(`SELECT * FROM msg WHERE rec=? AND q=1 AND done IS NULL AND uid IS NOT NULL AND uid<>'sheikh'
+      AND id NOT IN (SELECT re FROM msg WHERE rec=? AND re IS NOT NULL AND uid='sheikh') ORDER BY id LIMIT 200`, id, id)];
+  }
+  async toAsk(r) {
+    const l = this.left(r.id);
+    if (l.length) await tellAsk(this.env, l.map(m => ({ uid: m.uid, name: m.name === 'متابع' ? '' : m.name, text: m.text, live: r.title || 'بث مباشر' })));
+    for (const m of l) this.sql.exec('UPDATE msg SET q=2 WHERE id=?', m.id);
+    return l.length;
+  }
+
   // ---- what was recorded
 
   drop(id) {
@@ -683,16 +752,17 @@ export class LiveRoom extends DurableObject {
   row(r, mine) {
     const rate = RATES[r.sr] || 44100, keep = r.keep ? JSON.parse(r.keep) : null;
     const n = keep ? keep.reduce((a, [x, y]) => a + y - x, 0) : r.frames;
-    const x = { id: r.id, title: r.title, at: r.at, secs: Math.round(n * 1024 / rate), series: r.series || '', who: r.who || '', text: !!r.doc };
+    const x = { id: r.id, title: r.title, at: r.at, secs: Math.round(n * 1024 / rate), series: r.series || '', who: r.who || '', text: !!r.doc, open: r.state !== 'pub' && !!r.open };
     return mine ? { ...x, pub: r.state === 'pub', key: r.key, full: r.frames * 1024 / rate, keep: keep && keep.map(([a, b, s]) => [a * 1024 / rate, b * 1024 / rate, ...(s ? [s] : [])]),
-      gone: r.gone || undefined, tele: r.tele || 0, job: r.job || '', marks: parse(r.marks, []) } : x;
+      gone: r.gone || undefined, tele: r.tele || 0, job: r.job || '', marks: parse(r.marks, []),
+      open: !!r.open, end: r.fin || undefined, trial: !!r.trial, sum: parse(r.sum, undefined), left: r.sum ? this.left(r.id).length : 0, tg: this.tg(r) } : x;
   }
 
   async list(req) {
     const mine = token(req) ? await staff(this.env, token(req)) : null;
     if (mine) for (const r of [...this.sql.exec('SELECT id FROM rec WHERE gone IS NOT NULL AND gone < ?', Date.now() - KEPT)]) this.drop(r.id);
-    const rows = [...this.sql.exec(`SELECT * FROM rec WHERE state ${mine ? "IN ('pub','draft')" : "='pub'"} ${mine ? '' : 'AND gone IS NULL'} ORDER BY at DESC LIMIT 400`)];
-    return out({ items: rows.filter(r => !r.gone).map(r => this.row(r, mine)), bin: mine ? rows.filter(r => r.gone).map(r => this.row(r, true)) : undefined, live: this.state(), used: mine ? this.sql.databaseSize : undefined });
+    const rows = [...this.sql.exec(`SELECT * FROM rec WHERE state ${mine ? "IN ('pub','draft')" : "<>'live' AND (state='pub' OR open=1) AND gone IS NULL"} ORDER BY at DESC LIMIT 400`)];
+    return out({ items: rows.filter(r => !r.gone).map(r => this.row(r, mine)), bin: mine ? rows.filter(r => r.gone).map(r => this.row(r, true)) : undefined, live: this.state(!!mine), used: mine ? this.sql.databaseSize : undefined });
   }
 
   async edit(req) {
@@ -703,6 +773,7 @@ export class LiveRoom extends DurableObject {
     const set = (c, v) => this.sql.exec(`UPDATE rec SET ${c}=? WHERE id=?`, v, r.id);
     if (m.del) set('gone', Date.now());
     if (m.back) set('gone', null);
+    if ((m.del || m.back) && !this.rec) this.mirror(true);
     if (m.forever) { this.drop(r.id); return out({ ok: true }); }
     const rate = RATES[r.sr] || 44100;
     if (m.title !== undefined) set('title', line(m.title, 160));
@@ -732,15 +803,22 @@ export class LiveRoom extends DurableObject {
       doc.fixed = true;
       set('doc', J(doc));
     }
+    if (m.open !== undefined) { set('open', m.open ? 1 : 0); if (!this.rec) this.mirror(true); }
+    if (m.ask) {
+      try { return out({ ok: true, moved: await this.toAsk(r) }); } catch (e) { console.log('ask', String(e)); return out({ error: 'ask' }, 502); }
+    }
     if (m.tele !== undefined) set('tele', m.tele ? 1 : 0);
-    if (m.pub !== undefined) this.sql.exec('UPDATE rec SET state=? WHERE id=?', m.pub ? 'pub' : 'draft', r.id);
+    if (m.pub !== undefined) { // hidden again means hidden: it is not left open by the way
+      this.sql.exec('UPDATE rec SET state=?, open=?, trial=NULL WHERE id=?', m.pub ? 'pub' : 'draft', m.pub ? r.open : 0, r.id);
+      if (!this.rec) this.mirror(true);
+    }
     return out({ ok: true, item: this.row(this.one('SELECT * FROM rec WHERE id=?', r.id), true) });
   }
 
   /** The words, or the comments, of a recording, moved to where they stand after the cutting. */
   beside(u, id, what) {
     const r = this.one("SELECT * FROM rec WHERE id=? AND state<>'live'", id), mine = r && u.searchParams.get('k') === r.key;
-    if (!r || (!mine && (r.state !== 'pub' || r.gone))) return out({ error: 'gone' }, 404);
+    if (!r || (!mine && ((r.state !== 'pub' && !r.open) || r.gone))) return out({ error: 'gone' }, 404);
     const rate = RATES[r.sr] || 44100, whole = mine && u.searchParams.has('full');
     const cut = this.cut(r, whole).map(([a, b, s]) => [a * 1024 / rate, b * 1024 / rate, s]);
     let at = 0;
@@ -806,7 +884,7 @@ export class LiveRoom extends DurableObject {
 
   file(req, u, id) {
     const r = this.one("SELECT * FROM rec WHERE id=? AND state<>'live'", id), mine = r && u.searchParams.get('k') === r.key;
-    if (!r || (!mine && (r.state !== 'pub' || r.gone)) || !r.frames) return out({ error: 'gone' }, 404);
+    if (!r || (!mine && ((r.state !== 'pub' && !r.open) || r.gone)) || !r.frames) return out({ error: 'gone' }, 404);
     const plan = this.plan(r, mine && u.searchParams.has('full')), size = plan.size;
     const h = { ...CORS, 'content-type': 'audio/mp4', 'accept-ranges': 'bytes', 'cache-control': 'no-cache' };
     const m = (req.headers.get('range') || '').match(/^bytes=(\d*)-(\d*)$/);
@@ -880,11 +958,19 @@ export class LiveRoom extends DurableObject {
 
   // ---- the server that carries what was published to Telegram (it comes through /tr/live, with its key)
 
-  async outbox(req) {
+  async outbox(req, u) {
     if (req.headers.get('x-inside') !== 'yes') return out({ error: 'no' }, 403);
     if (req.method === 'POST') { const m = await req.json(); this.sql.exec('UPDATE rec SET tele=? WHERE id=?', +m.tele, String(m.id)); return out({ ok: true }); }
     // tele: 1 asked for · 2 in the sheikh's channel · 3 in the recordings channel too
-    return out({ ok: true, list: [...this.sql.exec("SELECT * FROM rec WHERE state='pub' AND gone IS NULL AND tele IN (1,2) ORDER BY at")].map(r => ({ ...this.row(r, false), tele: r.tele })) });
+    // of the broadcasts that have a message in the channel: what it is to say now (nothing while on the air)
+    const of = (u.searchParams.get('of') || '').split(',').filter(Boolean).slice(0, 60).map(id => {
+      const r = this.one('SELECT * FROM rec WHERE id=?', id);
+      if (!r) return { id, none: true };
+      if (r.state === 'live') return { id, live: true };
+      const t = this.tg(r);
+      return { id, text: t.follow ? t.end || t.auto : null, can: t.can };
+    });
+    return out({ ok: true, of, list: [...this.sql.exec("SELECT * FROM rec WHERE state='pub' AND gone IS NULL AND tele IN (1,2) ORDER BY at")].map(r => ({ ...this.row(r, false), tele: r.tele })) });
   }
 }
 

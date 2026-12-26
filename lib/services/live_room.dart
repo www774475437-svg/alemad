@@ -1,14 +1,17 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' show Random;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'cloud.dart';
 import 'lesson_search.dart' show LessonSearch;
 import 'live.dart';
+import 'safe_prefs.dart';
 
 /// One thing written in the room.
 class RoomMsg {
@@ -161,7 +164,7 @@ class RoomLink extends ChangeNotifier {
       _ws = ws;
       _as = u?.uid ?? '';
       ws.stream.listen((m) => _hear(ws, m), onDone: () => _lost(ws), onError: (_) => _lost(ws));
-      ws.sink.add(jsonEncode({'t': 'hi', 'token': token, 'name': Cloud.instance.nameToShow, 'quiet': _try > 0}));
+      ws.sink.add(jsonEncode({'t': 'hi', 'token': token, 'name': Cloud.instance.nameToShow, 'quiet': _try > 0, 'd': await device()}));
     } catch (_) {
       _later();
     } finally {
@@ -272,6 +275,18 @@ class RoomLink extends ChangeNotifier {
     } catch (_) {
       return null;
     }
+  }
+
+  /// A number of this phone, made once, so that one listener is counted once.
+  static Future<String> device() async {
+    final p = await SharedPreferences.getInstance();
+    var d = p.safeString('liveDevice') ?? '';
+    if (d.isEmpty) {
+      final r = Random.secure();
+      d = [for (var i = 0; i < 16; i++) r.nextInt(36).toRadixString(36)].join();
+      await p.setString('liveDevice', d);
+    }
+    return d;
   }
 
   static Future<String> link(String id, String kind) async => '${await LessonSearch.base()}/live/got/$id.$kind';

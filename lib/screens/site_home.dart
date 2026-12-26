@@ -69,19 +69,20 @@ class SiteSectionsGrid extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: SiteData.instance,
         builder: (context, _) {
-          final items = <(IconData, String, Widget)>[
-            (CupertinoIcons.person_crop_circle_fill, 'الترجمة', const BioScreen()),
-            (CupertinoIcons.waveform, 'التلاوات', const AudioGroupScreen(group: 'التلاوات')),
-            (CupertinoIcons.mic_fill, 'الدروس', const SiteLessonsScreen()),
-            (Sf.mosque, 'الخطب', const AudioGroupScreen(group: 'الخطب والمحاضرات')),
-            (CupertinoIcons.shield_fill, 'الردود', const AudioGroupScreen(group: 'الردود')),
-            (CupertinoIcons.doc_text_fill, 'المقالات', const ArticlesScreen()),
-            (CupertinoIcons.chat_bubble_2_fill, 'الفتاوى', const TextsScreen(title: 'الفتاوى', sections: ['فقه العبادات', 'فقه المعاملات'])),
-            (CupertinoIcons.pencil_outline, 'القصائد', const TextsScreen(title: 'القصائد', sections: ['القصائد'])),
-            (CupertinoIcons.book_fill, 'المؤلفات', const BooksTab()),
-            (CupertinoIcons.folder_fill, 'الوثائق', const DocsScreen()),
-            (CupertinoIcons.question_circle_fill, 'اسأل الشيخ', const AskScreen()),
-            (CupertinoIcons.person_2_fill, 'المشايخ', const TrustedScholarsScreen()),
+          // each has a colour of its own, as the signs of the iPhone do
+          final items = <(IconData, String, Widget, Color)>[
+            (CupertinoIcons.person_crop_circle_fill, 'الترجمة', const BioScreen(), const Color(0xFF8E8E93)),
+            (CupertinoIcons.waveform, 'التلاوات', const AudioGroupScreen(group: 'التلاوات'), const Color(0xFFAF52DE)),
+            (CupertinoIcons.mic_fill, 'الدروس', const SiteLessonsScreen(), const Color(0xFF007AFF)),
+            (Sf.mosque, 'الخطب', const AudioGroupScreen(group: 'الخطب والمحاضرات'), const Color(0xFF34C759)),
+            (CupertinoIcons.shield_fill, 'الردود', const AudioGroupScreen(group: 'الردود'), const Color(0xFFFF3B30)),
+            (CupertinoIcons.doc_text_fill, 'المقالات', const ArticlesScreen(), const Color(0xFF30B0C7)),
+            (CupertinoIcons.chat_bubble_2_fill, 'الفتاوى', const TextsScreen(title: 'الفتاوى', sections: ['فقه العبادات', 'فقه المعاملات']), const Color(0xFFFF9500)),
+            (CupertinoIcons.pencil_outline, 'القصائد', const TextsScreen(title: 'القصائد', sections: ['القصائد']), const Color(0xFFFF2D55)),
+            (CupertinoIcons.book_fill, 'المؤلفات', const BooksTab(), const Color(0xFF5856D6)),
+            (CupertinoIcons.folder_fill, 'الوثائق', const DocsScreen(), const Color(0xFF32ADE6)),
+            (CupertinoIcons.question_circle_fill, 'اسأل الشيخ', const AskScreen(), const Color(0xFFFFB300)),
+            (CupertinoIcons.person_2_fill, 'المشايخ', const TrustedScholarsScreen(), const Color(0xFFA2845E)),
           ];
           final wide = MediaQuery.sizeOf(context).width;
           final cols = wide > 900 ? 6 : 4;
@@ -103,13 +104,7 @@ class SiteSectionsGrid extends StatelessWidget {
                                   borderRadius: BorderRadius.circular(18),
                                   onTap: () => _push(context, items[i].$3),
                                   child: Column(mainAxisSize: MainAxisSize.min, children: [
-                                    Container(
-                                      width: 54,
-                                      height: 54,
-                                      decoration: BoxDecoration(
-                                          gradient: toneGrad(context, alpha: isDark(context) ? .20 : .10), borderRadius: BorderRadius.circular(18)),
-                                      child: ToneShade(child: Icon(items[i].$1, size: 26, color: accentOf(context))),
-                                    ),
+                                    IconSquare(items[i].$1, color: items[i].$4, size: 54),
                                     const SizedBox(height: 7),
                                     Padding(
                                       padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -246,7 +241,7 @@ class LessonFieldsRow extends StatelessWidget {
                   padding: const EdgeInsets.all(15),
                   onTap: () => _push(context, SiteLessonsScreen(initial: i)),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    SeriesMark(fieldIcon(fields[i].name), size: 42),
+                    IconSquare(fieldIcon(fields[i].name), color: fieldTint(fields[i].name), size: 42),
                     const Spacer(),
                     Text(fields[i].name,
                         maxLines: 1,

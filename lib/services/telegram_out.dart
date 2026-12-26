@@ -60,7 +60,7 @@ class TelegramOut {
   }
 
   /// The call to a broadcast, as the sheikh wrote it, with the links he chose under it.
-  static Future<String?> queueLive(String text, {bool live = true, bool app = false}) async {
+  static Future<String?> queueLive(String text, {bool live = true, bool app = false, String rec = ''}) async {
     try {
       await _db.collection('tgQueue').add({
         'kind': 'live',
@@ -68,6 +68,7 @@ class TelegramOut {
         'text': text,
         if (live) 'live': AppConfig.liveLink,
         if (app) 'app': AppConfig.appLink,
+        if (rec.isNotEmpty) 'rec': rec,
         'answerId': '',
         'at': DateTime.now().millisecondsSinceEpoch,
         'by': Cloud.instance.email,

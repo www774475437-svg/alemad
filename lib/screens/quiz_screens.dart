@@ -698,7 +698,7 @@ class _QuestionScreenState extends State<QuestionScreen> {
               if (v == 'share') {
                 await Share.share('سؤال من قسم الأسئلة في تطبيق «سلمان العماد»:\n\n${q.text}\n\n'
                     '${q.type == QuizType.trueFalse ? 'صح أم خطأ؟' : [for (var i = 0; i < q.choices.length; i++) '${'أبجدهوزحطي'[i % 10]}) ${q.choices[i]}'].join('\n')}'
-                    '\n\nأجب في التطبيق: https://www774475437-svg.github.io/alemad');
+                    '\n\nأجب في التطبيق: https://alemad-auw.pages.dev');
               }
               if (v == 'who' && context.mounted) {
                 await Navigator.of(context).push(MaterialPageRoute(builder: (_) => QuizAnswersScreen(q: q)));
@@ -855,7 +855,7 @@ class _QuestionScreenState extends State<QuestionScreen> {
                   icon: const Icon(Sf.share_outlined),
                   label: const Text('شارك النتيجة'),
                   onPressed: () => shareBoundary(context, _cardKey,
-                      '${q.text}\n\n${ok ? 'أجبت صحيحاً ✅' : 'أخطأت ❌'} في قسم الأسئلة من تطبيق «سلمان العماد»\nhttps://www774475437-svg.github.io/alemad'),
+                      '${q.text}\n\n${ok ? 'أجبت صحيحاً ✅' : 'أخطأت ❌'} في قسم الأسئلة من تطبيق «سلمان العماد»\nhttps://alemad-auw.pages.dev'),
                 ),
               ),
               if (widget.queue.isNotEmpty) ...[
@@ -1312,7 +1312,7 @@ class _QuizProfileScreenState extends State<QuizProfileScreen> {
               icon: const Icon(Sf.share_outlined),
               label: const Text('شارك نتيجتي صورةً'),
               onPressed: () => shareBoundary(context, _key,
-                  'نتيجتي في قسم الأسئلة من تطبيق «سلمان العماد»: ${quiz.right} جواباً صحيحاً\nhttps://www774475437-svg.github.io/alemad'),
+                  'نتيجتي في قسم الأسئلة من تطبيق «سلمان العماد»: ${quiz.right} جواباً صحيحاً\nhttps://alemad-auw.pages.dev'),
             ),
             const SizedBox(height: 16),
             const Text('الشارات', style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold, fontSize: 17)),

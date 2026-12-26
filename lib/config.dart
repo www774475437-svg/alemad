@@ -3,8 +3,8 @@ class AppConfig {
   static const owner = 'www774475437-svg';
   static const repo = 'alemad';
 
-  /// The website (GitHub Pages).
-  static const siteUrl = 'https://www774475437-svg.github.io/alemad/';
+  /// The sheikh's own address: the only one that people see in what is shared.
+  static const siteUrl = 'https://alemad-auw.pages.dev/';
 
   /// Store links.
   static const playStoreUrl = 'https://play.google.com/store/apps/details?id=com.alemad.alemad';
@@ -20,12 +20,15 @@ class AppConfig {
   /// The copy published on Google Play: Play updates it, so no APK update notices.
   static const fromPlay = bool.fromEnvironment('PLAY');
 
-  static const version = '2.0.0';
+  static const version = '2.1.0';
 
   /// Short link: channel answers are «…/#/a/<number>».
   /// One link for every phone: opens the broadcast in the app, or the phone's own store, or the site.
-  static const liveLink = 'https://alemad-auw.pages.dev/live';
-  static const appLink = 'https://alemad-auw.pages.dev/app';
+  static const liveLink = '${siteUrl}live';
+  static const appLink = '${siteUrl}app';
+
+  /// One broadcast: the room while it is on, and its recording afterwards.
+  static String recLink(String id) => '$liveLink?r=$id';
 
   static String fatwaLink(String id) =>
       id.startsWith('tg-') ? '$siteUrl#/a/${id.substring(3)}' : '$siteUrl#/fatwa/$id';

@@ -5,17 +5,21 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart' hide Icon;
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../config.dart';
 import '../services/audio_center.dart';
 import '../services/cloud.dart';
 import '../services/live.dart';
 import '../services/push.dart';
+import '../services/safe_prefs.dart';
 import '../services/site_data.dart';
 import '../theme.dart';
 import '../ui/cards.dart';
 import '../ui/kit.dart';
 import '../ui/sf.dart';
 import '../widgets/common.dart';
+import 'account_screens.dart' show StaffScreen;
 import 'live_room.dart';
 import 'rec_editor.dart';
 import 'tools_screens.dart' show LiveControlScreen;
@@ -79,11 +83,31 @@ class LiveStrip extends StatelessWidget {
     return home.value && !here.value && c.liveOn && !LiveMic.I.busy && AudioCenter.own.value == 0 && away.value != c.liveRoom && !(AudioCenter.instance.current?.url.startsWith('live:') ?? false);
   }
 
+  /// It ended a little while ago: this is said for an hour and a half, until he puts it away.
+  static bool get over {
+    final c = Cloud.instance, z = c.liveLast;
+    return home.value && !here.value && !c.liveOn && z != null && !LiveMic.I.busy && AudioCenter.own.value == 0 && away.value != 'end:${z.id}' && DateTime.now().difference(z.end).inMinutes < 90;
+  }
+
+  static void putAway() {
+    final c = Cloud.instance;
+    away.value = c.liveOn ? c.liveRoom : 'end:${c.liveLast?.id}';
+    if (!c.liveOn) SharedPreferences.getInstance().then((p) => p.setString('liveAway', away.value));
+  }
+
+  static bool _read = false;
+  static void remember() {
+    if (_read) return;
+    _read = true;
+    SharedPreferences.getInstance().then((p) => away.value.isEmpty ? away.value = p.safeString('liveAway') ?? '' : null);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final c = Cloud.instance, wait = c.livePhase == 'wait';
+    final c = Cloud.instance, wait = c.livePhase == 'wait', ended = !c.liveOn, z = c.liveLast;
+    final face = ended ? (isDark(context) ? const Color(0xFF2C2C2E) : const Color(0xFF48484A)) : const Color(0xFFE5342B);
     return Material(
-      color: const Color(0xFFE5342B),
+      color: face,
       child: SafeArea(
         bottom: false,
         child: InkWell(
@@ -94,20 +118,20 @@ class LiveStrip extends StatelessWidget {
               const SizedBox(width: 14),
               const Icon(CupertinoIcons.dot_radiowaves_left_right, color: Colors.white, size: 21),
               const SizedBox(width: 9),
-              Text(wait ? 'بعد قليل' : 'مباشر', textScaler: TextScaler.noScaling, style: _t(14, FontWeight.w800, Colors.white, 1.4)),
+              Text(ended ? 'انتهى بث الشيخ' : (wait ? 'بعد قليل' : 'مباشر'), textScaler: TextScaler.noScaling, style: _t(14, FontWeight.w800, Colors.white, 1.4)),
               const SizedBox(width: 9),
               Expanded(
-                  child: Text(c.liveTitle.isEmpty ? 'الشيخ يبث الآن' : c.liveTitle,
+                  child: Text(ended ? (z?.title ?? '') : (c.liveTitle.isEmpty ? 'الشيخ يبث الآن' : c.liveTitle),
                       maxLines: 1, overflow: TextOverflow.ellipsis, textScaler: TextScaler.noScaling, style: _t(14, FontWeight.w600, Colors.white, 1.4))),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 4),
                 decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
-                child: Text('ادخل', textScaler: TextScaler.noScaling, style: _t(13, FontWeight.w800, const Color(0xFFE5342B), 1.4)),
+                child: Text(ended ? (z?.can == true ? 'استمع' : 'التفاصيل') : 'ادخل', textScaler: TextScaler.noScaling, style: _t(13, FontWeight.w800, ended ? const Color(0xFF48484A) : face, 1.4)),
               ),
               IconButton(
                 style: IconButton.styleFrom(backgroundColor: Colors.transparent),
                 icon: const Icon(CupertinoIcons.xmark, color: Colors.white, size: 16),
-                onPressed: () => away.value = c.liveRoom,
+                onPressed: putAway,
               ),
             ]),
           ),
@@ -197,6 +221,7 @@ class LiveTab extends StatefulWidget {
 }
 
 class _LiveTabState extends State<LiveTab> {
+  bool get _justOver => Cloud.instance.liveLast != null && DateTime.now().difference(Cloud.instance.liveLast!.end).inMinutes < 170;
   bool _staff = false;
   @override
   void initState() {
@@ -237,7 +262,10 @@ class _LiveTabState extends State<LiveTab> {
                 padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top, bottom: barRoom(context)),
                 children: [
                   const PageHead(title: 'البث المباشر'),
-                  c.liveOn ? const LiveNowCard() : const _Quiet(),
+                  if (c.liveOn) const LiveNowCard() else ...[
+                    if (_justOver) const OverCard(margin: EdgeInsets.fromLTRB(16, 6, 16, 12)),
+                    if (c.liveNext != null || !_justOver) const _Quiet(),
+                  ],
                   if (Live.radioOn) const RadioCard(),
                   if (staff || L.speaker) const _Staff(),
                   if (staff && drafts.isNotEmpty)
@@ -287,6 +315,8 @@ class _Quiet extends StatelessWidget {
         const SizedBox(height: 2),
         Text(next == null ? 'حين يبدأ الشيخ درسًا أو خطبة تسمعها هنا مباشرة' : '${liveDay(next.$2)} · ${liveHour(next.$2)}',
             textAlign: TextAlign.center, style: _t(14, FontWeight.w600, next == null ? mutedOf(context) : accentOf(context), 1.7)),
+        for (final w in Cloud.instance.liveWeek)
+          Text('كل ${weekDay(w)} ${weekHour(w)}${'${w['t'] ?? ''}'.isEmpty ? '' : '، ${w['t']}'}', textAlign: TextAlign.center, style: _t(12.8, FontWeight.w600, mutedOf(context), 1.7)),
         if (next != null && !kIsWeb && next.$2.difference(DateTime.now()).inMinutes > 6) _Remind(next.$2, next.$1),
         if (!kIsWeb) ...[
           const SizedBox(height: 10),
@@ -406,8 +436,15 @@ class _Staff extends StatelessWidget {
       if (c.isAdmin) GroupTile(
         icon: CupertinoIcons.calendar,
         title: 'أعلن موعد البث القادم',
-        subtitle: c.liveNext == null ? 'يظهر للناس في هذه الصفحة وفي الرئيسية' : '${liveDay(c.liveNext!.$2)} · ${liveHour(c.liveNext!.$2)}',
+        subtitle: c.liveSaid == null ? 'يظهر للناس في هذه الصفحة وفي الرئيسية' : '${liveDay(c.liveSaid!.$2)} · ${liveHour(c.liveSaid!.$2)}',
         onTap: () => _announce(context),
+      ),
+      if (c.isAdmin) GroupTile(
+        icon: CupertinoIcons.arrow_2_circlepath,
+        color: const Color(0xFF34C759),
+        title: 'موعد ثابت كل أسبوع',
+        subtitle: c.liveWeek.isEmpty ? 'مثل: كل ثلاثاء بعد المغرب' : [for (final w in c.liveWeek) '${weekDay(w)} ${weekHour(w)}'].join('، '),
+        onTap: () => pushPage<void>(context, const WeekScreen()),
       ),
       if (c.isAdmin) GroupTile(
         icon: CupertinoIcons.antenna_radiowaves_left_right,
@@ -449,6 +486,13 @@ class _Staff extends StatelessWidget {
           subtitle: 'شيخ أو قارئ يبث باسمه، ويُحفظ تسجيله عندك',
           onTap: () => pushPage<void>(context, const SpeakersScreen()),
         ),
+      if (c.canManageStaff)
+        GroupTile(
+          icon: CupertinoIcons.person_2_fill,
+          title: 'المشرفون والمحرّرون',
+          subtitle: 'تضيفهم وتحذفهم أنت بالبريد',
+          onTap: () => pushPage<void>(context, const StaffScreen()),
+        ),
       if (Live.I.bin.isNotEmpty)
         GroupTile(
           icon: CupertinoIcons.trash_fill,
@@ -461,8 +505,8 @@ class _Staff extends StatelessWidget {
   }
 
   Future<void> _announce(BuildContext context) async {
-    final c = Cloud.instance, ctl = TextEditingController(text: c.liveNext?.$1 ?? '');
-    var at = c.liveNext?.$2 ?? DateTime.now().add(const Duration(hours: 1));
+    final c = Cloud.instance, ctl = TextEditingController(text: c.liveSaid?.$1 ?? '');
+    var at = c.liveSaid?.$2 ?? DateTime.now().add(const Duration(hours: 1));
     at = DateTime(at.year, at.month, at.day, at.hour, at.minute - at.minute % 5);
     final r = await showModalBottomSheet<String>(
       context: context,
@@ -489,7 +533,7 @@ class _Staff extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           SoftButton(label: 'أعلن الموعد', onTap: () => Navigator.pop(x, 'ok')),
-          if (c.liveNext != null) TextButton(onPressed: () => Navigator.pop(x, 'del'), child: const Text('ألغِ الموعد', style: TextStyle(color: kRed))),
+          if (c.liveSaid != null) TextButton(onPressed: () => Navigator.pop(x, 'del'), child: const Text('ألغِ الموعد', style: TextStyle(color: kRed))),
         ]),
       ),
     );
@@ -526,7 +570,7 @@ class _RecRow extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(r.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: _t(15.8, FontWeight.w700, inkOf(context), 1.4)),
-              Text([if (r.who.isNotEmpty) r.who, liveDay(r.at), span(r.secs), if (r.job == 'write') 'يُكتب كلامه'].join(' · '), style: _t(12.8, FontWeight.w500, mutedOf(context))),
+              Text([if (r.who.isNotEmpty) r.who, liveDay(r.at), span(r.secs), if (r.job == 'write') 'يُكتب كلامه', if (staff && r.trial) 'تجربة', if (staff && !r.pub && r.open) 'يسمعه الناس'].join(' · '), style: _t(12.8, FontWeight.w500, mutedOf(context))),
             ]),
           ),
           if (r.pub && !kIsWeb) DownloadDot(r.item),
@@ -539,7 +583,7 @@ class _RecRow extends StatelessWidget {
             IconButton(
                 style: IconButton.styleFrom(backgroundColor: Colors.transparent),
                 icon: Icon(CupertinoIcons.share, size: 19, color: mutedOf(context)),
-                onPressed: () => Share.share('${r.title}\nالشيخ سلمان بن صالح العماد\n${r.url}')),
+                onPressed: () => Share.share('${r.title}\nالشيخ سلمان بن صالح العماد\n${AppConfig.recLink(r.id)}')),
         ]),
       ),
     );
@@ -599,6 +643,76 @@ class _Series extends StatelessWidget {
                     body: ListView(padding: const EdgeInsets.fromLTRB(0, 6, 0, 40), children: [RowsCard(children: [for (final r in list.reversed) _RecRow(r, staff: staff)])]),
                   ))),
       ]);
+}
+
+/// «8:30 م»: the hour of a weekly broadcast on this phone's own clock (it is kept in the time of Makkah).
+String weekHour(Map w) => liveHour(_weekAt(w));
+
+/// «الثلاثاء»: its day there too, for an hour late at night here may be of another day.
+String weekDay(Map w) => _wd[_weekAt(w).weekday - 1];
+DateTime _weekAt(Map w) {
+  final m = (w['m'] as num? ?? 0).toInt(), n = DateTime.now().toUtc();
+  final d = DateTime.utc(n.year, n.month, n.day, m ~/ 60, m % 60);
+  return d.add(Duration(days: ((w['d'] as num? ?? 1).toInt() - d.weekday) % 7)).subtract(const Duration(hours: 3)).toLocal();
+}
+
+/// The hours that come round every week.
+class WeekScreen extends StatelessWidget {
+  const WeekScreen({super.key});
+
+  Future<void> _save(BuildContext context, List<Map> l, String said) async {
+    final e = await Cloud.instance.setConfig('liveweek', {'list': l}, 'مواعيد البث الأسبوعية');
+    if (context.mounted) toast(context, e ?? said, bad: e != null);
+  }
+
+  Future<void> _add(BuildContext context) async {
+    final name = TextEditingController();
+    var d = DateTime.now().weekday, at = DateTime(2026, 1, 1, 20);
+    final ok = await riseSheet<bool>(context, 'موعد ثابت', line: 'الوقت بتوقيت مكة المكرمة، ويراه كل واحد بتوقيت بلده', (x, set) => [
+          TextField(controller: name, decoration: const InputDecoration(hintText: 'عنوان الدرس، مثل: شرح تائية الإلبيري')),
+          const SizedBox(height: 14),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final i in const [6, 7, 1, 2, 3, 4, 5]) Pills<int>(values: [i], selected: d, label: (i) => _wd[i - 1], onChanged: (v) => set(() => d = v)),
+          ]),
+          SizedBox(
+            height: 180,
+            child: CupertinoTheme(
+              data: CupertinoThemeData(brightness: Theme.of(x).brightness, textTheme: CupertinoTextThemeData(dateTimePickerTextStyle: _t(18, FontWeight.w600, inkOf(x)))),
+              child: CupertinoDatePicker(mode: CupertinoDatePickerMode.time, initialDateTime: at, minuteInterval: 5, onDateTimeChanged: (v) => at = v),
+            ),
+          ),
+          const SizedBox(height: 10),
+          SoftButton(label: 'أضف الموعد', onTap: () => Navigator.pop(x, true)),
+        ]);
+    if (ok == true && context.mounted) {
+      await _save(context, [...Cloud.instance.liveWeek, {'d': d, 'm': at.hour * 60 + at.minute, 't': name.text.trim()}], 'ظهر الموعد للناس');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('موعد ثابت كل أسبوع'), actions: [TopAction(CupertinoIcons.plus, tip: 'أضف موعدًا', onTap: () => _add(context))]),
+        body: ListenableBuilder(
+          listenable: Cloud.instance,
+          builder: (context, _) {
+            final l = Cloud.instance.liveWeek;
+            return ListView(padding: const EdgeInsets.fromLTRB(16, 6, 16, 40), children: [
+              Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 14),
+                  child: Text('يظهر للناس موعد البث القادم وحده كل أسبوع، ويطلب من شاء التذكير به. ولا يبدأ البث إلا إذا بدأته أنت.', style: _t(13.4, FontWeight.w500, mutedOf(context), 1.8))),
+              if (l.isNotEmpty)
+                RowsCard(margin: EdgeInsets.zero, children: [
+                  for (final w in l)
+                    sheetRow(context, CupertinoIcons.calendar, 'كل ${weekDay(w)} ${weekHour(w)}', '${w['t'] ?? ''}'.isEmpty ? 'بلا عنوان' : '${w['t']}', () async {
+                      if (await confirm(context, 'حذف الموعد', 'لن يظهر للناس بعد الآن.', yes: 'احذفه', danger: true) && context.mounted) await _save(context, [for (final y in l) if (!identical(y, w)) y], 'حُذف الموعد');
+                    }),
+                ]),
+              const SizedBox(height: 16),
+              SoftButton(label: 'أضف موعدًا', icon: CupertinoIcons.plus, onTap: () => _add(context)),
+            ]);
+          },
+        ),
+      );
 }
 
 /// What was deleted: it can be brought back for thirty days.

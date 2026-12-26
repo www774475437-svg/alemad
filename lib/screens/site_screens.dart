@@ -96,6 +96,21 @@ IconData fieldIcon(String f) => f.contains('عقيدة') || f.contains('توحي
                                         ? CupertinoIcons.shield_fill
                                         : CupertinoIcons.mic_fill;
 
+/// And its colour, the same wherever the field shows.
+Color fieldTint(String f) => Color(switch (fieldIcon(f)) {
+      CupertinoIcons.shield_lefthalf_fill => 0xFF5856D6,
+      CupertinoIcons.book_fill => 0xFFAF52DE,
+      CupertinoIcons.compass_fill => 0xFF34C759,
+      CupertinoIcons.quote_bubble_fill => 0xFF007AFF,
+      CupertinoIcons.moon_fill => 0xFF30B0C7,
+      CupertinoIcons.pencil_outline => 0xFFFF9500,
+      CupertinoIcons.heart_fill => 0xFFFF2D55,
+      CupertinoIcons.drop_fill => 0xFF32ADE6,
+      CupertinoIcons.person_crop_circle_fill => 0xFFA2845E,
+      CupertinoIcons.shield_fill => 0xFFFF3B30,
+      _ => 0xFF8E8E93,
+    });
+
 /// The tile of a series: the sign of its field, and round it a line of how much was heard.
 class SeriesMark extends StatelessWidget {
   final IconData icon;

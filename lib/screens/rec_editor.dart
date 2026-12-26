@@ -17,7 +17,7 @@ import '../theme.dart';
 import '../ui/cards.dart';
 import '../ui/kit.dart';
 import '../ui/sf.dart';
-import 'live_room.dart' show riseSheet, sheetRow;
+import 'live_room.dart' show channelAfter, openSwitch, riseSheet, sheetRow;
 import 'live_tab.dart' show clockOf, liveDay, liveHour, liveRound, span;
 
 TextStyle _t(double size, FontWeight w, Color c, [double h = 1.5]) => TextStyle(fontFamily: kUiFont, fontSize: size, fontWeight: w, color: c, height: h);
@@ -26,11 +26,75 @@ const _aiNote = 'كُتب هذا بالذكاء الاصطناعي وقد يخط
 /// «12:07.35»: down to the hundredth.
 String fineClock(double s) => '${clockOf(s)}.${((s - s.floor()) * 100).floor().toString().padLeft(2, '0')}';
 
+/// After the broadcast: who came, what was asked and not answered, who may hear it now, and the message in the channel.
+Future<String?> liveSummary(BuildContext context, String id) => riseSheet<String>(context, 'انتهى البث', (x, set) {
+      final l = [for (final y in Live.I.recs) if (y.id == id) y];
+      if (l.isEmpty) return [SoftButton(label: 'رجوع', onTap: () => Navigator.pop(x))];
+      final r = l.first, s = r.sum ?? const {};
+      Widget n(String what, Object? v) => Expanded(
+            child: Column(children: [
+              Text('${v ?? 0}', style: _t(27, FontWeight.w800, inkOf(x), 1.25)),
+              Text(what, textAlign: TextAlign.center, style: _t(12.4, FontWeight.w600, mutedOf(x), 1.5)),
+            ]),
+          );
+      if (r.trial) {
+        return [
+          Text('كانت تجربة لم يرها أحد. اسمع صوتك من الشريط، وجرّب القص، فإن أعجبك فابدأ بثك وأنت مطمئن.', textAlign: TextAlign.center, style: _t(15, FontWeight.w500, inkOf(x), 1.8)),
+          const SizedBox(height: 16),
+          SoftButton(label: 'اسمع التجربة', icon: CupertinoIcons.play_fill, onTap: () => Navigator.pop(x)),
+          TextButton(onPressed: () => Navigator.pop(x, 'del'), child: Text('احذفها', style: _t(14.4, FontWeight.w700, kRed))),
+        ];
+      }
+      return [
+        SoftCard(
+          padding: const EdgeInsets.fromLTRB(8, 14, 8, 14),
+          child: Column(children: [
+            Text('${r.title} · ${span(r.full)}', textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: _t(14, FontWeight.w700, accentOf(x))),
+            const SizedBox(height: 8),
+            Row(children: [n('حضروه', s['came']), n('أكثرهم معًا', s['most']), n('تعليق', s['said']), n('سؤال', s['asked'])]),
+          ]),
+        ),
+        if (!r.pub) ...[
+          const SizedBox(height: 12),
+          RowsCard(margin: EdgeInsets.zero, indent: 16, children: [
+            openSwitch(x, r.open, (v) async {
+              final e = await Live.I.edit(id, {'open': v});
+              if (!x.mounted) return;
+              set(() {});
+              toast(x, e ?? (v ? 'يسمعه الناس الآن من التطبيق' : 'لا يسمعه أحد حتى تنشره'), bad: e != null);
+            }),
+          ]),
+        ],
+        if (r.left > 0 || r.tg['sent'] == true) ...[
+          const SizedBox(height: 12),
+          RowsCard(margin: EdgeInsets.zero, children: [
+            if (r.left > 0)
+              sheetRow(x, CupertinoIcons.question_circle_fill, 'أسئلة لم تُجب: ${r.left}', 'اضغط لتنتقل إلى «اسأل الشيخ»، فتجيبها متى شئت ويصل الجواب إلى أصحابها', () async {
+                final k = await Live.I.leftToAsk(id);
+                if (!x.mounted) return;
+                set(() {});
+                toast(x, k == null ? 'تعذّر النقل، حاول بعد قليل' : 'صارت في «اسأل الشيخ»', bad: k == null);
+              }),
+            if (r.tg['sent'] == true)
+              sheetRow(x, CupertinoIcons.paperplane_fill, 'رسالة القناة', r.tg['follow'] == false ? 'تبقى كما أرسلتها' : 'صارت تقول إن البث انتهى. اضغط لتعدّل كلامها', () async {
+                await channelAfter(x, r);
+                if (x.mounted) set(() {});
+              }),
+          ]),
+        ],
+        const SizedBox(height: 16),
+        SoftButton(label: r.pub ? 'رجوع' : 'أكمل إلى القص والنشر', icon: r.pub ? null : CupertinoIcons.scissors, onTap: () => Navigator.pop(x)),
+      ];
+    });
+
 /// A kept broadcast: its sound as a strip that is drawn near and far, cut, moved and joined as films are, or cut by
 /// its words. What is heard here is what will be published. Nothing is lost by cutting.
 class RecScreen extends StatefulWidget {
   final LiveRec rec;
-  const RecScreen(this.rec, {super.key});
+
+  /// Straight from the end of the broadcast: how it went is said first.
+  final bool fresh;
+  const RecScreen(this.rec, {super.key, this.fresh = false});
   @override
   State<RecScreen> createState() => _RecScreenState();
 }
@@ -67,6 +131,7 @@ class _RecScreenState extends State<RecScreen> with SingleTickerProviderStateMix
     AudioCenter.ownPage(true);
     _job = r.job;
     _open();
+    if (widget.fresh) WidgetsBinding.instance.addPostFrameCallback((_) => _sum());
     _s1 = _a.player.positionStream.listen((_) => _follow());
     // the strip runs evenly while playing
     _tick = Timer.periodic(const Duration(milliseconds: 50), (_) => _playing ? _follow() : null);
@@ -648,6 +713,22 @@ class _RecScreenState extends State<RecScreen> with SingleTickerProviderStateMix
               ]),
       );
 
+  /// How the broadcast went, and what is left to do after it.
+  Future<void> _sum() async {
+    final what = await liveSummary(context, r.id);
+    if (!mounted) return;
+    setState(() => r = Live.I.recs.firstWhere((x) => x.id == r.id, orElse: () => r));
+    if (what == 'del') {
+      final e = await Live.I.edit(r.id, {'forever': true});
+      if (!mounted) return;
+      toast(context, e ?? 'حُذفت التجربة', bad: e != null);
+      if (e == null) {
+        _changed = false;
+        Navigator.pop(context);
+      }
+    }
+  }
+
   void _more() => riseSheet<void>(context, r.title, line: '${liveDay(r.at)} ${liveHour(r.at)} · ${span(r.full)}', (x, _) {
         void go(VoidCallback f) {
           Navigator.pop(x);
@@ -657,6 +738,7 @@ class _RecScreenState extends State<RecScreen> with SingleTickerProviderStateMix
         return [
           RowsCard(margin: EdgeInsets.zero, children: [
             sheetRow(x, CupertinoIcons.pencil, 'العنوان والسلسلة والمتكلم', r.series.isEmpty ? 'بلا سلسلة' : r.series, () => go(r.pub ? _publish : _rename)),
+            if (r.sum != null) sheetRow(x, CupertinoIcons.chart_bar_fill, 'كيف كان البث', r.trial ? 'تجربة لم يرها أحد' : 'الحضور والأسئلة، ومن يسمعه قبل النشر، ورسالة القناة', () => go(_sum)),
             sheetRow(x, CupertinoIcons.play_circle_fill, 'اعرضه كما يراه الناس', 'الصوت مع الكلام والفقرات والتعليقات', () => go(() => pushPage<void>(context, RecPlayScreen(r)))),
             sheetRow(x, CupertinoIcons.text_alignright, 'أعد كتابة الكلام', 'إن كان في التفريغ خطأ كثير', () => go(() async {
                   final e = await Live.I.edit(r.id, {'write': true});

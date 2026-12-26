@@ -539,7 +539,7 @@ const _teal = 0xFF30B0C7, _grey = 0xFF8E8E93, _brown = 0xFFA2845E, _cyan = 0xFF3
 final Map<int, int> _tints = {
   // worship
   for (final i in [Sf.mosque, Sf.mosque_outlined, Sf.mosque_rounded, CupertinoIcons.moon_fill, Sf.nightlight_outlined, Sf.dark_mode_outlined]) i.codePoint: _indigo,
-  for (final i in [CupertinoIcons.leaf_arrow_circlepath, CupertinoIcons.checkmark_seal_fill, Sf.verified_outlined, CupertinoIcons.chat_bubble_2_fill, CupertinoIcons.phone_fill]) i.codePoint: _green,
+  for (final i in [CupertinoIcons.arrow_2_circlepath, CupertinoIcons.leaf_arrow_circlepath, CupertinoIcons.checkmark_seal_fill, Sf.verified_outlined, CupertinoIcons.chat_bubble_2_fill, CupertinoIcons.phone_fill]) i.codePoint: _green,
   for (final i in [CupertinoIcons.sun_max_fill, CupertinoIcons.sunrise_fill, CupertinoIcons.sunset_fill, CupertinoIcons.lightbulb_fill, Sf.lightbulb_outline, Sf.local_fire_department_outlined, CupertinoIcons.flame_fill, Sf.palette_outlined, CupertinoIcons.paintbrush_fill, CupertinoIcons.question_circle_fill, CupertinoIcons.star_fill]) i.codePoint: _orange,
   // reading
   for (final i in [CupertinoIcons.book_fill, Sf.auto_stories, Sf.menu_book, CupertinoIcons.bookmark_fill, Sf.font_download_outlined, Sf.format_size, Sf.text_increase, CupertinoIcons.textformat_size, CupertinoIcons.textformat, CupertinoIcons.eyeglasses, CupertinoIcons.text_alignright, CupertinoIcons.doc_text_fill]) i.codePoint: _teal,

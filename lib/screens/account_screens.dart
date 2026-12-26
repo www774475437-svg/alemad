@@ -26,11 +26,16 @@ class AccountScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cloud = Cloud.instance;
-    return Scaffold(
-      appBar: AppBar(title: const Text('الحساب')),
-      body: ListenableBuilder(
-        listenable: cloud,
-        builder: (context, _) {
+    return ListenableBuilder(
+      listenable: cloud,
+      builder: (context, _) {
+        // before signing in the page is plain white, as on the iPhone, whatever colour the app wears
+        final face = cloud.user != null || isDark(context) ? null : Colors.white;
+        return Scaffold(
+      backgroundColor: face,
+      appBar: AppBar(title: const Text('الحساب'), backgroundColor: face),
+      body: Builder(
+        builder: (context) {
           final u = cloud.user;
           return ListView(
             padding: const EdgeInsets.all(24),
@@ -127,6 +132,8 @@ class AccountScreen extends StatelessWidget {
         },
       ),
     );
+      },
+    );
   }
 }
 
@@ -146,6 +153,12 @@ class _EmailAuthFormState extends State<_EmailAuthForm> {
 
   /// The old way in, for those who had registered with an e-mail before.
   bool _old = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Cloud.askAppleWay();
+  }
 
   Future<void> _run(Future<String?> Function() action, {String? ok}) async {
     if (_busy) return;
@@ -181,21 +194,35 @@ class _EmailAuthFormState extends State<_EmailAuthForm> {
         Text('لتُحفظ محفوظاتك، وتسأل الشيخ ويصلك جوابه.',
             textAlign: TextAlign.center, style: TextStyle(fontFamily: kUiFont, fontSize: 15, height: 1.6, color: mutedOf(context))),
         const SizedBox(height: 34),
-        if (Cloud.isApple) ...[
-          _WayIn(
-              icon: Icon(Sf.apple, size: 25, color: isDark(context) ? Colors.black : Colors.white),
-              label: 'المتابعة بحساب Apple',
-              fill: isDark(context) ? Colors.white : Colors.black,
-              ink: isDark(context) ? Colors.black : Colors.white,
-              onTap: _busy ? null : () => _run(cloud.signInWithApple)),
-          const SizedBox(height: 12),
-        ],
+        ValueListenableBuilder<bool>(
+          valueListenable: Cloud.appleWay,
+          builder: (context, apple, _) => !apple
+              ? const SizedBox.shrink()
+              : Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _WayIn(
+                      icon: Icon(Sf.apple, size: 23, color: isDark(context) ? Colors.black : Colors.white),
+                      label: 'المتابعة بحساب أبل',
+                      fill: isDark(context) ? Colors.white : Colors.black,
+                      ink: isDark(context) ? Colors.black : Colors.white,
+                      onTap: _busy ? null : () => _run(cloud.signInWithApple)),
+                ),
+        ),
         _WayIn(
-            icon: const Text('G', style: TextStyle(fontFamily: kUiFont, fontSize: 21, height: 1.2, fontWeight: FontWeight.w800, color: Color(0xFF4285F4))),
+            icon: isDark(context)
+                ? Container(padding: const EdgeInsets.all(4), decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle), child: Image.asset('assets/images/google_g.png', width: 17, height: 17, filterQuality: FilterQuality.medium))
+                : Image.asset('assets/images/google_g.png', width: 21, height: 21, filterQuality: FilterQuality.medium),
             label: 'المتابعة بحساب جوجل',
-            fill: Pal.card(context),
-            ink: inkOf(context),
+            fill: isDark(context) ? const Color(0xFF1C1C1E) : Colors.white,
+            ink: isDark(context) ? Colors.white : const Color(0xFF1F1B14),
+            edge: true,
             onTap: _busy ? null : () => _run(cloud.signIn)),
+        const SizedBox(height: 14),
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(Sf.lock_outline, size: 14, color: mutedOf(context)),
+          const SizedBox(width: 6),
+          Flexible(child: Text('لا نأخذ من حسابك غير الاسم والبريد', style: TextStyle(fontFamily: kUiFont, fontSize: 12.6, fontWeight: FontWeight.w600, color: mutedOf(context)))),
+        ]),
         const SizedBox(height: 20),
         if (_busy && !_old) const Center(child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.4))),
         if (!_old)
@@ -243,16 +270,19 @@ class _WayIn extends StatelessWidget {
   final Widget icon;
   final String label;
   final Color fill, ink;
+  final bool edge;
   final VoidCallback? onTap;
-  const _WayIn({required this.icon, required this.label, required this.fill, required this.ink, this.onTap});
+  const _WayIn({required this.icon, required this.label, required this.fill, required this.ink, this.edge = false, this.onTap});
   @override
   Widget build(BuildContext context) => Pulse(
         low: .98,
         child: Material(
           color: fill,
-          borderRadius: BorderRadius.circular(16),
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(27),
+              side: edge ? BorderSide(color: (isDark(context) ? Colors.white : Colors.black).withValues(alpha: .14)) : BorderSide.none),
+          clipBehavior: Clip.antiAlias,
           child: InkWell(
-            borderRadius: BorderRadius.circular(16),
             onTap: onTap,
             child: SizedBox(
               height: 54,
@@ -884,6 +914,13 @@ class _ReportsTab extends StatelessWidget {
   }
 }
 
+/// «المشرفون» as a page of its own, reached from the broadcast too.
+class StaffScreen extends StatelessWidget {
+  const StaffScreen({super.key});
+  @override
+  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('المشرفون والمحرّرون')), body: const _AdminsTab());
+}
+
 class _AdminsTab extends StatefulWidget {
   const _AdminsTab();
 
@@ -905,7 +942,7 @@ class _AdminsTabState extends State<_AdminsTab> {
           '«المحرّر» ينشر الأجوبة ويعدّلها ويرد على الأسئلة.\n'
           '«المشرف الكامل» يفعل ذلك كله، ويدير الأبواب والإعلان والإعدادات.\n'
           'إضافة المشرفين والمحرّرين وحذفهم للمطوّر ولحساب الشيخ فقط.\n'
-          'يدخل المشرف بحساب جوجل بنفس البريد المضاف هنا.',
+          'يدخل المشرف بحساب جوجل أو Apple بنفس البريد المضاف هنا.',
           style: TextStyle(height: 1.8),
         ),
         const SizedBox(height: 12),

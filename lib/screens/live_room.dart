@@ -17,6 +17,7 @@ import '../services/cloud.dart';
 import '../services/live.dart';
 import '../services/live_room.dart';
 import '../services/notifications.dart';
+import '../services/push.dart';
 import '../services/safe_prefs.dart';
 import '../services/site_data.dart';
 import '../services/telegram_out.dart';
@@ -27,8 +28,8 @@ import '../ui/sf.dart';
 import '../widgets/common.dart';
 import '../widgets/source_book.dart' show openBook;
 import 'account_screens.dart' show AccountScreen;
-import 'live_tab.dart' show LivePill, VoiceRings, clockOf, liveDay, liveHour, liveRound, span;
-import 'rec_editor.dart' show RecScreen;
+import 'live_tab.dart' show LivePill, LiveStrip, VoiceRings, clockOf, liveDay, liveHour, liveRound, span;
+import 'rec_editor.dart' show RecPlayScreen, RecScreen;
 import 'tools_screens.dart' show youtubeId;
 
 TextStyle _t(double size, FontWeight w, Color c, [double h = 1.5]) => TextStyle(fontFamily: kUiFont, fontSize: size, fontWeight: w, color: c, height: h);
@@ -83,9 +84,9 @@ Widget sheetRow(BuildContext context, IconData icon, String title, String line, 
 /// How a broadcast is set before it begins.
 class LivePlan {
   String title, mode, talk, series;
-  bool hands, stay;
+  bool hands, stay, open, trial;
   int minutes;
-  LivePlan({this.title = '', this.mode = 'dars', this.talk = 'all', this.series = '', this.hands = true, this.stay = false, this.minutes = 0});
+  LivePlan({this.title = '', this.mode = 'dars', this.talk = 'all', this.series = '', this.hands = true, this.stay = false, this.open = false, this.trial = false, this.minutes = 0});
 }
 
 const _modes = ['dars', 'khutba', 'quran'];
@@ -96,7 +97,7 @@ String _talkName(String t) => switch (t) { 'host' => 'لي وحدي', 'off' => '
 Future<LivePlan?> planLive(BuildContext context, {String title = ''}) async {
   final prefs = await SharedPreferences.getInstance();
   if (!context.mounted) return null;
-  final p = LivePlan(title: title, stay: prefs.safeBool('liveStay') ?? false), name = TextEditingController(text: title);
+  final p = LivePlan(title: title, stay: prefs.safeBool('liveStay') ?? false, open: prefs.safeBool('liveOpen') ?? false), name = TextEditingController(text: title);
   return riseSheet<LivePlan>(context, 'بث جديد', (x, set) {
     Widget head(String s, [String? line]) => Padding(
           padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
@@ -132,6 +133,7 @@ Future<LivePlan?> planLive(BuildContext context, {String title = ''}) async {
             subtitle: Text(p.stay ? 'يبقى الميكروفون مفتوحًا إذا أقفلت الهاتف' : 'إذا أقفلت الهاتف أو خرجت أُغلق الميكروفون وبقي البث', style: _t(12.6, FontWeight.w500, mutedOf(x), 1.6)),
             value: p.stay,
             onChanged: (v) => set(() => p.stay = v)),
+        openSwitch(x, p.open, (v) => set(() => p.open = v)),
       ]),
       head('السلسلة', 'يُحفظ التسجيل فيها مع إخوته'),
       Wrap(spacing: 8, runSpacing: 8, children: [
@@ -156,16 +158,49 @@ Future<LivePlan?> planLive(BuildContext context, {String title = ''}) async {
           onTap: () {
             p.title = name.text.trim();
             prefs.setBool('liveStay', p.stay);
+            prefs.setBool('liveOpen', p.open);
             Navigator.pop(x, p);
           }),
+      const SizedBox(height: 10),
+      SoftButton(
+          soft: true,
+          label: 'بث تجريبي لا يراه أحد',
+          icon: CupertinoIcons.eye_slash_fill,
+          onTap: () {
+            p.title = name.text.trim().isEmpty ? 'بث تجريبي' : name.text.trim();
+            p.trial = true;
+            Navigator.pop(x, p);
+          }),
+      Padding(
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+          child: Text('لتجرّب الصوت والأزرار قبل درسك. لا يصل به تنبيه ولا يظهر في التطبيق، وتسمع تسجيله بعده وحدك.', textAlign: TextAlign.center, style: _t(12.6, FontWeight.w500, mutedOf(x), 1.7))),
     ];
   });
 }
 
+/// «الاستماع قبل النشر»: what it does, with an example under it.
+Widget openSwitch(BuildContext x, bool on, ValueChanged<bool> change) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SwitchListTile(
+          title: Text('يُسمع بعد انتهائه قبل أن تنشره', style: _t(15.5, FontWeight.w700, inkOf(x))),
+          subtitle: Text(on ? 'من فاته البث سمعه كاملًا من التطبيق فور انتهائه' : 'لا يسمعه أحد بعد انتهائه حتى تراجعه وتنشره أنت', style: _t(12.6, FontWeight.w500, mutedOf(x), 1.6)),
+          value: on,
+          onChanged: change),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(13, 9, 13, 10),
+          decoration: BoxDecoration(color: accentOf(x).withValues(alpha: .08), borderRadius: BorderRadius.circular(16)),
+          child: Text(
+              'مثال: درس من 8:00 إلى 9:00، ودخل طالب الساعة 9:10. ${on ? 'يفتح التطبيق فيسمع الدرس كله.' : 'يقرأ «انتهى بث الشيخ»، وينتظر حتى تنشره.'}\nافتحه للدروس، وأغلقه إن أردت أن تراجع كلامك أولًا.',
+              style: _t(12.8, FontWeight.w600, inkOf(x), 1.75)),
+        ),
+      ),
+    ]);
+
 /// From the first press to being on the air.
 Future<void> beginLive(BuildContext context) async {
-  final next = Cloud.instance.liveNext;
-  final p = await planLive(context, title: next?.$1 ?? '');
+  final c = Cloud.instance, next = c.liveSaid, week = c.weekNext;
+  final p = await planLive(context, title: next?.$1 ?? (week != null && week.$2.difference(DateTime.now()).inMinutes < 90 ? week.$1 : ''));
   if (p == null || !context.mounted) return;
   LiveMic.I.stay = p.stay;
   final nav = Navigator.of(context);
@@ -175,6 +210,8 @@ Future<void> beginLive(BuildContext context) async {
     'talk': p.talk,
     'hands': p.hands,
     'series': p.series,
+    'open': p.open,
+    if (p.trial) 'trial': true,
     if (p.minutes > 0) 'begin': DateTime.now().add(Duration(minutes: p.minutes)).millisecondsSinceEpoch,
   });
   if (e != null && e.startsWith('on:')) {
@@ -185,7 +222,7 @@ Future<void> beginLive(BuildContext context) async {
     if (!LiveMic.I.busy && nav.mounted) nav.pop();
     return;
   }
-  if (e == null && Cloud.instance.isAdmin) {
+  if (e == null && !p.trial && Cloud.instance.isAdmin) {
     if (next != null) await Cloud.instance.setConfig('livenext', {'at': 0, 'title': ''}, 'بدأ البث المعلن');
   }
 }
@@ -208,10 +245,12 @@ Future<bool> callToLive(BuildContext context, {required String title, required b
   final t = _titled(title);
   final words = [
     if (waiting) 'يبدأ بعد قليل بث مباشر ل$sheikh$t.\nادخلوا من التطبيق.'.replaceFirst('لالشيخ', 'للشيخ'),
+    if (!waiting) 'بدأ $sheikh البث المباشر$t.',
     'ادخلوا البث المباشر الآن على التطبيق.\nلدى $sheikh بث مباشر$t.',
     'ننصحكم بالدخول إلى البث المباشر للشيخ سلمان العماد$t.',
   ];
-  var pick = 0, live = true, app = false, busy = false;
+  final id = LiveMic.I.id ?? '${RoomLink.I.st['id'] ?? ''}';
+  var pick = 0, live = true, app = false, follow = true, busy = false;
   final text = TextEditingController(text: words[0]);
   final ok = await riseSheet<bool>(context, 'أرسل إلى قناة تيليجرام', line: 'لا يُرسل شيء حتى تضغط «أرسل»', (x, set) => [
         RowsCard(margin: EdgeInsets.zero, indent: 16, children: [
@@ -245,6 +284,11 @@ Future<bool> callToLive(BuildContext context, {required String title, required b
               subtitle: Text('لمن لم يحمّله بعد', style: _t(12.6, FontWeight.w500, mutedOf(x), 1.6)),
               value: app,
               onChanged: (v) => set(() => app = v ?? false)),
+          CheckboxListTile(
+              title: Text('تتغيّر وحدها إذا انتهى البث', style: _t(15.2, FontWeight.w700, inkOf(x))),
+              subtitle: Text('تصير: انتهى البث، ووقت بدايته ونهايته بتوقيت مكة، وأين التسجيل. وتستطيع تغيير كلامها حينها', style: _t(12.6, FontWeight.w500, mutedOf(x), 1.6)),
+              value: follow,
+              onChanged: (v) => set(() => follow = v ?? true)),
         ]),
         const SizedBox(height: 18),
         SoftButton(
@@ -256,7 +300,8 @@ Future<bool> callToLive(BuildContext context, {required String title, required b
                     if (text.text.trim().isEmpty) return;
                     if (_calledAt != null && _calledFor == Cloud.instance.liveRoom && !await confirm(x, 'أرسلتها من قبل', 'أُرسلت رسالة عن هذا البث في ${liveHour(_calledAt!)}. أترسل أخرى؟', yes: 'أرسل أخرى')) return;
                     set(() => busy = true);
-                    final e = await TelegramOut.queueLive(text.text.trim(), live: live, app: app);
+                    final set_ = id.isEmpty || await Live.I.channelWords(id, follow: follow);
+                    final e = !set_ && !follow ? 'تعذّر الإرسال، تأكد من الاتصال' : await TelegramOut.queueLive(text.text.trim(), live: live, app: app, rec: id);
                     if (!x.mounted) return;
                     if (e != null) {
                       set(() => busy = false);
@@ -274,9 +319,115 @@ Future<bool> callToLive(BuildContext context, {required String title, required b
   return ok == true;
 }
 
-/// Where the link of the broadcast leads: it waits a moment for the news of the broadcast, then enters.
+/// The message that was sent about a broadcast: what it says now that it ended, in the words he likes.
+Future<void> channelAfter(BuildContext context, LiveRec r) async {
+  var follow = r.tg['follow'] != false, busy = false;
+  final auto = '${r.tg['auto'] ?? ''}', own = '${r.tg['end'] ?? ''}', text = TextEditingController(text: own.isEmpty ? auto : own);
+  await riseSheet<void>(context, 'رسالة القناة', line: 'هي نفسها التي أرسلتها، تتغيّر في مكانها', (x, set) => [
+        RowsCard(margin: EdgeInsets.zero, indent: 16, children: [
+          SwitchListTile(
+              title: Text('تقول إن البث انتهى', style: _t(15.5, FontWeight.w700, inkOf(x))),
+              subtitle: Text(follow ? 'ومعها رابط يفتح التسجيل في التطبيق إن كان متاحًا' : 'لا يتغيّر فيها شيء من الآن', style: _t(12.6, FontWeight.w500, mutedOf(x), 1.6)),
+              value: follow,
+              onChanged: (v) => set(() => follow = v)),
+        ]),
+        if (follow) ...[
+          const SizedBox(height: 14),
+          TextField(controller: text, minLines: 5, maxLines: 12, onChanged: (_) => set(() {}), decoration: const InputDecoration(labelText: 'عدّلها كما تحب')),
+          const SizedBox(height: 8),
+          Text(text.text.trim() == auto ? 'إذا نشرت التسجيل تغيّر آخرها وحده، فتقول إنه في التطبيق أو في القناة أيضًا.' : 'هذا كلامك أنت، فلا يتغيّر بعد ذلك إلا بيدك.', style: _t(12.6, FontWeight.w500, mutedOf(x), 1.7)),
+          if (text.text.trim() != auto) TextButton(onPressed: () => set(() => text.text = auto), child: Text('ارجع إلى الكلام الأول', style: _t(13.8, FontWeight.w700, accentOf(x)))),
+        ],
+        const SizedBox(height: 14),
+        SoftButton(
+            label: busy ? 'يُحفظ…' : 'احفظ',
+            onTap: busy
+                ? null
+                : () async {
+                    set(() => busy = true);
+                    final t = text.text.trim(), ok = await Live.I.channelWords(r.id, follow: follow, end: t == auto ? '' : t);
+                    if (!x.mounted) return;
+                    if (!ok) {
+                      set(() => busy = false);
+                      return toast(x, 'تعذّر الحفظ، تأكد من الاتصال', bad: true);
+                    }
+                    Navigator.pop(x);
+                    toast(context, 'تتغيّر في القناة خلال دقيقتين');
+                    unawaited(Live.I.load());
+                  }),
+      ]);
+}
+
+/// The broadcast is over: said plainly, with what can be heard of it, so that nobody waits in an empty room.
+class LiveOver extends StatelessWidget {
+  /// Which one, when he came by its own link.
+  final String id;
+  const LiveOver({super.key, this.id = ''});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('البث المباشر')),
+        body: ListView(padding: const EdgeInsets.fromLTRB(16, 20, 16, 40), children: [OverCard(id: id)]),
+      );
+}
+
+class OverCard extends StatefulWidget {
+  final String id;
+  final EdgeInsets margin;
+  const OverCard({super.key, this.id = '', this.margin = EdgeInsets.zero});
+  @override
+  State<OverCard> createState() => _OverCardState();
+}
+
+class _OverCardState extends State<OverCard> {
+  @override
+  void initState() {
+    super.initState();
+    if (!Live.I.loaded || Live.I.recs.every((r) => r.id != Cloud.instance.liveLast?.id)) Live.I.load();
+    // he has read it here: the line above the pages need not say it again
+    WidgetsBinding.instance.addPostFrameCallback((_) => LiveStrip.over ? LiveStrip.putAway() : null);
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Listenable.merge([Cloud.instance, Live.I, Push.I]),
+        builder: (context, _) {
+          final z = Cloud.instance.liveLast, id = widget.id.isEmpty ? z?.id ?? '' : widget.id, last = z != null && z.id == id ? z : null, next = Cloud.instance.liveNext;
+          final rec = [for (final r in Live.I.recs) if (r.id == id && (r.pub || r.open)) r];
+          final title = last?.title.isNotEmpty == true ? last!.title : (rec.isEmpty ? '' : rec.first.title);
+          return SoftCard(
+            margin: widget.margin,
+            radius: 28,
+            padding: const EdgeInsets.fromLTRB(18, 22, 18, 18),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Center(child: liveRound(context, CupertinoIcons.dot_radiowaves_left_right, size: 84, color: mutedOf(context))),
+              const SizedBox(height: 14),
+              Text('انتهى بث الشيخ', textAlign: TextAlign.center, style: _t(21, FontWeight.w800, inkOf(context))),
+              if (title.isNotEmpty) Text(title, textAlign: TextAlign.center, style: _t(16, FontWeight.w700, accentOf(context), 1.6)),
+              if (last != null) Text('بدأ ${liveHour(last.at)} وانتهى ${liveHour(last.end)}', textAlign: TextAlign.center, style: _t(13.6, FontWeight.w600, mutedOf(context), 1.7)),
+              const SizedBox(height: 12),
+              if (rec.isNotEmpty)
+                SoftButton(label: 'استمع إليه من أوله', icon: CupertinoIcons.play_fill, onTap: () => pushPage<void>(context, RecPlayScreen(rec.first)))
+              else
+                Text(last?.can == true ? 'يُجهَّز التسجيل…' : 'يراجعه الشيخ ثم ينشر تسجيله هنا إن شاء الله.', textAlign: TextAlign.center, style: _t(14.4, FontWeight.w600, inkOf(context), 1.8)),
+              if (next != null) ...[
+                const SizedBox(height: 12),
+                Text('البث القادم: ${[if (next.$1.isNotEmpty) next.$1, '${liveDay(next.$2)} ${liveHour(next.$2)}'].join('، ')}', textAlign: TextAlign.center, style: _t(13.8, FontWeight.w700, accentOf(context), 1.7)),
+              ],
+              if (!kIsWeb && !Push.I.live) ...[
+                const SizedBox(height: 12),
+                SoftButton(soft: true, height: 48, label: 'نبّهني حين يبدأ البث القادم', icon: CupertinoIcons.bell, onTap: () => Push.I.setLive(true)),
+              ],
+            ]),
+          );
+        },
+      );
+}
+
+/// Where the link of the broadcast leads: it waits a moment for the news of the broadcast, then enters. With an [id],
+/// to that one: its room while it is on, and its recording after that.
 class LiveDoor extends StatefulWidget {
-  const LiveDoor({super.key});
+  final String id;
+  const LiveDoor({super.key, this.id = ''});
   @override
   State<LiveDoor> createState() => _LiveDoorState();
 }
@@ -288,8 +439,28 @@ class _LiveDoorState extends State<LiveDoor> {
   void initState() {
     super.initState();
     _t = Timer(const Duration(seconds: 9), () => mounted ? setState(() => _late = true) : null);
-    Live.I.peek();
+    _look();
   }
+
+  /// What the server says of it; when it cannot be reached, what the phone knows is waited for.
+  Future<void> _look() async {
+    final st = await Live.I.peek();
+    if (st == null || !mounted) return;
+    if (st['on'] == true && (widget.id.isEmpty || st['id'] == widget.id)) return;
+    if (widget.id.isNotEmpty) await Live.I.load();
+    if (!mounted) return;
+    setState(() {
+      _late = true;
+      _in = false;
+      _other = st['on'] == true;
+      for (final r in Live.I.recs) {
+        if (r.id == widget.id && (r.pub || r.open)) _rec = r;
+      }
+    });
+  }
+
+  LiveRec? _rec;
+  bool _other = false; // another broadcast is on now, not the one of this link
 
   @override
   void dispose() {
@@ -302,8 +473,10 @@ class _LiveDoorState extends State<LiveDoor> {
   Widget build(BuildContext context) => ListenableBuilder(
       listenable: Cloud.instance,
       builder: (context, _) {
-        if (Cloud.instance.liveOn) _in = true;
-        return _in || _late ? const LiveRoomScreen() : Scaffold(appBar: AppBar(title: const Text('البث المباشر')), body: const Center(child: CircularProgressIndicator()));
+        if (_rec != null) return RecPlayScreen(_rec!);
+        if (Cloud.instance.liveOn && !_other) _in = true;
+        if (_late && !_in) return LiveOver(id: widget.id);
+        return _in ? const LiveRoomScreen() : Scaffold(appBar: AppBar(title: const Text('البث المباشر')), body: const Center(child: CircularProgressIndicator()));
       });
 }
 
@@ -377,7 +550,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
           builder: (context, _) {
             final c = Cloud.instance, r = RoomLink.I;
             if (!c.liveOn || r.ended) {
-              return const EmptyState(icon: CupertinoIcons.dot_radiowaves_left_right, text: 'انتهى البث.\nتجد تسجيله في «البث» بعد أن ينشره الشيخ.');
+              return ListView(padding: const EdgeInsets.fromLTRB(16, 20, 16, 40), children: const [OverCard()]);
             }
             if (_yt != null) return Column(children: [YoutubePlayer(controller: _yt!, aspectRatio: 16 / 9), const Spacer()]);
             return Column(children: [
@@ -988,7 +1161,7 @@ class _MicScreenState extends State<MicScreen> with WidgetsBindingObserver {
 
   Future<void> _end() async {
     final wait = LiveMic.I.state == MicState.wait;
-    if (!await confirm(context, wait ? 'إلغاء البث' : 'إنهاء البث', wait ? 'يختفي العدّ عند الناس.' : 'ينتهي البث عند الناس، ويُحفظ التسجيل لتقصّه وتنشره.', yes: wait ? 'ألغه' : 'أنهِ البث', danger: true)) return;
+    if (!await confirm(context, wait ? 'إلغاء البث' : 'إنهاء البث', wait ? 'يختفي العدّ عند الناس.' : LiveMic.I.trial ? 'تنتهي التجربة، وتسمع تسجيلها وحدك.' : 'ينتهي البث عند الناس، ويُحفظ التسجيل لتقصّه وتنشره.', yes: wait ? 'ألغه' : 'أنهِ البث', danger: true)) return;
     setState(() => _ending = true);
     final r = await LiveMic.I.end();
     if (!mounted) return;
@@ -998,7 +1171,7 @@ class _MicScreenState extends State<MicScreen> with WidgetsBindingObserver {
     if (rec.isEmpty) {
       Navigator.pop(context);
     } else {
-      unawaited(Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => RecScreen(rec.first))));
+      unawaited(Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => RecScreen(rec.first, fresh: true))));
     }
   }
 
@@ -1010,7 +1183,7 @@ class _MicScreenState extends State<MicScreen> with WidgetsBindingObserver {
           if (!m.busy) return _off(context);
           return Scaffold(
             appBar: AppBar(
-              title: Text(m.title.isEmpty ? 'البث المباشر' : m.title),
+              title: Text(m.title.isEmpty ? (m.trial ? 'بث تجريبي' : 'البث المباشر') : m.title),
               actions: [
                 TopAction(CupertinoIcons.person_2_fill, tip: 'الحضور', onTap: () => setState(() => _tab = 2)),
               ],
@@ -1018,7 +1191,18 @@ class _MicScreenState extends State<MicScreen> with WidgetsBindingObserver {
             body: SafeArea(
               child: Column(children: [
                 m.state == MicState.wait ? _count(context) : _voice(context),
-                if (Cloud.instance.isAdmin && m.state != MicState.starting && MediaQuery.viewInsetsOf(context).bottom == 0)
+                if (m.trial)
+                  Container(
+                    margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(color: const Color(0xFF34C759).withValues(alpha: .13), borderRadius: BorderRadius.circular(18)),
+                    child: Row(children: [
+                      const Icon(CupertinoIcons.eye_slash_fill, size: 20, color: Color(0xFF34C759)),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text('تجربة لا يراها أحد. تكلّم وجرّب الأزرار، ثم اضغط «إنهاء» لتسمع نفسك.', style: _t(13.4, FontWeight.w700, inkOf(context), 1.6))),
+                    ]),
+                  ),
+                if (!m.trial && Cloud.instance.isAdmin && m.state != MicState.starting && MediaQuery.viewInsetsOf(context).bottom == 0)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                     child: SoftButton(
@@ -1301,6 +1485,7 @@ class _MicScreenState extends State<MicScreen> with WidgetsBindingObserver {
                       LiveMic.I.stay = v;
                       SharedPreferences.getInstance().then((p) => p.setBool('liveStay', v));
                     })),
+            if (!LiveMic.I.trial) openSwitch(x, r.st['open'] == true, (v) => put({'open': v})),
           ]),
           const SizedBox(height: 12),
           SoftButton(

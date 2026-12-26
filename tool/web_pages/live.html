@@ -19,7 +19,8 @@ a#app{background:linear-gradient(90deg,#8a5a24,#7a3b2e);color:#fff}
 <script src="stores.js"></script>
 <script>
 // رابط واحد: يفتح التطبيق إن كان في الهاتف، وإلا فمتجر الهاتف نفسه، وإن لم يُنشر فيه بعد فالموقع.
-var ROUTE = '/live', PKG = 'com.alemad.alemad', web = './#' + ROUTE;
+var ID = (new URLSearchParams(location.search).get('r') || '').replace(/[^a-z0-9]/g, '');
+var ROUTE = '/live' + (ID ? '/' + ID : ''), PKG = 'com.alemad.alemad', web = './#' + ROUTE;
 var ua = navigator.userAgent || '', android = /android/i.test(ua), ios = /iphone|ipad|ipod/i.test(ua) || (/Macintosh/.test(ua) && 'ontouchend' in document);
 var shop = android ? STORES.google : ios ? STORES.apple : '', next = shop || web, $ = function (i) { return document.getElementById(i); };
 var intent = 'intent://open' + ROUTE + '#Intent;scheme=alemad;package=' + PKG + ';S.browser_fallback_url=' + encodeURIComponent(new URL(next, location.href).href) + ';end';
@@ -27,7 +28,16 @@ $('app').href = android ? intent : 'alemad://open' + ROUTE;
 $('web').href = web;
 if (shop) $('store').href = shop; else $('store').style.display = 'none';
 if (!android && !ios) $('app').style.display = 'none';
-fetch('https://alemad-bot.www774475437.workers.dev/live/state').then(function (r) { return r.json(); }).then(function (s) { if (s.on && s.title) { $('t').textContent = s.title; $('d').textContent = (s.who || 'الشيخ سلمان العماد') + (s.phase === 'wait' ? '، يبدأ بعد قليل' : '، مباشر الآن'); } else if (!s.on) $('d').textContent = 'انتهى البث، وتجد التسجيلات في التطبيق'; }).catch(function () {});
+var BOT = 'https://alemad-bot.www774475437.workers.dev/live/', who = function (x) { return x.who || 'الشيخ سلمان العماد'; }, say = function (t, d) { $('t').textContent = t; $('d').textContent = d; };
+fetch(BOT + 'state').then(function (r) { return r.json(); }).then(function (s) {
+  if (s.on && (!ID || s.id === ID)) { if (s.title) say(s.title, who(s) + (s.phase === 'wait' ? '، يبدأ بعد قليل' : '، مباشر الآن')); return; }
+  $('web').textContent = 'افتح الموقع';
+  var id = ID || (s.last && s.last.id), old = s.last && s.last.id === id ? s.last : null;
+  say(old && old.title || 'انتهى بث الشيخ', 'انتهى البث، وتجد التسجيلات في التطبيق');
+  if (id) return fetch(BOT + 'list').then(function (r) { return r.json(); }).then(function (l) {
+    l.items.forEach(function (x) { if (x.id === id) { say(x.title || 'بث الشيخ', who(x) + '، تسجيل البث كاملًا'); $('web').textContent = 'استمع من هنا بلا تطبيق'; web = './#/live/' + id; $('web').href = web; } });
+  });
+}).catch(function () {});
 if (android) location.href = intent;
 else if (ios) { var t = Date.now(); location.href = 'alemad://open' + ROUTE; setTimeout(function () { if (!document.hidden && Date.now() - t < 2600) location.replace(next); }, 1700); }
 </script></body></html>

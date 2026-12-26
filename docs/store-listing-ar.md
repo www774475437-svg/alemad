@@ -19,4 +19,4 @@
 التطبيق مجاني وبلا إعلانات.
 
 **الفئة:** تعليم
-**سياسة الخصوصية:** https://www774475437-svg.github.io/alemad/privacy.html
+**سياسة الخصوصية:** https://alemad-auw.pages.dev/privacy.html

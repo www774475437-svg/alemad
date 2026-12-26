@@ -21,7 +21,7 @@ VERSION = os.environ.get('VERSION', '1.8.0')
 API = 'https://api.appstoreconnect.apple.com'
 clean = lambda s: ''.join(s.split())
 KEYID, ISSUER = clean(os.environ['KEYID']), clean(os.environ['ISSUER'])
-SITE = 'https://www774475437-svg.github.io/alemad/'
+SITE = 'https://alemad-auw.pages.dev/'
 
 NAME = 'سلمان العماد'
 SUBTITLE = 'دروس الشيخ وخطبه ومؤلفاته'

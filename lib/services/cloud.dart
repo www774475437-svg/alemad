@@ -7,6 +7,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'safe_prefs.dart';
 
@@ -212,7 +213,19 @@ class Cloud extends ChangeNotifier {
     _googleReady = true;
   }
 
-  /// «الدخول بحساب Apple» (iPhone; Apple asks for it beside Google).
+  /// Signing in with Apple is there on the iPhone always; elsewhere (Android, the website) only once Apple's side of it
+  /// was made ready, which the sign-in service itself is asked about, so that nobody is shown a button that fails.
+  static final appleWay = ValueNotifier<bool>(isApple);
+  static Future<void> askAppleWay() async {
+    if (appleWay.value) return;
+    try {
+      final r = await http.post(Uri.parse('https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri?key=${Firebase.app().options.apiKey}'),
+          headers: {'content-type': 'application/json'}, body: jsonEncode({'providerId': 'apple.com', 'continueUri': 'https://alemad-3970a.firebaseapp.com/__/auth/handler'})).timeout(const Duration(seconds: 10));
+      if (r.statusCode == 200 && r.body.contains('appleid.apple.com')) appleWay.value = true;
+    } catch (_) {}
+  }
+
+  /// «الدخول بحساب Apple» (Apple asks for it beside Google).
   Future<String?> signInWithApple() async {
     if (!ready) return 'الخدمة غير متاحة الآن، تأكد من الاتصال بالإنترنت';
     if (_signingIn) return null;
@@ -1054,7 +1067,37 @@ class Cloud extends ChangeNotifier {
   int liveEars = 0;
 
   /// The next broadcast that was announced: (its title, its time), and the app's radio.
-  (String, DateTime)? liveNext;
+  (String, DateTime)? get liveNext {
+    final w = weekNext, a = liveSaid;
+    return a == null ? w : (w == null || !w.$2.isBefore(a.$2) ? a : w);
+  }
+
+  /// The one the sheikh announced by hand.
+  (String, DateTime)? liveSaid;
+
+  /// The broadcasts that are at the same hour every week: {t: title, d: day 1…7, m: minute of the day}, in the time of Makkah.
+  List<Map> liveWeek = const [];
+  (String, DateTime)? get weekNext {
+    (String, DateTime)? best;
+    final now = DateTime.now().toUtc();
+    for (final w in liveWeek) {
+      final here = now.add(const Duration(hours: 3)), m = (w['m'] as num? ?? 0).toInt();
+      var at = DateTime.utc(here.year, here.month, here.day, m ~/ 60, m % 60).subtract(const Duration(hours: 3)).add(Duration(days: ((w['d'] as num? ?? 1).toInt() - here.weekday) % 7));
+      if (at.isBefore(now.subtract(const Duration(minutes: 40)))) at = at.add(const Duration(days: 7));
+      if (best == null || at.isBefore(best.$2.toUtc())) best = ('${w['t'] ?? ''}', at.toLocal());
+    }
+    return best;
+  }
+
+  /// The broadcast that ended a little while ago: its id, its title, when it ended, and whether it may be heard already.
+  ({String id, String title, DateTime at, DateTime end, bool can})? liveLast;
+  void _lastIs(Map? z) {
+    final end = (z?['end'] as num? ?? 0).toInt();
+    liveLast = z == null || end == 0
+        ? null
+        : (id: '${z['id']}', title: '${z['title'] ?? ''}', at: DateTime.fromMillisecondsSinceEpoch((z['at'] as num? ?? end).toInt()), end: DateTime.fromMillisecondsSinceEpoch(end), can: z['can'] == true);
+  }
+
   Map<String, dynamic> radio = const {};
 
   /// The count before a broadcast begins, the speaker when he is not the sheikh.
@@ -1066,6 +1109,13 @@ class Cloud extends ChangeNotifier {
   void liveIs(Map st) {
     final on = st['on'] == true;
     if (!on && liveOn && !liveSound) return;
+    final was = liveLast;
+    if (on) {
+      liveLast = null;
+    } else if (st.containsKey('last')) {
+      _lastIs(st['last'] as Map?);
+    }
+    if (was != liveLast && on == liveOn) notifyListeners();
     final n = (st['n'] as num? ?? 0).toInt(), room = '${st['since'] ?? ''}', title = '${st['title'] ?? ''}', phase = '${st['phase'] ?? 'on'}', who = '${st['who'] ?? ''}';
     final begin = (st['begin'] as num? ?? 0) > 0 ? DateTime.fromMillisecondsSinceEpoch((st['begin'] as num).toInt()) : null;
     if (on == liveOn && (!on || (n == liveEars && room == liveRoom && title == liveTitle && phase == livePhase && who == liveWho && begin == liveBegin && liveSound))) return;
@@ -1342,8 +1392,12 @@ class Cloud extends ChangeNotifier {
       final begin = (c['live']?['begin'] as num?)?.toInt() ?? 0;
       liveBegin = begin > 0 ? DateTime.fromMillisecondsSinceEpoch(begin) : null;
       liveEars = (c['live']?['n'] as num?)?.toInt() ?? 0;
+      liveWeek = [for (final w in c['liveweek']?['list'] as List? ?? const []) if (w is Map) w];
+      if (!liveOn && c['live']?['last'] != null && DateTime.now().millisecondsSinceEpoch - (c['live']?['lastEnd'] as num? ?? 0) < 3 * 3600000) {
+        _lastIs({'id': c['live']?['last'], 'title': c['live']?['lastTitle'], 'end': c['live']?['lastEnd'], 'can': c['live']?['lastCan']});
+      }
       final next = (c['livenext']?['at'] as num?)?.toInt() ?? 0;
-      liveNext = next > DateTime.now().millisecondsSinceEpoch - 3 * 3600000 ? ('${c['livenext']?['title'] ?? ''}', DateTime.fromMillisecondsSinceEpoch(next)) : null;
+      liveSaid = next > DateTime.now().millisecondsSinceEpoch - 3 * 3600000 ? ('${c['livenext']?['title'] ?? ''}', DateTime.fromMillisecondsSinceEpoch(next)) : null;
       radio = c['radio'] is Map ? Map<String, dynamic>.from(c['radio'] as Map) : const {};
       zakatOn = c['zakat']?['on'] == true;
       zakatNote = '${c['zakat']?['note'] ?? ''}';

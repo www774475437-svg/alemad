@@ -40,7 +40,7 @@ export function pushMessage(topic, title, body, open, id) {
 export function decide({ asked, replied, live, liveBefore }) {
   const out = [];
   for (const d of asked) {
-    if (d.f.fromSheikh || d.f.status !== 'new') continue;
+    if (d.f.fromSheikh || d.f.fromLive || d.f.status !== 'new') continue;
     out.push({ key: `q:${d.id}`, msg: ['staff', 'سؤال جديد', 'وصل سؤال جديد إلى «اسأل الشيخ»', 'questions'] });
   }
   for (const d of replied) {
@@ -67,6 +67,21 @@ export async function tellApp(env, live, loud) {
   const sa = JSON.parse(env.FCM_SA), base = `projects/${sa.project_id}/databases/(default)/documents`;
   const writes = [{ update: { name: `${base}/config/live`, fields: Object.fromEntries(Object.entries(live).map(([k, v]) => [k, wire(v)])) } }];
   if (loud) writes.push({ update: { name: `${base}/answers/_ver`, fields: {} }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }] });
+  const r = await fetch(`https://firestore.googleapis.com/v1/${base}:commit`, {
+    method: 'POST', headers: { authorization: `Bearer ${await access(sa)}`, 'content-type': 'application/json' }, body: JSON.stringify({ writes }) });
+  if (!r.ok) throw new Error(`firestore ${r.status} ${(await r.text()).slice(0, 160)}`);
+}
+
+/** Questions that were left in a broadcast, put among those of «اسأل الشيخ» as if each had been asked there. */
+export async function tellAsk(env, list) {
+  if (env.TEST_TOKEN) return;
+  if (!env.FCM_SA) throw new Error('no key');
+  const sa = JSON.parse(env.FCM_SA), base = `projects/${sa.project_id}/databases/(default)/documents`;
+  const writes = list.map(q => ({
+    update: { name: `${base}/questions/live${crypto.randomUUID().replace(/-/g, '')}`,
+      fields: Object.fromEntries(Object.entries({ uid: q.uid, text: q.text, chapter: '', ...(q.name ? { name: q.name } : {}), status: 'new', reply: '', published: false, fromLive: q.live }).map(([k, v]) => [k, wire(v)])) },
+    updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }],
+  }));
   const r = await fetch(`https://firestore.googleapis.com/v1/${base}:commit`, {
     method: 'POST', headers: { authorization: `Bearer ${await access(sa)}`, 'content-type': 'application/json' }, body: JSON.stringify({ writes }) });
   if (!r.ok) throw new Error(`firestore ${r.status} ${(await r.text()).slice(0, 160)}`);

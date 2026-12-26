@@ -78,6 +78,7 @@ f58c	bell.slash
 f598	bolt.fill
 f5a1	briefcase
 f5ae	seal
+f4e3	arrow.2.circlepath
 f5b0	calendar
 f5b1	calendar.badge.minus
 f5b2	calendar.badge.plus

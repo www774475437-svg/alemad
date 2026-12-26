@@ -18,6 +18,7 @@ import re
 import datetime as dt
 import json
 import os
+import urllib.error
 import urllib.request
 import uuid
 
@@ -65,7 +66,7 @@ def query(coll, field, op, value):
 LINK = re.compile(r'^\s*🔗\s*(https?://\S+)\s*$')
 
 
-SITE = 'https://www774475437-svg.github.io/alemad/'
+SITE = 'https://alemad-auw.pages.dev/'
 _go = {}
 
 
@@ -73,7 +74,7 @@ def go_ok():
     """Is the website's go.html (opens the answer in the app or the store) live yet?"""
     if 'ok' not in _go:
         try:
-            with urllib.request.urlopen(urllib.request.Request(SITE + 'go.html', method='HEAD'), timeout=20) as r:
+            with urllib.request.urlopen(urllib.request.Request(SITE + 'go', method='HEAD', headers={'User-Agent': 'alemad-server/1.0'}), timeout=20) as r:
                 _go['ok'] = r.status == 200
         except Exception:
             _go['ok'] = False
@@ -82,7 +83,7 @@ def go_ok():
 
 def answer_link(aid):
     route = f'/a/{aid[3:]}' if aid.startswith('tg-') else f'/fatwa/{aid}'
-    return (SITE + 'go.html#' if go_ok() else SITE + '#') + route
+    return (SITE + 'go#' if go_ok() else SITE + '#') + route
 
 
 def fmt(text, aid=''):
@@ -95,7 +96,7 @@ def fmt(text, aid=''):
             continue
         lines.append(html.escape(ln, quote=False))
     if url and '/#/' in url and go_ok():
-        url = url.replace('/#/', '/go.html#/', 1)
+        url = url.replace('/#/', '/go#/', 1)
     if not url and aid:
         url = answer_link(aid)
     body = '\n'.join(lines).rstrip()
@@ -110,11 +111,20 @@ def fmt(text, aid=''):
 def live_text(m):
     """What the sheikh wrote about his broadcast, with the links he ticked under it."""
     body = html.escape((m.get('text') or '').strip()[:3500], quote=False)
-    for key, word in (('live', 'اضغط هنا لدخول البث المباشر'), ('app', 'اضغط هنا لتحميل التطبيق')):
+    for key, word in (('live', 'اضغط هنا للدخول إلى البث المباشر'), ('app', 'اضغط هنا لتحميل التطبيق')):
         u = m.get(key) or ''
         if u.startswith('https://alemad-auw.pages.dev/'):
             body += f'\n\n📲 <a href="{html.escape(u)}">{word}</a>'
     return body
+
+
+LIVE = 'https://alemad-auw.pages.dev/'
+
+
+def after_text(rid, text, can):
+    """What the same message becomes when the broadcast is over."""
+    link, word = (f'{LIVE}live?r={rid}', 'اضغط هنا للاستماع إليه في التطبيق') if can else (LIVE + 'app', 'اضغط هنا لفتح تطبيق الشيخ')
+    return html.escape(text.strip()[:3500], quote=False) + f'\n\n📲 <a href="{html.escape(link)}">{word}</a>'
 
 
 def tg(method, **params):
@@ -142,14 +152,48 @@ def tg_file(method, field, name, data, **params):
 WORKER = 'https://alemad-bot.www774475437.workers.dev'
 
 
+def worker(path, body=None):
+    head = {'x-key': hashlib.sha256((''.join(TOKEN.split()) + ':tafreegh').encode()).hexdigest()[:48], 'User-Agent': 'alemad-server/1.0', 'Content-Type': 'application/json'}
+    with urllib.request.urlopen(urllib.request.Request(WORKER + path, data=body and json.dumps(body).encode(), headers=head), timeout=60) as r:
+        return json.loads(r.read())
+
+
+def follow_calls(state, now, ask=worker, send=None):
+    """The message that called to a broadcast says, after it ended, when it was and where its recording is.
+    It follows what the sheikh does (opens it, publishes it, sends it here) for forty days."""
+    send = send or tg
+    calls = state.setdefault('calls', {})
+    for rid in [k for k, c in calls.items() if c.get('at', 0) < now - 40 * 86400000]:
+        del calls[rid]
+    if not calls:
+        return False
+    changed = False
+    ids = sorted(calls, key=lambda k: -calls[k].get('at', 0))[:60]
+    for x in ask('/tr/live?of=' + ','.join(ids)).get('of', []):
+        c = calls.get(x['id'])
+        if not c or x.get('live') or x.get('text') is None and not x.get('none'):
+            continue
+        body = after_text(x['id'], x.get('text') or 'انتهى البث المباشر.\nوتجد البثوث القادمة في تطبيق الشيخ.', x.get('can'))
+        if body == c.get('text'):
+            continue
+        for mid in c['mids']:
+            try:
+                send('editMessageText', chat_id=MAIN, message_id=mid, text=body, parse_mode='HTML', link_preview_options={'is_disabled': True})
+            except urllib.error.HTTPError as e:
+                if e.code != 400:  # 400: it was deleted from the channel, or says this already
+                    raise
+        c['text'] = body
+        changed = True
+        print('the message of', x['id'], 'follows it')
+    return changed
+
+
 def broadcasts():
     """Broadcasts the sheikh published and asked to send: the sound goes to his channel.
     (The recordings channel gets it, with its words, from tool/tafreegh.py.)"""
-    head = {'x-key': hashlib.sha256((''.join(TOKEN.split()) + ':tafreegh').encode()).hexdigest()[:48], 'User-Agent': 'alemad-server/1.0', 'Content-Type': 'application/json'}
 
     def ask(body=None):
-        with urllib.request.urlopen(urllib.request.Request(WORKER + '/tr/live', data=body and json.dumps(body).encode(), headers=head), timeout=60) as r:
-            return json.loads(r.read())
+        return worker('/tr/live', body)
 
     for r in ask().get('list', []):
         if r.get('tele') != 1:
@@ -191,6 +235,9 @@ def main():
                 if int(m.get('at', 0)) > now - 3 * 3600000:  # an old call to a broadcast is of no use
                     r = tg('sendMessage', chat_id=MAIN, text=live_text(m), parse_mode='HTML', link_preview_options={'is_disabled': True})
                     state['ids'].append(r['result']['message_id'])
+                    if m.get('rec'):
+                        c = state.setdefault('calls', {}).setdefault(m['rec'], {'mids': [], 'at': now})
+                        c['mids'].append(r['result']['message_id'])
             elif kind == 'text' and text:
                 r = tg('sendMessage', chat_id=MAIN, text=fmt(text, aid), parse_mode='HTML', link_preview_options={'is_disabled': True})
                 mid = r['result']['message_id']
@@ -214,6 +261,10 @@ def main():
             print('posted', kind, qid)
         except Exception as e:
             print('could not post', qid, e)
+    try:
+        changed = follow_calls(state, now) or changed
+    except Exception as e:
+        print('calls', e)
     state['done'] = sorted(done)[-2000:]
     state['ids'] = state['ids'][-5000:]
     if changed:

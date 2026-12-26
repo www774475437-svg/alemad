@@ -39,7 +39,7 @@ import 'widgets/common.dart' show openFatwa, openUrl;
 import 'screens/account_screens.dart' show AdminScreen;
 import 'screens/ask_screen.dart' show AskScreen;
 import 'screens/quran_screen.dart' show QuranScreen;
-import 'screens/live_room.dart' show LiveDoor, LiveRoomScreen;
+import 'screens/live_room.dart' show LiveDoor, LiveOver, LiveRoomScreen;
 import 'screens/live_tab.dart' show LiveStrip;
 import 'services/live.dart';
 import 'services/push.dart';
@@ -213,14 +213,17 @@ Future<void> _openFromWidget() async {
   nav.push(MaterialPageRoute(builder: (_) => page));
 }
 
+/// «/live/<id>»: one broadcast, on now or kept.
+String _liveId(String route) => route.length > 6 ? route.substring(6) : '';
+
 /// Routes: "/" home, "/fatwa/<id>" a single fatwa (shareable web link).
 Route<dynamic>? onGenerateRoute(RouteSettings settings) {
   final name = settings.name ?? '/';
   if (name.startsWith('/i/')) {
     DayLog.instance.invitedBy(name.substring(3));
   }
-  if (name == '/live') {
-    return MaterialPageRoute(settings: settings, builder: (_) => Repository.instance.onboarded ? const LiveDoor() : const OnboardingScreen());
+  if (name == '/live' || name.startsWith('/live/')) {
+    return MaterialPageRoute(settings: settings, builder: (_) => Repository.instance.onboarded ? LiveDoor(id: _liveId(name)) : const OnboardingScreen());
   }
   final clip = clipRoute(name);
   if (clip != null) return MaterialPageRoute(settings: settings, builder: (_) => clip);
@@ -284,11 +287,12 @@ class AlemadApp extends StatelessWidget {
             builder: (context, _) {
               final a = AudioCenter.instance;
               final sound = a.current != null && AudioCenter.own.value == 0 && !(QuranScreen.open.value > 0 && a.current!.url.contains('everyayah.com'));
-              final live = LiveStrip.shown;
+              LiveStrip.remember();
+              final live = LiveStrip.shown || LiveStrip.over;
               if (!sound && !live) return child!;
               Widget under(Widget w) => MediaQuery.removePadding(context: context, removeTop: true, child: w);
               return Column(children: [
-                if (live) LiveStrip(onOpen: () => appNavKey.currentState?.push(MaterialPageRoute(builder: (_) => const LiveRoomScreen()))),
+                if (live) LiveStrip(onOpen: () => appNavKey.currentState?.push(MaterialPageRoute(builder: (_) => Cloud.instance.liveOn ? const LiveRoomScreen() : const LiveOver()))),
                 if (sound) live ? under(const NowPlayingBar()) : const NowPlayingBar(),
                 Expanded(child: under(child!)),
               ]);
@@ -301,10 +305,10 @@ class AlemadApp extends StatelessWidget {
         // A shared link to one fatwa opens it directly, with home underneath.
         onGenerateInitialRoutes: (initial) {
           if (initial.startsWith('/i/')) DayLog.instance.invitedBy(initial.substring(3));
-          if (initial == '/live' && Repository.instance.onboarded) {
+          if ((initial == '/live' || initial.startsWith('/live/')) && Repository.instance.onboarded) {
             return [
               MaterialPageRoute(settings: const RouteSettings(name: '/'), builder: (_) => const HomeShell()),
-              MaterialPageRoute(settings: RouteSettings(name: initial), builder: (_) => const LiveDoor()),
+              MaterialPageRoute(settings: RouteSettings(name: initial), builder: (_) => LiveDoor(id: _liveId(initial))),
             ];
           }
           final clip = clipRoute(initial);

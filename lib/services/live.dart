@@ -29,6 +29,17 @@ class LiveRec {
   final List<(double, double, String)>? keep;
   final List<double> marks;
   final DateTime? gone;
+
+  /// Heard by anyone before it is published; when it ended; and whether it was a trial that nobody saw.
+  final bool open, trial;
+  final DateTime? end;
+
+  /// How many came, the most at once, what was written and asked; and how many questions still wait.
+  final Map? sum;
+  final int left;
+
+  /// The message about it in the channel: {sent, follow, end, auto}.
+  final Map tg;
   LiveRec(Map m, this.base)
       : id = '${m['id']}',
         title = '${m['title'] ?? ''}'.trim().isEmpty ? 'بث الشيخ سلمان العماد' : '${m['title']}'.trim(),
@@ -39,6 +50,12 @@ class LiveRec {
         hasText = m['text'] == true,
         job = '${m['job'] ?? ''}',
         marks = [for (final x in m['marks'] as List? ?? const []) (x as num).toDouble()],
+        open = m['open'] == true,
+        trial = m['trial'] == true,
+        end = m['end'] is num ? DateTime.fromMillisecondsSinceEpoch((m['end'] as num).toInt()) : null,
+        sum = m['sum'] as Map?,
+        left = (m['left'] as num? ?? 0).toInt(),
+        tg = m['tg'] as Map? ?? const {},
         gone = m['gone'] is num ? DateTime.fromMillisecondsSinceEpoch((m['gone'] as num).toInt()) : null,
         at = DateTime.fromMillisecondsSinceEpoch((m['at'] as num? ?? 0).toInt()),
         secs = (m['secs'] as num? ?? 0).toInt(),
@@ -46,7 +63,7 @@ class LiveRec {
         full = (m['full'] as num? ?? m['secs'] as num? ?? 0).toDouble(),
         keep = m['keep'] is List ? [for (final k in m['keep'] as List) ((k[0] as num).toDouble(), (k[1] as num).toDouble(), (k as List).length > 2 ? '${k[2]}' : '')] : null;
 
-  String get url => '$base/live/rec/$id.m4a${pub || key.isEmpty ? '' : '?k=$key'}';
+  String get url => '$base/live/rec/$id.m4a${pub || open || key.isEmpty ? '' : '?k=$key'}';
 
   /// The whole of it as it was said, before any cutting (staff only).
   String get fullUrl => '$base/live/rec/$id.m4a?k=$key&full=1';
@@ -90,6 +107,7 @@ class Live extends ChangeNotifier {
 
   /// Asks the server itself whether a broadcast is on: what the phone remembers may be old.
   Future<Map?> peek() async {
+    if (LiveMic.I.busy && LiveMic.I.trial) return null; // nobody else knows of it, the server says so too
     try {
       final b = await LessonSearch.base();
       if (b == null) return null;
@@ -125,7 +143,7 @@ class Live extends ChangeNotifier {
     final b = await LessonSearch.base();
     if (b == null) return null;
     final now = it.url == 'live:now';
-    final u = await LiveEar.open('$b/live/listen${now ? '?now=1' : ''}', quick: now);
+    final u = await LiveEar.open('$b/live/listen?${now ? 'now=1' : 'd=${await RoomLink.device()}'}', quick: now);
     return u == null ? null : (u, Duration.zero);
   }
 
@@ -209,6 +227,32 @@ class Live extends ChangeNotifier {
     }
   }
 
+  /// Moves what was asked in a broadcast and not answered to «اسأل الشيخ». How many went, or null when it failed.
+  Future<int?> leftToAsk(String id) async {
+    try {
+      final b = await LessonSearch.base();
+      final r = await http.post(Uri.parse('$b/live/rec'), headers: await _auth(), body: jsonEncode({'id': id, 'ask': true})).timeout(const Duration(seconds: 25));
+      if (r.statusCode != 200) return null;
+      await load();
+      return ((jsonDecode(r.body) as Map)['moved'] as num).toInt();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// What the message in the channel becomes when the broadcast ends: followed or left as it is, and in whose words.
+  Future<bool> channelWords(String id, {bool? follow, String? end}) async {
+    try {
+      final b = await LessonSearch.base();
+      final r = await http
+          .post(Uri.parse('$b/live/tg'), headers: await _auth(), body: jsonEncode({'id': id, if (follow != null) 'follow': follow, if (end != null) 'end': end}))
+          .timeout(const Duration(seconds: 15));
+      return r.statusCode == 200;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Whom the sheikh allowed to broadcast: [(e-mail, name)]. With [change] one is added or removed first.
   Future<List<(String, String)>?> speakers([Map<String, dynamic>? change]) async {
     try {
@@ -266,6 +310,9 @@ class LiveMic extends ChangeNotifier {
 
   /// Goes on when the screen is locked or the app is left; otherwise the microphone shuts then.
   bool stay = false;
+
+  /// Seen by nobody: he only tries how it goes.
+  bool trial = false;
   bool get busy => state != MicState.off;
   bool get open => _rec != null;
 
@@ -291,6 +338,7 @@ class LiveMic extends ChangeNotifier {
     _ending = false;
     _shut_ = back != null;
     _room = room;
+    trial = room['trial'] == true;
     id = back;
     notifyListeners();
     try {
@@ -312,6 +360,7 @@ class LiveMic extends ChangeNotifier {
       RoomLink.I.open();
       final st = j['st'] as Map? ?? const {};
       title = '${st['title'] ?? title}';
+      trial = st['trial'] == true;
       Cloud.instance.liveIs(st);
       if (st['phase'] == 'wait') {
         state = MicState.wait;

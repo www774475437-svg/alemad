@@ -963,7 +963,7 @@ class _TrustedFatwaScreenState extends State<TrustedFatwaScreen> {
       add(t.$1, t.$2);
     }
     add(_asked, _found);
-    b.writeln('من «بحث الفتاوى من كتب الثقات» — تطبيق سلمان العماد\nhttps://www774475437-svg.github.io/alemad');
+    b.writeln('من «بحث الفتاوى من كتب الثقات» — تطبيق سلمان العماد\nhttps://alemad-auw.pages.dev');
     Share.share(b.toString());
   }
 

@@ -231,7 +231,7 @@ class _BenefitImageScreenState extends State<BenefitImageScreen> {
               const SizedBox(height: 18),
               Container(height: 1, color: kGold.withValues(alpha: .35)),
               const SizedBox(height: 10),
-              const Text('تطبيق سلمان العماد  ·  www774475437-svg.github.io/alemad',
+              const Text('تطبيق سلمان العماد  ·  alemad-auw.pages.dev',
                   style: TextStyle(fontFamily: kUiFont, color: Colors.white70, fontSize: 13)),
             ]),
           ),
