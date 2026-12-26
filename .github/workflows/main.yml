@@ -193,6 +193,17 @@ jobs:
       - name: Privacy and account deletion pages (for Google Play)
         run: cp -r tool/web_pages/. build/web/
 
+      - name: The same files serve the sheikh's own address (at its root) and the old one (under /alemad/)
+        run: |
+          python3 - <<'EOF'
+          p = 'build/web/index.html'
+          s = open(p, encoding='utf-8').read()
+          a = '<base href="/alemad/">'
+          assert a in s
+          s = s.replace(a, "<script>document.write('<base href=\"' + (/github\\.io$/.test(location.hostname) ? '/alemad/' : '/') + '\">');</script>")
+          open(p, 'w', encoding='utf-8').write(s)
+          EOF
+
       - name: Publish website (gh-pages branch)
         uses: peaceiris/actions-gh-pages@v4
         with:
