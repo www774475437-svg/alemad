@@ -38,8 +38,11 @@ jobs:
           python3 -m pip install google-auth requests -q
           git fetch -q --depth 1 origin shots && git archive FETCH_HEAD play | tar x
           python3 tool/play_images.py play
+      - name: The certificate of the store
+        if: inputs.track == 'cert'
+        run: python3 -m pip install google-auth requests -q && python3 tool/play_cert.py
       - name: Get the file
-        if: inputs.track != 'pictures'
+        if: inputs.track != 'pictures' && inputs.track != 'cert'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
@@ -49,7 +52,7 @@ jobs:
           echo "release $tag"
           gh release download "$tag" -p alemad-play.aab -D "$RUNNER_TEMP" && ls -la "$RUNNER_TEMP"
       - name: Send
-        if: inputs.track != 'pictures'
+        if: inputs.track != 'pictures' && inputs.track != 'cert'
         env:
           TRACK: ${{ inputs.track }}
           STATUS: ${{ inputs.status }}
