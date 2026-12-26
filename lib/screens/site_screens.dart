@@ -97,7 +97,8 @@ IconData fieldIcon(String f) => f.contains('عقيدة') || f.contains('توحي
                                         : CupertinoIcons.mic_fill;
 
 /// And its colour, the same wherever the field shows.
-Color fieldTint(String f) => Color(switch (fieldIcon(f)) {
+Color fieldTint(String f) => signTint(fieldIcon(f));
+Color signTint(IconData i) => Color(switch (i) {
       CupertinoIcons.shield_lefthalf_fill => 0xFF5856D6,
       CupertinoIcons.book_fill => 0xFFAF52DE,
       CupertinoIcons.compass_fill => 0xFF34C759,
@@ -108,6 +109,10 @@ Color fieldTint(String f) => Color(switch (fieldIcon(f)) {
       CupertinoIcons.drop_fill => 0xFF32ADE6,
       CupertinoIcons.person_crop_circle_fill => 0xFFA2845E,
       CupertinoIcons.shield_fill => 0xFFFF3B30,
+      CupertinoIcons.waveform => 0xFFAF52DE,
+      CupertinoIcons.doc_text_fill => 0xFF30B0C7,
+      CupertinoIcons.mic_fill => 0xFF007AFF,
+      Sf.mosque => 0xFF34C759,
       _ => 0xFF8E8E93,
     });
 
@@ -124,15 +129,16 @@ class SeriesMark extends StatelessWidget {
           if (part > 0)
             SizedBox.expand(
                 child: CircularProgressIndicator(
-                    value: part, strokeWidth: size * .055, strokeCap: StrokeCap.round, color: accentOf(context), backgroundColor: accentOf(context).withValues(alpha: .14))),
-          Container(
-            width: size * (part > 0 ? .80 : 1),
-            height: size * (part > 0 ? .80 : 1),
-            decoration: part > 0
-                ? BoxDecoration(shape: BoxShape.circle, gradient: toneGrad(context, alpha: isDark(context) ? .20 : .11))
-                : BoxDecoration(borderRadius: BorderRadius.circular(size * .3), gradient: toneGrad(context, alpha: isDark(context) ? .20 : .11)),
-            child: Icon(icon, size: size * .42, color: accentOf(context)),
-          ),
+                    value: part, strokeWidth: size * .055, strokeCap: StrokeCap.round, color: signTint(icon), backgroundColor: signTint(icon).withValues(alpha: .16))),
+          if (part > 0)
+            Container(
+              width: size * .78,
+              height: size * .78,
+              decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(signTint(icon), Colors.white, .22)!.withValues(alpha: .9), signTint(icon).withValues(alpha: .8)])),
+              child: Icon(icon, size: size * .42, color: Colors.white),
+            )
+          else
+            IconSquare(icon, color: signTint(icon), size: size * .92),
         ]),
       );
 }

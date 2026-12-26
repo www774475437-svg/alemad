@@ -81,15 +81,15 @@ class _QuranTabState extends State<QuranTab> {
                   margin: EdgeInsets.zero,
                   padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
                   child: Row(children: [
-                    _Quick(CupertinoIcons.search, 'بحث', () async {
+                    _Quick(CupertinoIcons.search, 'بحث', const Color(0xFF007AFF), () async {
                       final v = await pushPage<int>(context, QuranSearchScreen(q: q));
                       if (v != null) _open(verse: v);
                     }),
-                    _Quick(CupertinoIcons.bookmark_fill, 'العلامات', () async {
+                    _Quick(CupertinoIcons.bookmark_fill, 'العلامات', const Color(0xFFFF9500), () async {
                       final v = await pushPage<int>(context, QuranMarksScreen(q: q));
                       if (v != null) _open(verse: v);
                     }),
-                    _Quick(CupertinoIcons.checkmark_seal_fill, _hifz > 0 ? 'حفظي · $_hifz' : 'حفظي', () async {
+                    _Quick(CupertinoIcons.checkmark_seal_fill, _hifz > 0 ? 'حفظي · $_hifz' : 'حفظي', const Color(0xFF34C759), () async {
                       final v = await pushPage<int>(context, HifzScreen(q: q, current: _page < 1 ? 1 : _page));
                       if (v != null) {
                         _open(page: v);
@@ -97,7 +97,7 @@ class _QuranTabState extends State<QuranTab> {
                         _read();
                       }
                     }),
-                    _Quick(CupertinoIcons.person_crop_circle_fill, 'القارئ', () => pickReciter(context)),
+                    _Quick(CupertinoIcons.person_crop_circle_fill, 'القارئ', const Color(0xFFAF52DE), () => pickReciter(context)),
                   ]),
                 ),
               ),
@@ -169,7 +169,8 @@ class _Quick extends StatelessWidget {
   final IconData icon;
   final String name;
   final VoidCallback onTap;
-  const _Quick(this.icon, this.name, this.onTap);
+  final Color color;
+  const _Quick(this.icon, this.name, this.color, this.onTap);
   @override
   Widget build(BuildContext context) => Expanded(
         child: Pulse(
@@ -178,12 +179,7 @@ class _Quick extends StatelessWidget {
             borderRadius: BorderRadius.circular(18),
             onTap: onTap,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(gradient: toneGrad(context, alpha: isDark(context) ? .20 : .11), borderRadius: BorderRadius.circular(15)),
-                child: Icon(icon, size: 22, color: accentOf(context)),
-              ),
+              IconSquare(icon, color: color, size: 46),
               const SizedBox(height: 7),
               Text(name,
                   maxLines: 1,
