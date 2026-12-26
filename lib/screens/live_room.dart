@@ -393,6 +393,7 @@ class _OverCardState extends State<OverCard> {
         builder: (context, _) {
           final z = Cloud.instance.liveLast, id = widget.id.isEmpty ? z?.id ?? '' : widget.id, last = z != null && z.id == id ? z : null, next = Cloud.instance.liveNext;
           final rec = [for (final r in Live.I.recs) if (r.id == id && (r.pub || r.open)) r];
+          final none = widget.id.isEmpty && last == null && rec.isEmpty; // he came with no broadcast to speak of
           final title = last?.title.isNotEmpty == true ? last!.title : (rec.isEmpty ? '' : rec.first.title);
           return SoftCard(
             margin: widget.margin,
@@ -401,14 +402,14 @@ class _OverCardState extends State<OverCard> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Center(child: liveRound(context, CupertinoIcons.dot_radiowaves_left_right, size: 84, color: mutedOf(context))),
               const SizedBox(height: 14),
-              Text('انتهى بث الشيخ', textAlign: TextAlign.center, style: _t(21, FontWeight.w800, inkOf(context))),
+              Text(none ? 'لا بثّ الآن' : 'انتهى بث الشيخ', textAlign: TextAlign.center, style: _t(21, FontWeight.w800, inkOf(context))),
               if (title.isNotEmpty) Text(title, textAlign: TextAlign.center, style: _t(16, FontWeight.w700, accentOf(context), 1.6)),
               if (last != null) Text('بدأ ${liveHour(last.at)} وانتهى ${liveHour(last.end)}', textAlign: TextAlign.center, style: _t(13.6, FontWeight.w600, mutedOf(context), 1.7)),
               const SizedBox(height: 12),
               if (rec.isNotEmpty)
                 SoftButton(label: 'استمع إليه من أوله', icon: CupertinoIcons.play_fill, onTap: () => pushPage<void>(context, RecPlayScreen(rec.first)))
               else
-                Text(last?.can == true ? 'يُجهَّز التسجيل…' : 'يراجعه الشيخ ثم ينشر تسجيله هنا إن شاء الله.', textAlign: TextAlign.center, style: _t(14.4, FontWeight.w600, inkOf(context), 1.8)),
+                Text(none ? 'إذا بدأ الشيخ درسًا أو خطبة سمعته هنا مباشرة.' : last?.can == true ? 'يُجهَّز التسجيل…' : 'يراجعه الشيخ ثم ينشر تسجيله هنا إن شاء الله.', textAlign: TextAlign.center, style: _t(14.4, FontWeight.w600, inkOf(context), 1.8)),
               if (next != null) ...[
                 const SizedBox(height: 12),
                 Text('البث القادم: ${[if (next.$1.isNotEmpty) next.$1, '${liveDay(next.$2)} ${liveHour(next.$2)}'].join('، ')}', textAlign: TextAlign.center, style: _t(13.8, FontWeight.w700, accentOf(context), 1.7)),

@@ -33,7 +33,8 @@ fetch(BOT + 'state').then(function (r) { return r.json(); }).then(function (s) {
   if (s.on && (!ID || s.id === ID)) { if (s.title) say(s.title, who(s) + (s.phase === 'wait' ? '، يبدأ بعد قليل' : '، مباشر الآن')); return; }
   $('web').textContent = 'افتح الموقع';
   var id = ID || (s.last && s.last.id), old = s.last && s.last.id === id ? s.last : null;
-  say(old && old.title || 'انتهى بث الشيخ', 'انتهى البث، وتجد التسجيلات في التطبيق');
+  if (id) say(old && old.title || 'انتهى بث الشيخ', 'انتهى البث، وتجد التسجيلات في التطبيق');
+  else say('لا بثّ الآن', 'إذا بدأ الشيخ بثًّا وجدته هنا وفي التطبيق');
   if (id) return fetch(BOT + 'list').then(function (r) { return r.json(); }).then(function (l) {
     l.items.forEach(function (x) { if (x.id === id) { say(x.title || 'بث الشيخ', who(x) + '، تسجيل البث كاملًا'); $('web').textContent = 'استمع من هنا بلا تطبيق'; web = './#/live/' + id; $('web').href = web; } });
   });
