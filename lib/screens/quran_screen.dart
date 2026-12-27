@@ -435,7 +435,7 @@ class _QuranScreenState extends State<QuranScreen> {
         Positioned.fill(
           child: Padding(
             // the page keeps clear of the buttons while they are shown, and takes the whole screen without them
-            padding: EdgeInsets.only(top: pad.top + (_bars ? 54 : 0), bottom: pad.bottom + (_bars ? (reciting ? 132 : 118) : 0)),
+            padding: EdgeInsets.only(top: pad.top + (_bars ? 54 : 0), bottom: pad.bottom + (_bars ? (reciting ? 136 : 118) : 0)),
             child: GestureDetector(
               onTap: () {
                 HapticFeedback.selectionClick();
@@ -523,7 +523,7 @@ class _QuranScreenState extends State<QuranScreen> {
             radius: 30,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               if (reciting)
-                _Reciting(q: q, g: _heard, onVoice: _voice, onPlace: _toHeard)
+                _Reciting(q: q, g: _heard, onVoice: _voice, onPlace: _toHeard, away: _heard != null && q.pageOf(_heard!) != _page)
               else
                 SizedBox(
                   height: 44,
@@ -617,7 +617,10 @@ class _Reciting extends StatelessWidget {
   final QuranData q;
   final int? g;
   final VoidCallback onVoice, onPlace;
-  const _Reciting({required this.q, required this.g, required this.onVoice, required this.onPlace});
+
+  /// The reader turned to another page: a green sign takes him back to the reciter's.
+  final bool away;
+  const _Reciting({required this.q, required this.g, required this.onVoice, required this.onPlace, this.away = false});
   @override
   Widget build(BuildContext context) {
     final a = AudioCenter.instance, it = a.current;
@@ -626,13 +629,16 @@ class _Reciting extends StatelessWidget {
     Widget step(IconData i, String tip, VoidCallback f, {double size = 20}) => IconButton(
         tooltip: tip,
         padding: EdgeInsets.zero,
-        style: IconButton.styleFrom(backgroundColor: Colors.transparent, minimumSize: const Size(36, 44), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-        constraints: const BoxConstraints.tightFor(width: 36, height: 44),
+        style: IconButton.styleFrom(backgroundColor: Colors.transparent, minimumSize: const Size(33, 44), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+        constraints: const BoxConstraints.tightFor(width: 33, height: 44),
         icon: Icon(i, size: size, color: inkOf(context)),
         onPressed: f);
     return SizedBox(
-      height: 58,
-      child: Row(children: [
+      height: 62,
+      child: Stack(children: [
+        Positioned.fill(
+          bottom: 4,
+          child: Row(children: [
         const SizedBox(width: 8),
         Expanded(
           child: Pulse(
@@ -645,8 +651,8 @@ class _Reciting extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsetsDirectional.only(start: 6, top: 6, bottom: 6),
                 child: Row(children: [
-                  NameCircle(it.by, size: 38),
-                  const SizedBox(width: 10),
+                  NameCircle(it.by, size: 34),
+                  const SizedBox(width: 9),
                   Expanded(
                     child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Row(children: [
@@ -654,10 +660,10 @@ class _Reciting extends StatelessWidget {
                           child: Text(it.by,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontFamily: kUiFont, fontSize: 14.5, fontWeight: FontWeight.w700, height: 1.3, color: inkOf(context))),
+                              style: TextStyle(fontFamily: kUiFont, fontSize: 14, fontWeight: FontWeight.w700, height: 1.3, color: inkOf(context))),
                         ),
-                        const SizedBox(width: 4),
-                        Icon(CupertinoIcons.chevron_up_chevron_down, size: 12, color: accentOf(context)),
+                        const SizedBox(width: 3),
+                        Icon(CupertinoIcons.chevron_up_chevron_down, size: 11, color: accentOf(context)),
                       ]),
                       Text(a.error ?? 'سورة ${q.names[s - 1]}${v > 0 ? ' · الآية $v' : ''}',
                           maxLines: 1,
@@ -670,18 +676,45 @@ class _Reciting extends StatelessWidget {
             ),
           ),
         ),
-        if (a.loading)
-          const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))),
+        if (away)
+          Pulse(
+            low: .88,
+            child: Tooltip(
+              message: 'إلى موضع القارئ',
+              child: GestureDetector(
+                onTap: onPlace,
+                child: Container(
+                  width: 30,
+                  height: 30,
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF34C759)),
+                  child: const Icon(CupertinoIcons.arrow_uturn_left, size: 15, color: Colors.white),
+                ),
+              ),
+            ),
+          ),
         step(CupertinoIcons.forward_fill, 'السابقة', () => stepVerse(q, -1)),
+        // the pause stands in the middle, larger than what is beside it
+        a.loading
+            ? const SizedBox(width: 44, height: 44, child: Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.2))))
+            : IconButton(
+                tooltip: a.playing ? 'إيقاف' : 'تشغيل',
+                padding: EdgeInsets.zero,
+                style: IconButton.styleFrom(backgroundColor: Colors.transparent, minimumSize: const Size(44, 44), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+                icon: Icon(a.playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill, size: 28, color: inkOf(context)),
+                onPressed: () {
+                  HapticFeedback.selectionClick();
+                  a.toggle();
+                }),
         step(CupertinoIcons.backward_fill, 'التالية', () => stepVerse(q, 1)),
-        step(CupertinoIcons.scope, 'إلى موضع القارئ', onPlace),
         Pulse(
           low: .88,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: a.close,
             child: Padding(
-              padding: const EdgeInsetsDirectional.only(start: 4, end: 12, top: 8, bottom: 8),
+              padding: const EdgeInsetsDirectional.only(start: 3, end: 10, top: 8, bottom: 8),
               child: Container(
                 width: 28,
                 height: 28,
@@ -689,6 +722,21 @@ class _Reciting extends StatelessWidget {
                 child: Icon(CupertinoIcons.xmark, size: 12.5, color: mutedOf(context)),
               ),
             ),
+          ),
+        ),
+          ]),
+        ),
+        // how far he went in what is playing: a thin line along the lower edge
+        Positioned(
+          left: 24,
+          right: 24,
+          bottom: 1,
+          child: StreamBuilder<Duration>(
+            stream: a.player.positionStream,
+            builder: (context, snap) {
+              final all = a.player.duration?.inMilliseconds ?? 0, at = (snap.data ?? a.player.position).inMilliseconds;
+              return ProgressLine(all <= 0 ? 0 : (at / all).clamp(0.0, 1.0), height: 2.5);
+            },
           ),
         ),
       ]),
