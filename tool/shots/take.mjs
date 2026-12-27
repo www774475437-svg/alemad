@@ -2,7 +2,7 @@
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 
-const SITE = process.env.SITE || 'https://www774475437-svg.github.io/alemad/';
+const SITE = process.env.SITE || 'https://alemad-auw.pages.dev/';
 const out = process.argv[2] || 'raw';
 fs.mkdirSync(out, { recursive: true });
 const W = 430, H = 932;

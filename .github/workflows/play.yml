@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       track:
-        description: 'alpha (closed testing), production, or pictures (the store page only)'
+        description: 'alpha (closed testing), production, pictures (the store page only), or details (its site address)'
         type: string
         default: 'alpha'
       status:
@@ -38,11 +38,16 @@ jobs:
           python3 -m pip install google-auth requests -q
           git fetch -q --depth 1 origin shots && git archive FETCH_HEAD play | tar x
           python3 tool/play_images.py play
+      - name: The site's address on the store page
+        if: inputs.track == 'details'
+        env:
+          SITE: https://alemad-auw.pages.dev/
+        run: python3 -m pip install google-auth requests -q && python3 tool/play_details.py
       - name: The certificate of the store
         if: inputs.track == 'cert'
         run: python3 -m pip install google-auth requests -q && python3 tool/play_cert.py
       - name: Get the file
-        if: inputs.track != 'pictures' && inputs.track != 'cert'
+        if: inputs.track != 'pictures' && inputs.track != 'cert' && inputs.track != 'details'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
@@ -52,7 +57,7 @@ jobs:
           echo "release $tag"
           gh release download "$tag" -p alemad-play.aab -D "$RUNNER_TEMP" && ls -la "$RUNNER_TEMP"
       - name: Send
-        if: inputs.track != 'pictures' && inputs.track != 'cert'
+        if: inputs.track != 'pictures' && inputs.track != 'cert' && inputs.track != 'details'
         env:
           TRACK: ${{ inputs.track }}
           STATUS: ${{ inputs.status }}

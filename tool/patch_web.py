@@ -14,6 +14,43 @@ h = re.sub(r"<html[^>]*>", '<html lang="ar" dir="rtl">', h, count=1)
 h = re.sub(r"<title>.*?</title>", f"<title>{TITLE}</title>", h, count=1, flags=re.S)
 h = re.sub(r'<meta name="description" content="[^"]*">', f'<meta name="description" content="{DESC}">', h, count=1)
 SITE = "https://alemad-auw.pages.dev/"
+# The old address sends every visitor to the sheikh's own address, to the same
+# page, and takes along what the visitor had saved in this browser (once).
+MOVE = """<head>
+  <script id="move">
+    (function () {
+      var NEW = 'https://alemad-auw.pages.dev/', OLD = 'https://www774475437-svg.github.io', S = '#moved=';
+      var skip = /Cache$|Ver$|^flutter\\.(site_|recordingsList|videosSaved|freshPosts|liveFatwas|pushUid|liveDevice|dayLogDev|seenVersion)/;
+      if (location.origin === OLD) {
+        var hash = location.hash;
+        try {
+          if (!localStorage.getItem('moved')) {
+            var bag = {}, n = 0, total = 0;
+            for (var i = 0; i < localStorage.length; i++) {
+              var k = localStorage.key(i), v = localStorage.getItem(k);
+              if (k.indexOf('flutter.') !== 0 || skip.test(k) || total + v.length > 150000) continue;
+              bag[k] = v; n++; total += v.length;
+            }
+            if (n) hash = S + encodeURIComponent(JSON.stringify({ to: location.hash, bag: bag }));
+            localStorage.setItem('moved', '1');
+          }
+        } catch (e) { hash = location.hash; }
+        location.replace(NEW + location.search + hash);
+      } else if (location.hash.indexOf(S) === 0) {
+        var to = '';
+        try {
+          var d = JSON.parse(decodeURIComponent(location.hash.slice(S.length)));
+          to = typeof d.to === 'string' && d.to.charAt(0) === '#' ? d.to : '';
+          if (document.referrer.indexOf(OLD + '/') === 0) {
+            for (var q in d.bag) if (q.indexOf('flutter.') === 0 && localStorage.getItem(q) === null) localStorage.setItem(q, String(d.bag[q]));
+          }
+        } catch (e) {}
+        history.replaceState(null, '', location.pathname + location.search + to);
+      }
+    })();
+  </script>"""
+if 'id="move"' not in h:
+    h = h.replace("<head>", MOVE, 1)
 if 'property="og:title"' not in h:
     h = h.replace("</head>",
                   f'  <meta property="og:title" content="{TITLE}">\n'
