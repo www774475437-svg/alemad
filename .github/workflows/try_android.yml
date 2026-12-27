@@ -82,7 +82,7 @@ jobs:
           t 60 25 12; p 9
           t 70 89 14; p 10
           t 80 83 6; p 11
-          t 60 62 14; p 12
+          t 60 66 14; p 12
           adb shell input keyevent 4; sleep 3
           for i in 1 2 3 4 5; do adb shell input swipe $((W/2)) $((H*7/10)) $((W/2)) $((H*3/10)) 300; sleep 1; done; p 13
           t 10 9 6; p 14

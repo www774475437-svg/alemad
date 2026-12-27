@@ -625,8 +625,9 @@ class _Reciting extends StatelessWidget {
     final (s, v) = g == null ? (it.surah, 0) : q.at(g!);
     Widget step(IconData i, String tip, VoidCallback f, {double size = 20}) => IconButton(
         tooltip: tip,
-        visualDensity: VisualDensity.compact,
-        style: IconButton.styleFrom(backgroundColor: Colors.transparent),
+        padding: EdgeInsets.zero,
+        style: IconButton.styleFrom(backgroundColor: Colors.transparent, minimumSize: const Size(36, 44), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+        constraints: const BoxConstraints.tightFor(width: 36, height: 44),
         icon: Icon(i, size: size, color: inkOf(context)),
         onPressed: f);
     return SizedBox(
