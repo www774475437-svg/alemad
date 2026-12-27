@@ -51,7 +51,7 @@ def get(u):
 # the same man, written another way in the other list
 SAME = {'مشاري العفاسي': 'مشاري راشد العفاسي', 'شيخ أبو بكر الشاطري': 'أبو بكر الشاطري', 'عبد الله الجهني': 'عبدالله عواد الجهني', 'محسن القاسم': 'عبدالمحسن القاسم',
         'علي الحذيفي': 'علي بن عبدالرحمن الحذيفي', 'محمد محمود الطبلاوي': 'محمد الطبلاوي', 'أيمن رشدي سويد': 'أيمن سويد'}
-# they stay hidden until the sheikh himself shows them (women who recite)
+# women who recite: they are not taken at all
 OFF = {'رضية عبدالرحمن', 'رقية سولونق', 'سابينة مامات'}
 
 
@@ -88,14 +88,13 @@ def add(i, name, riw, kind, k, b, read=None):
     name = SAME.get(name.strip(), name)
     riw = re.sub(r'\s+', ' ', riw)
     v = (key(name), riw, kind)
-    if v in seen or b in bases:
+    if name.strip() in OFF or v in seen or b in bases:
         return
     seen.add(v); bases.add(b)
     e = {'i': i, 'n': re.sub(r'\s+', ' ', name).strip(), 'k': k, 'b': b}
     if riw != 'حفص عن عاصم': e['r'] = riw
     if kind != 'مرتل': e['s'] = kind
     if read: e['t'] = read
-    if e['n'] in OFF: e['off'] = 1
     l = surahs.get(b)
     if k != 'a' and l and len(set(l)) < 114: e['has'] = sorted(set(l))
     out.append(e)

@@ -18,12 +18,7 @@ void main() {
     expect(r.everything.length, greaterThan(290));
     expect(r.everything.map((e) => e.id).toSet().length, r.everything.length);
     expect(r.current.name, 'محمود خليل الحصري');
-    final off = r.everything.firstWhere((e) => e.off);
-    expect(r.visible.any((e) => e.id == off.id), false);
-    await r.setHidden(off, false);
-    expect(r.visible.any((e) => e.id == off.id), true);
-    await r.setHidden(off, true);
-    expect(r.visible.any((e) => e.id == off.id), false);
+    expect(r.everything.any((e) => e.name.contains('رضية') || e.name.contains('رقية') || e.name.contains('سابينة')), false);
 
     final h = r.current;
     await r.setHidden(h, true);
