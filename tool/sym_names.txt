@@ -281,3 +281,9 @@ f70e	mic.slash.fill
 f74e	person.crop.circle.fill.badge.checkmark
 f768	photo.fill
 f4c5	trash.fill
+f57c	backward.fill
+f647	ellipsis.circle
+f683	forward.fill
+f43c	gearshape
+f737	pause.circle.fill
+f7ca	scope

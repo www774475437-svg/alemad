@@ -1,7 +1,7 @@
 name: alemad
 description: "تطبيق سلمان العماد — فتاوى ومقالات وكتب الشيخ سلمان بن صالح العماد"
 publish_to: 'none'
-version: 2.1.0+19
+version: 2.2.0+20
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -44,6 +44,8 @@ dependencies:
   just_waveform: ^0.0.7
   web: ^1.1.0
   image_picker: ^1.1.2
+  in_app_review: ^2.0.10
+  in_app_update: ^4.2.3
 
 dev_dependencies:
   flutter_test:
@@ -80,6 +82,9 @@ flutter:
           weight: 500
         - asset: assets/fonts/Tajawal-Bold.ttf
           weight: 700
+    - family: SurahNames
+      fonts:
+        - asset: assets/fonts/SurahNames.ttf
     - family: ReemKufi
       fonts:
         - asset: assets/fonts/ReemKufi-Regular.ttf

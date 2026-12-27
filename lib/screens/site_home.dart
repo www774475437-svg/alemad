@@ -8,11 +8,11 @@ import '../theme.dart';
 import '../widgets/auto_row.dart';
 import '../widgets/common.dart';
 import '../widgets/source_book.dart' show openBook;
-import 'ask_screen.dart';
+import 'content_screens.dart' show VideosScreen;
 import 'books_tab.dart';
 import 'sections.dart' show ChapterGrid;
 import 'site_screens.dart';
-import 'trusted_screens.dart';
+import '../ui/cards.dart';
 import '../ui/kit.dart' hide kTones;
 import '../ui/sf.dart';
 import 'feed_card.dart' show BookFace;
@@ -61,68 +61,53 @@ class SectionHead extends StatelessWidget {
 
 // ------------------------------------------------------------------ the sections
 
-/// The sections of the sheikh's site, in its own order, as one grid.
-class SiteSectionsGrid extends StatelessWidget {
-  const SiteSectionsGrid({super.key});
+/// «ترجمة الشيخ»: one thin card, the whole width.
+class BioLine extends StatelessWidget {
+  const BioLine({super.key});
+  @override
+  Widget build(BuildContext context) => SoftCard(
+        margin: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        radius: 20,
+        tint: toneMutun,
+        onTap: () => _push(context, const BioScreen()),
+        child: Row(children: [
+          const IconSquare(CupertinoIcons.person_crop_circle_fill, color: toneMutun, size: 34),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text('ترجمة الشيخ', style: TextStyle(fontFamily: kUiFont, fontSize: 16.5, fontWeight: FontWeight.w700, height: 1.35, color: inkOf(context))),
+          ),
+          Text('نبذة عن الشيخ', style: TextStyle(fontFamily: kUiFont, fontSize: 12.5, fontWeight: FontWeight.w500, height: 1.35, color: mutedOf(context))),
+          const SizedBox(width: 6),
+          Icon(CupertinoIcons.chevron_left, size: 15, color: mutedOf(context).withValues(alpha: .6)),
+        ]),
+      );
+}
+
+/// The sections of the sheikh's voice, two by two: the sermons, the recitations, the replies and the videos.
+class SiteDoors extends StatelessWidget {
+  const SiteDoors({super.key});
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: SiteData.instance,
+        listenable: Listenable.merge([SiteData.instance, Repository.instance]),
         builder: (context, _) {
-          // each has a colour of its own, as the signs of the iPhone do
-          final items = <(IconData, String, Widget, Color)>[
-            (CupertinoIcons.person_crop_circle_fill, 'الترجمة', const BioScreen(), const Color(0xFF8E8E93)),
-            (CupertinoIcons.waveform, 'التلاوات', const AudioGroupScreen(group: 'التلاوات'), const Color(0xFFAF52DE)),
-            (CupertinoIcons.mic_fill, 'الدروس', const SiteLessonsScreen(), const Color(0xFF007AFF)),
-            (Sf.mosque, 'الخطب', const AudioGroupScreen(group: 'الخطب والمحاضرات'), const Color(0xFF34C759)),
-            (CupertinoIcons.shield_fill, 'الردود', const AudioGroupScreen(group: 'الردود'), const Color(0xFFFF3B30)),
-            (CupertinoIcons.doc_text_fill, 'المقالات', const ArticlesScreen(), const Color(0xFF30B0C7)),
-            (CupertinoIcons.chat_bubble_2_fill, 'الفتاوى', const TextsScreen(title: 'الفتاوى', sections: ['فقه العبادات', 'فقه المعاملات']), const Color(0xFFFF9500)),
-            (CupertinoIcons.pencil_outline, 'القصائد', const TextsScreen(title: 'القصائد', sections: ['القصائد']), const Color(0xFFFF2D55)),
-            (CupertinoIcons.book_fill, 'المؤلفات', const BooksTab(), const Color(0xFF5856D6)),
-            (CupertinoIcons.folder_fill, 'الوثائق', const DocsScreen(), const Color(0xFF32ADE6)),
-            (CupertinoIcons.question_circle_fill, 'اسأل الشيخ', const AskScreen(), const Color(0xFFFFB300)),
-            (CupertinoIcons.person_2_fill, 'المشايخ', const TrustedScholarsScreen(), const Color(0xFFA2845E)),
-          ];
-          final wide = MediaQuery.sizeOf(context).width;
-          final cols = wide > 900 ? 6 : 4;
-          return Sheet(
-            margin: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-            padding: const EdgeInsets.fromLTRB(6, 16, 6, 8),
-            child: Column(children: [
-              for (var r = 0; r < items.length; r += cols)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    for (var i = r; i < r + cols; i++)
-                      Expanded(
-                        child: i >= items.length
-                            ? const SizedBox()
-                            : Pulse(
-                                low: .9,
-                                child: InkWell(
-                                  borderRadius: BorderRadius.circular(18),
-                                  onTap: () => _push(context, items[i].$3),
-                                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                                    IconSquare(items[i].$1, color: items[i].$4, size: 54),
-                                    const SizedBox(height: 7),
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(horizontal: 2),
-                                      child: Text(items[i].$2,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          textAlign: TextAlign.center,
-                                          textScaler: TextScaler.noScaling,
-                                          style: TextStyle(fontFamily: kUiFont, fontSize: 12.8, fontWeight: FontWeight.w600, color: inkOf(context))),
-                                    ),
-                                  ]),
-                                ),
-                              ),
-                      ),
-                  ]),
-                ),
-            ]),
-          );
+          int count(String g) => _group(g)?.lists.fold<int>(0, (a, l) => a + l.count) ?? 0;
+          String said(int n, String one, String few) => n == 0 ? 'استمع' : (n >= 3 && n <= 10 ? '$n $few' : '$n $one');
+          final khutab = count('الخطب والمحاضرات'), reads = count('التلاوات'), replies = count('الردود');
+          final videos = Repository.instance.videos.length;
+          Widget door(String t, String line, String note, Color tone, IconData i, Widget page) =>
+              Door(title: t, line: line, note: note, tone: tone, height: 166, art: Center(child: Orb(i, tone, size: 60)), onTap: () => _push(context, page));
+          return Column(children: [
+            doorPair(
+              door('الخطب', said(khutab, 'مادة', 'مواد'), 'خطب الجمعة والمحاضرات', toneAsk, Sf.mosque, const AudioGroupScreen(group: 'الخطب والمحاضرات')),
+              door('التلاوات', said(reads, 'تلاوة', 'تلاوات'), 'تلاوات من القرآن الكريم', toneStats, CupertinoIcons.waveform, const AudioGroupScreen(group: 'التلاوات')),
+            ),
+            doorPair(
+              door('الردود', said(replies, 'مادة', 'مواد'), 'ردود الشيخ مسموعة ومكتوبة', toneLive, CupertinoIcons.shield_fill, const AudioGroupScreen(group: 'الردود')),
+              door('المرئيات', videos == 0 ? 'شاهد' : said(videos, 'مقطعًا', 'مقاطع'), 'دروس الشيخ ومقاطعه', toneQuran, CupertinoIcons.play_rectangle_fill, const VideosScreen()),
+            ),
+          ]);
         },
       );
 }
@@ -187,8 +172,9 @@ class _NewAudioRowState extends State<NewAudioRow> {
         itemCount: _tracks.length,
         itemBuilder: (context, i) => SizedBox(
           width: 250,
-          child: Sheet(
-            margin: EdgeInsets.zero,
+          child: SoftCard(
+            radius: 26,
+            tint: toneLesson,
             padding: const EdgeInsets.all(16),
             onTap: () => playTracks(context, list, _tracks, i),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -236,8 +222,9 @@ class LessonFieldsRow extends StatelessWidget {
               itemCount: fields.length,
               itemBuilder: (context, i) => SizedBox(
                 width: 160,
-                child: Sheet(
-                  margin: EdgeInsets.zero,
+                child: SoftCard(
+                  radius: 26,
+                  tint: toneLesson,
                   padding: const EdgeInsets.all(15),
                   onTap: () => _push(context, SiteLessonsScreen(initial: i)),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

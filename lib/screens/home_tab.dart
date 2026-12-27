@@ -1,20 +1,11 @@
-import 'benefit_card.dart';
-import 'sections.dart';
 import 'site_screens.dart';
 import 'site_home.dart';
-import 'ask_screen.dart';
-import 'quiz_screens.dart';
 import '../widgets/announcement.dart';
-import '../widgets/sky_card.dart';
 import '../widgets/auto_row.dart';
-import 'prayer_screen.dart';
-import 'tools_screens.dart';
-import 'profile_screen.dart';
 import 'compose_screen.dart';
 import 'latest_screen.dart';
 import 'hijri_screen.dart' show HijriScreen;
 import 'live_tab.dart';
-import 'more_tab.dart' show NotificationsScreen;
 import '../services/audio_center.dart';
 import '../services/live.dart';
 import '../ui/cards.dart';
@@ -25,10 +16,8 @@ import 'package:flutter/cupertino.dart' show CupertinoIcons;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart' hide Icon;
-import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
-import '../services/update_check.dart';
 import '../services/fresh_posts.dart';
 import '../services/live_feed.dart';
 import '../services/site_data.dart';
@@ -40,13 +29,10 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/source_book.dart';
 import '../services/cloud.dart';
-import 'channel_screen.dart';
 import 'content_screens.dart';
-import 'chapter_screen.dart';
 import 'audio_library.dart';
 import 'trusted_screens.dart';
 import 'quran_screen.dart';
-import 'adhkar_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/safe_prefs.dart';
 import '../ui/kit.dart' hide kTones;
@@ -145,8 +131,6 @@ class _HomeTabState extends State<HomeTab> {
   bool _tracksAsked = false;
   List<FeedTrack> _tracks = const [];
 
-  DateTime? _updateAt;
-
   @override
   void initState() {
     super.initState();
@@ -156,9 +140,6 @@ class _HomeTabState extends State<HomeTab> {
     Recordings.load().then((l) {
       if (mounted) setState(() => _recs = l);
     }).catchError((_) {});
-    updatePublishedAt().then((v) {
-      if (mounted && v != null) setState(() => _updateAt = v);
-    });
   }
 
   void _onHome() {
@@ -219,27 +200,13 @@ class _HomeTabState extends State<HomeTab> {
           const SliverToBoxAdapter(child: MutunHead()),
           const SliverToBoxAdapter(child: FridayKhutbaCard()),
           const SliverToBoxAdapter(child: ContinueListeningCard()),
-          // The sections of the sheikh's site, in its own order.
-          const SliverToBoxAdapter(child: SiteSectionsGrid()),
-          // The large cards of the day: adhkar and mushaf, the coming season and the question to the sheikh.
-          SliverToBoxAdapter(child: _Doors(onOpen: widget.onOpen)),
-          SliverToBoxAdapter(child: PrayerCard(onTap: () => openPrayer(context))),
+          const SliverToBoxAdapter(child: BioLine()),
+          const SliverToBoxAdapter(child: SiteDoors()),
+          const SliverToBoxAdapter(child: _SeasonLine()),
           SliverToBoxAdapter(
               child: ListenableBuilder(
                   listenable: Listenable.merge([Cloud.instance, AudioCenter.instance]),
                   builder: (context, _) => Live.radioOn ? const RadioCard() : const SizedBox.shrink())),
-          const SliverToBoxAdapter(child: StatCards()),
-          const SliverToBoxAdapter(child: _DailyVerse()),
-          if (_updateAt != null)
-            SliverToBoxAdapter(
-              child: _Banner(
-                icon: Sf.system_update,
-                title: 'يوجد تحديث جديد للتطبيق',
-                subtitle: 'اضغط لتحميل النسخة الجديدة',
-                note: 'صدر ${updateTimeText(_updateAt!)}',
-                url: AppConfig.apkUrl,
-              ),
-            ),
           // Then «جديد …», row after row, as the site's home page has them.
           const SliverToBoxAdapter(child: NewAudioRow(listKey: 's1', title: 'جديد التلاوات', group: 'التلاوات')),
           const SliverToBoxAdapter(
@@ -357,10 +324,9 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final repo = Repository.instance;
     final dark = isDark(context);
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top + 12, 16, 0),
+      padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top + 4, 16, 0),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Container(
@@ -383,38 +349,10 @@ class _Header extends StatelessWidget {
                   style: TextStyle(fontFamily: kUiFont, color: mutedOf(context), fontSize: 12.8, height: 1.4)),
             ]),
           ),
-          const SizedBox(width: 8),
-          GlassButton(dark ? CupertinoIcons.sun_max_fill : CupertinoIcons.moon_fill,
-              size: 44, tip: dark ? 'الوضع الفاتح' : 'الوضع الداكن', onTap: () => repo.setThemeMode(dark ? ThemeMode.light : ThemeMode.dark)),
-          const SizedBox(width: 8),
-          GlassButton(CupertinoIcons.bell_fill, size: 44, tip: 'الإشعارات', onTap: () => pushPage<void>(context, const NotificationsScreen())),
+          // the search and the settings float here, as on every page
+          const SizedBox(width: HeadPane.room + 8),
         ]),
-        const SizedBox(height: 16),
-        Pulse(
-          low: .98,
-          child: Material(
-            color: Pal.card(context),
-            borderRadius: BorderRadius.circular(26),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(26),
-              onTap: onOpenSearch,
-              child: SizedBox(
-                height: 52,
-                child: Row(children: [
-                  const SizedBox(width: 18),
-                  Icon(CupertinoIcons.search, size: 21, color: accentOf(context)),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text('ابحث في دروس الشيخ وأجوبته وكتبه',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontFamily: kUiFont, color: mutedOf(context), fontSize: 15.5)),
-                  ),
-                ]),
-              ),
-            ),
-          ),
-        ),
+        SearchDoor(hint: 'ابحث في دروس الشيخ وأجوبته وكتبه', onTap: onOpenSearch, margin: const EdgeInsets.only(top: 14)),
       ]),
     );
   }
@@ -719,114 +657,36 @@ class _ResumeState extends State<_Resume> {
 }
 
 /// «آية اليوم»: one verse a day from the bundled mushaf; opens its page.
-/// Four large cards, two by two.
-class _Doors extends StatelessWidget {
-  final ValueChanged<String> onOpen;
-  const _Doors({required this.onOpen});
+/// How long is left until the next season, and the Hijri day beside it: one thin line.
+class _SeasonLine extends StatelessWidget {
+  const _SeasonLine();
   @override
   Widget build(BuildContext context) {
-    final h = DateTime.now().hour, night = h >= 15 || h < 3;
     final coming = HijriScreen.coming(), now = Hijri.from(DateTime.now());
-    final first = coming.isEmpty ? null : coming.first, next = coming.length > 1 ? coming[1] : null;
-    final name = first == null ? 'التقويم' : first.$1.replaceFirst('أول رمضان', 'رمضان').replaceFirst('شهر ', '');
+    final first = coming.isEmpty ? null : coming.first;
+    final name = first == null ? '' : first.$1.replaceFirst('أول رمضان', 'رمضان').replaceFirst('شهر ', '');
     String days(int n) => n == 1 ? 'يوم' : (n == 2 ? 'يومان' : (n <= 10 ? '$n أيام' : '$n يومًا'));
-    return Column(children: [
-      doorPair(
-        Door(
-          title: 'الأذكار',
-          line: h >= 21 || h < 3 ? 'اقرأ أذكار النوم' : (night ? 'اقرأ أذكار المساء' : 'اقرأ أذكار الصباح'),
-          note: 'حصن المسلم كاملًا وعدّاد التسبيح',
-          tone: night ? toneNight : toneAdhkar,
-          art: AdhkarArt(night: night),
-          onTap: () => pushPage<void>(context, const AdhkarScreen()),
+    final tone = isDark(context) ? Color.lerp(toneSeason, Colors.white, .5)! : toneSeason;
+    return SoftCard(
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+      radius: 18,
+      tint: toneSeason,
+      onTap: () => pushPage<void>(context, const HijriScreen()),
+      child: Row(children: [
+        Icon(CupertinoIcons.moon_fill, size: 16, color: tone),
+        const SizedBox(width: 9),
+        Expanded(
+          child: Text(first == null ? 'التقويم الهجري' : (first.$3 == 0 ? 'اليوم $name' : 'بقي ل${name.startsWith('ال') ? 'ل${name.substring(2)}' : name} ${days(first.$3)}'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontFamily: kUiFont, fontSize: 14.5, fontWeight: FontWeight.w700, height: 1.4, color: inkOf(context))),
         ),
-        FutureBuilder<SharedPreferences>(
-          future: SharedPreferences.getInstance(),
-          builder: (context, snap) {
-            final page = snap.data?.safeInt('quranPage') ?? 0;
-            final ink = isDark(context) ? Color.lerp(toneQuran, Colors.white, .5)! : toneQuran;
-            return Door(
-              title: 'المصحف',
-              line: page < 1 ? 'ابدأ القراءة' : 'أكمل من صفحة $page',
-              note: 'مصحف المدينة برواية حفص، بلا إنترنت',
-              tone: toneQuran,
-              art: RingArt(value: page / 604, color: ink, child: Icon(CupertinoIcons.book_fill, size: 27, color: ink)),
-              onTap: () => pushPage<void>(context, const QuranScreen()),
-            );
-          },
-        ),
-      ),
-      doorPair(
-        Door(
-          title: name,
-          line: first == null ? '' : (first.$3 == 0 ? 'اليوم' : 'بقي ${days(first.$3)}'),
-          note: '${now.day} ${Hijri.months[(now.month - 1).clamp(0, 11)]} ${now.year} هـ${next == null ? '' : '\nثم ${next.$1} ${HijriScreen.left(next.$3)}'}',
-          tone: toneSeason,
-          art: TwoOrbs(
-            front: Orb(null, toneSeason,
-                size: 58,
-                child: Text('${first?.$3 ?? now.day}', style: const TextStyle(fontFamily: kUiFont, color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800, height: 1.2))),
-            back: const Orb(CupertinoIcons.moon_fill, toneAdhkar, size: 44),
-          ),
-          onTap: () => pushPage<void>(context, const HijriScreen()),
-        ),
-        ListenableBuilder(
-          listenable: Cloud.instance,
-          builder: (context, _) {
-            final n = Cloud.instance.unseenReplies;
-            return Door(
-              title: 'اسأل الشيخ',
-              line: n > 0 ? (n == 1 ? 'وصلك جواب جديد' : 'وصلك $n أجوبة') : 'اكتب سؤالك',
-              note: 'يصلك الجواب بإشعار، في محادثة خاصة بك',
-              tone: toneAsk,
-              art: Center(child: Badge(isLabelVisible: n > 0, label: Text('$n'), child: const Orb(CupertinoIcons.chat_bubble_2_fill, toneAsk, size: 62))),
-              onTap: () => pushPage<void>(context, const AskScreen()),
-            );
-          },
-        ),
-      ),
-    ]);
+        Text('${now.day} ${Hijri.months[(now.month - 1).clamp(0, 11)]} ${now.year}',
+            style: TextStyle(fontFamily: kUiFont, fontSize: 12.3, fontWeight: FontWeight.w500, height: 1.4, color: mutedOf(context))),
+      ]),
+    );
   }
-}
-
-class _DailyVerse extends StatelessWidget {
-  const _DailyVerse();
-
-  @override
-  Widget build(BuildContext context) => FutureBuilder<QuranData>(
-        future: QuranData.load(),
-        builder: (context, snap) {
-          final q = snap.data;
-          if (q == null) return const SizedBox.shrink();
-          final day = DateTime.now().difference(DateTime(2024)).inDays;
-          var i = (day * 2459) % q.verses.length;
-          // A verse of a fitting length for a small card.
-          for (var n = 0; n < 60; n++) {
-            final len = q.words(i).length;
-            if (len >= 40 && len <= 220) break;
-            i = (i + 1) % q.verses.length;
-          }
-          final (s, v) = q.at(i);
-          return Sheet(
-            margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-            onTap: () => pushPage<void>(context, QuranScreen(openAt: i)),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Icon(CupertinoIcons.book, color: accentOf(context), size: 17),
-                const SizedBox(width: 7),
-                Text('آية اليوم', style: TextStyle(fontFamily: kUiFont, color: accentOf(context), fontSize: 13.5, fontWeight: FontWeight.w700)),
-                const Spacer(),
-                Text('${q.names[s - 1]} · $v', style: TextStyle(fontFamily: kUiFont, color: mutedOf(context), fontSize: 12.5)),
-              ]),
-              const SizedBox(height: 8),
-              Text(q.words(i),
-                  textDirection: TextDirection.rtl,
-                  style: TextStyle(fontFamily: 'UthmanicHafs', fontSize: 22, height: 1.95, color: inkOf(context))),
-            ]),
-          );
-        },
-      );
 }
 
 /// What the library holds, in one line of numbers.

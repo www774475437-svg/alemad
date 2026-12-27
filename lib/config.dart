@@ -13,6 +13,10 @@ class AppConfig {
   static const apkUrl = playStoreUrl;
   static const appStoreUrl = '';
 
+  /// The app's place at Apple: its number asks for the newest copy, its page updates and rates.
+  static const appStoreId = '6840906398';
+  static const appStorePage = 'https://apps.apple.com/app/id$appStoreId';
+
   static const latestReleaseApi = 'https://api.github.com/repos/$owner/$repo/releases/latest';
 
   /// Set at build time: --dart-define=BUILD_NUMBER=<run number>.
@@ -20,7 +24,7 @@ class AppConfig {
   /// The copy published on Google Play: Play updates it, so no APK update notices.
   static const fromPlay = bool.fromEnvironment('PLAY');
 
-  static const version = '2.1.0';
+  static const version = '2.2.0';
 
   /// Short link: channel answers are «…/#/a/<number>».
   /// One link for every phone: opens the broadcast in the app, or the phone's own store, or the site.

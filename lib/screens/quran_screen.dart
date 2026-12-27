@@ -14,12 +14,14 @@ import '../services/safe_prefs.dart';
 import '../data/mushaf.dart';
 import '../data/repository.dart' show Repository;
 import '../services/audio_center.dart';
+import '../services/reciters.dart';
 import '../theme.dart';
 import '../widgets/common.dart' show EmptyState;
 import '../widgets/common.dart' show kGoldChip;
 import '../ui/kit.dart';
 import '../ui/sf.dart';
 import '../widgets/mushaf_page.dart';
+import 'reciters_screen.dart' show pickReciter;
 
 /// The Quran text (Uthmani script, Hafs), bundled with the app and loaded
 /// only when the mushaf is first opened. Pages follow the Madinah mushaf.
@@ -194,65 +196,6 @@ class QuranMarks extends ChangeNotifier {
   }
 }
 
-/// Verses by a reciter, from [from] to the end of [toEnd] (its surah when null).
-Future<void> playVerses(QuranData q, int from, {int? toEnd, int repeat = 1}) async {
-  final p = await SharedPreferences.getInstance();
-  var r = p.safeString('quran_reciter') ?? quranReciters.first.$1;
-  if (!quranReciters.any((x) => x.$1 == r)) r = quranReciters.first.$1;
-  final name = quranReciters.firstWhere((x) => x.$1 == r).$2;
-  final (s, _) = q.at(from);
-  final end = toEnd ?? q.surahStart[s - 1] + q.counts[s - 1] - 1;
-  final items = <AudioItem>[];
-  for (var i = from; i <= end && i < q.verses.length; i++) {
-    final (ss, vv) = q.at(i);
-    final file = '${ss.toString().padLeft(3, '0')}${vv.toString().padLeft(3, '0')}';
-    final it = AudioItem('${q.names[ss - 1]} · الآية $vv', 'https://everyayah.com/data/$r/$file.mp3', by: name);
-    for (var k = 0; k < repeat; k++) {
-      items.add(it);
-    }
-  }
-  await AudioCenter.instance.playQueue(items, 0);
-}
-
-/// The verse being recited now (from 0), or null.
-int? verseNow(QuranData q) {
-  final m = RegExp(r'everyayah\.com/data/[^/]+/(\d{3})(\d{3})\.mp3').firstMatch(AudioCenter.instance.current?.url ?? '');
-  if (m == null) return null;
-  final s = int.parse(m.group(1)!), v = int.parse(m.group(2)!);
-  return s < 1 || s > 114 ? null : q.indexOf(s, v);
-}
-
-/// The reader picks the voice he likes; it is kept for the next time.
-Future<String?> pickReciter(BuildContext context) async {
-  final p = await SharedPreferences.getInstance();
-  final now = p.safeString('quran_reciter') ?? quranReciters.first.$1;
-  if (!context.mounted) return null;
-  final r = await showModalBottomSheet<String>(
-    context: context,
-    isScrollControlled: true,
-    builder: (c) => SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.only(bottom: 14),
-        child: GroupCard(title: 'اختر القارئ', children: [
-          for (final x in quranReciters)
-            InkWell(
-              onTap: () => Navigator.pop(c, x.$1),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                child: Row(children: [
-                  Expanded(child: Text(x.$2, style: const TextStyle(fontFamily: kUiFont, fontSize: 16.5, fontWeight: FontWeight.w500))),
-                  if (x.$1 == now) Icon(CupertinoIcons.checkmark_alt, size: 21, color: accentOf(c)),
-                ]),
-              ),
-            ),
-        ]),
-      ),
-    ),
-  );
-  if (r != null) await p.setString('quran_reciter', r);
-  return r;
-}
-
 /// The mushaf: the pages of the Madinah print, turned like paper. One touch hides or brings the buttons.
 class QuranScreen extends StatefulWidget {
   /// Open at the page of this verse (global index) instead of the last page read.
@@ -280,11 +223,13 @@ class _QuranScreenState extends State<QuranScreen> {
   int _khatmaStart = 0; // page the current khatma began at (0 = none)
   int _khatmaDays = 30;
   double? _slide;
+  StreamSubscription<Duration>? _follow;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => QuranScreen.open.value++);
+    Reciters.I.load();
     AudioCenter.instance.addListener(_onAudio);
     _init();
   }
@@ -318,6 +263,7 @@ class _QuranScreenState extends State<QuranScreen> {
   @override
   void dispose() {
     AudioCenter.instance.removeListener(_onAudio);
+    _follow?.cancel();
     scheduleMicrotask(() => QuranScreen.open.value--);
     _pages?.dispose();
     super.dispose();
@@ -327,6 +273,12 @@ class _QuranScreenState extends State<QuranScreen> {
   void _onAudio() {
     final q = _q;
     if (q == null || !mounted) return;
+    _follow ??= AudioCenter.instance.current?.isQuran == true
+        ? AudioCenter.instance.player.positionStream.listen((_) {
+            // one file for the whole surah: the verse changes while nothing else does
+            if (mounted && AudioCenter.instance.current?.verse == 0 && verseNow(q) != _heard) _onAudio();
+          })
+        : null;
     final g = verseNow(q);
     final was = _heard;
     if (g != was && g != null) {
@@ -401,9 +353,10 @@ class _QuranScreenState extends State<QuranScreen> {
                   GroupTile(
                       icon: CupertinoIcons.person_crop_circle_fill,
                       title: 'القارئ',
-                      onTap: () async {
+                      subtitle: Reciters.I.current.name,
+                      onTap: () {
                         Navigator.pop(ctx);
-                        await pickReciter(context);
+                        _voice();
                       }),
                   if (!kIsWeb) const _BringMushaf(),
                 ]),
@@ -425,12 +378,29 @@ class _QuranScreenState extends State<QuranScreen> {
   Future<void> _listen() async {
     final q = _q!;
     final a = AudioCenter.instance;
-    if (_heard != null) {
+    if (a.current?.isQuran == true) {
       await a.toggle();
       return;
     }
     // from the first verse of the page, to the end of its surah
-    await playVerses(q, q.pageStart[_page - 1]);
+    await listenFrom(context, q, q.pageStart[_page - 1]);
+  }
+
+  /// Another reciter, from the bar of the recitation itself: he goes on from the very verse.
+  Future<void> _voice() async {
+    final q = _q!, g = _heard, it = AudioCenter.instance.current;
+    if (!await pickReciter(context) || !mounted) return;
+    if (it == null || !it.isQuran || AudioCenter.instance.current == null) {
+      toast(context, 'القارئ الآن: ${Reciters.I.current.name}');
+      return;
+    }
+    await listenFrom(context, q, g ?? q.surahStart[it.surah - 1]);
+  }
+
+  void _toHeard() {
+    final q = _q!, it = AudioCenter.instance.current;
+    if (it == null || !it.isQuran) return;
+    _goTo(_heard != null ? q.pageOf(_heard!) : q.surahPage[it.surah - 1]);
   }
 
   /// The mushaf keeps its own fixed size: the app's text size never changes it.
@@ -456,7 +426,7 @@ class _QuranScreenState extends State<QuranScreen> {
     }
     final pad = MediaQuery.paddingOf(context);
     final (surah, _) = q.at(q.pageStart[_page - 1]);
-    final khatma = _khatmaText;
+    final khatma = _khatmaText, reciting = AudioCenter.instance.current?.isQuran == true;
     final shown = _slide?.round() ?? _page;
     final (sSurah, _) = q.at(q.pageStart[shown - 1]);
     return Scaffold(
@@ -465,7 +435,7 @@ class _QuranScreenState extends State<QuranScreen> {
         Positioned.fill(
           child: Padding(
             // the page keeps clear of the buttons while they are shown, and takes the whole screen without them
-            padding: EdgeInsets.only(top: pad.top + (_bars ? 54 : 0), bottom: pad.bottom + (_bars ? 118 : 0)),
+            padding: EdgeInsets.only(top: pad.top + (_bars ? 54 : 0), bottom: pad.bottom + (_bars ? (reciting ? 132 : 118) : 0)),
             child: GestureDetector(
               onTap: () {
                 HapticFeedback.selectionClick();
@@ -528,10 +498,7 @@ class _QuranScreenState extends State<QuranScreen> {
                       height: 42,
                       child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                         Flexible(
-                          child: Text('سورة ${q.names[surah - 1]}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontFamily: kUiFont, fontSize: 16.5, fontWeight: FontWeight.w700, color: inkOf(context))),
+                          child: SurahWord(surah, size: 27, color: inkOf(context)),
                         ),
                         const SizedBox(width: 6),
                         Icon(CupertinoIcons.chevron_down, size: 14, color: mutedOf(context)),
@@ -555,8 +522,8 @@ class _QuranScreenState extends State<QuranScreen> {
           child: Glass(
             radius: 30,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              if (_heard != null)
-                _Reciting(q: q, g: _heard!)
+              if (reciting)
+                _Reciting(q: q, g: _heard, onVoice: _voice, onPlace: _toHeard)
               else
                 SizedBox(
                   height: 44,
@@ -602,8 +569,8 @@ class _QuranScreenState extends State<QuranScreen> {
                 padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
                 child: Row(children: [
                   _place(context, CupertinoIcons.list_bullet, 'الفهرس', () => _push(_IndexScreen(q: q))),
-                  _place(context, _heard != null && AudioCenter.instance.playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill,
-                      _heard != null && AudioCenter.instance.playing ? 'إيقاف' : 'استماع', _listen),
+                  _place(context, reciting && AudioCenter.instance.playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill,
+                      reciting && AudioCenter.instance.playing ? 'إيقاف' : 'استماع', _listen),
                   _place(context, CupertinoIcons.book, 'التفسير', () => _push(PageTafsirScreen(q: q, page: _page))),
                   _place(context, CupertinoIcons.bookmark, 'العلامات', () => _push(QuranMarksScreen(q: q), verse: true)),
                   _place(context, CupertinoIcons.checkmark_seal, 'حفظي', () => _push(HifzScreen(q: q, current: _page))),
@@ -639,45 +606,90 @@ class _QuranScreenState extends State<QuranScreen> {
       );
 }
 
-/// The recitation while it goes on: who reads, the verse, and the steps back and forth.
+/// Starts a recitation, and says it when the chosen reciter cannot begin at that very verse.
+Future<void> listenFrom(BuildContext context, QuranData q, int from, {int? toEnd, int repeat = 1}) async {
+  final say = await playVerses(q, from, toEnd: toEnd, repeat: repeat);
+  if (say != null && context.mounted) toast(context, say, bad: true);
+}
+
+/// The recitation while it goes on: the reciter (a press brings the others), the place, and the steps back and forth.
 class _Reciting extends StatelessWidget {
   final QuranData q;
-  final int g;
-  const _Reciting({required this.q, required this.g});
+  final int? g;
+  final VoidCallback onVoice, onPlace;
+  const _Reciting({required this.q, required this.g, required this.onVoice, required this.onPlace});
   @override
   Widget build(BuildContext context) {
-    final a = AudioCenter.instance;
-    final (s, v) = q.at(g);
+    final a = AudioCenter.instance, it = a.current;
+    if (it == null) return const SizedBox(height: 56);
+    final (s, v) = g == null ? (it.surah, 0) : q.at(g!);
+    Widget step(IconData i, String tip, VoidCallback f, {double size = 20}) => IconButton(
+        tooltip: tip,
+        visualDensity: VisualDensity.compact,
+        style: IconButton.styleFrom(backgroundColor: Colors.transparent),
+        icon: Icon(i, size: size, color: inkOf(context)),
+        onPressed: f);
     return SizedBox(
-      height: 50,
+      height: 58,
       child: Row(children: [
-        const SizedBox(width: 18),
+        const SizedBox(width: 8),
         Expanded(
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(a.current?.by ?? '',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontFamily: kUiFont, fontSize: 14, fontWeight: FontWeight.w700, height: 1.3, color: inkOf(context))),
-            Text(a.error ?? '${q.names[s - 1]} · الآية $v',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontFamily: kUiFont, fontSize: 12, height: 1.4, color: a.error != null ? kRed : mutedOf(context))),
-          ]),
+          child: Pulse(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: () {
+                HapticFeedback.selectionClick();
+                onVoice();
+              },
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(start: 6, top: 6, bottom: 6),
+                child: Row(children: [
+                  NameCircle(it.by, size: 38),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [
+                        Flexible(
+                          child: Text(it.by,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontFamily: kUiFont, fontSize: 14.5, fontWeight: FontWeight.w700, height: 1.3, color: inkOf(context))),
+                        ),
+                        const SizedBox(width: 4),
+                        Icon(CupertinoIcons.chevron_up_chevron_down, size: 12, color: accentOf(context)),
+                      ]),
+                      Text(a.error ?? 'سورة ${q.names[s - 1]}${v > 0 ? ' · الآية $v' : ''}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontFamily: kUiFont, fontSize: 12, height: 1.4, color: a.error != null ? kRed : mutedOf(context))),
+                    ]),
+                  ),
+                ]),
+              ),
+            ),
+          ),
         ),
-        if (a.loading) const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
-        IconButton(
-            style: IconButton.styleFrom(backgroundColor: Colors.transparent),
-            icon: const Icon(CupertinoIcons.forward_end_fill, size: 20),
-            onPressed: a.index > 0 ? a.previous : null),
-        IconButton(
-            style: IconButton.styleFrom(backgroundColor: Colors.transparent),
-            icon: const Icon(CupertinoIcons.backward_end_fill, size: 20),
-            onPressed: a.hasNext ? a.next : null),
-        IconButton(
-            style: IconButton.styleFrom(backgroundColor: Colors.transparent),
-            icon: Icon(CupertinoIcons.xmark, size: 18, color: mutedOf(context)),
-            onPressed: a.close),
-        const SizedBox(width: 6),
+        if (a.loading)
+          const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))),
+        step(CupertinoIcons.forward_fill, 'السابقة', () => stepVerse(q, -1)),
+        step(CupertinoIcons.backward_fill, 'التالية', () => stepVerse(q, 1)),
+        step(CupertinoIcons.scope, 'إلى موضع القارئ', onPlace),
+        Pulse(
+          low: .88,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: a.close,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(start: 4, end: 12, top: 8, bottom: 8),
+              child: Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: inkOf(context).withValues(alpha: .09)),
+                child: Icon(CupertinoIcons.xmark, size: 12.5, color: mutedOf(context)),
+              ),
+            ),
+          ),
+        ),
       ]),
     );
   }
@@ -788,7 +800,7 @@ void verseSheet(BuildContext context, QuranData q, int index) {
                     height: 50,
                     onTap: () {
                       Navigator.pop(ctx);
-                      playVerses(q, index);
+                      listenFrom(context, q, index);
                     }),
               ),
               const SizedBox(width: 10),
@@ -800,7 +812,7 @@ void verseSheet(BuildContext context, QuranData q, int index) {
                     height: 50,
                     onTap: () {
                       Navigator.pop(ctx);
-                      playVerses(q, index, toEnd: index, repeat: 5);
+                      listenFrom(context, q, index, toEnd: index, repeat: 5);
                     }),
               ),
             ]),
@@ -991,21 +1003,6 @@ class _TafsirState extends State<_Tafsir> {
   }
 }
 
-/// Reciters of the Mushaf (verse by verse from everyayah.com, streamed —
-/// nothing is added to the app's size).
-const quranReciters = [
-  ('Alafasy_128kbps', 'مشاري العفاسي'),
-  ('Abdul_Basit_Murattal_192kbps', 'عبد الباسط عبد الصمد'),
-  ('Husary_128kbps', 'محمود خليل الحصري'),
-  ('Minshawy_Murattal_128kbps', 'محمد صديق المنشاوي'),
-  ('Muhammad_Ayyoub_128kbps', 'محمد أيوب'),
-  ('Abdurrahmaan_As-Sudais_192kbps', 'عبد الرحمن السديس'),
-  ('Saood_ash-Shuraym_128kbps', 'سعود الشريم'),
-  ('MaherAlMuaiqly128kbps', 'ماهر المعيقلي'),
-  ('Ghamadi_40kbps', 'سعد الغامدي'),
-  ('Yasser_Ad-Dussary_128kbps', 'ياسر الدوسري'),
-];
-
 /// The index: the surahs and the juz. Pressing one returns its page.
 class _IndexScreen extends StatefulWidget {
   final QuranData q;
@@ -1045,17 +1042,20 @@ class _IndexScreenState extends State<_IndexScreen> {
       );
 }
 
+/// The surahs that came down in Madinah, as the printed mushaf names them.
+const _madani = {2, 3, 4, 5, 8, 9, 13, 22, 24, 33, 47, 48, 49, 55, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 76, 98, 99, 110};
+
 /// The number of a surah in a soft tile.
 class _NumTile extends StatelessWidget {
   final int n;
   const _NumTile(this.n);
   @override
   Widget build(BuildContext context) => Container(
-        width: 40,
-        height: 40,
+        width: 36,
+        height: 36,
         alignment: Alignment.center,
-        decoration: BoxDecoration(gradient: toneGrad(context, alpha: isDark(context) ? .20 : .11), borderRadius: BorderRadius.circular(12)),
-        child: Text('$n', style: TextStyle(fontFamily: kUiFont, fontSize: 14.5, fontWeight: FontWeight.w700, color: accentOf(context))),
+        decoration: BoxDecoration(gradient: toneGrad(context, alpha: isDark(context) ? .20 : .11), borderRadius: BorderRadius.circular(11)),
+        child: Text('$n', style: TextStyle(fontFamily: kUiFont, fontSize: 14, fontWeight: FontWeight.w700, color: accentOf(context))),
       );
 }
 
@@ -1063,50 +1063,68 @@ class SurahCell extends StatelessWidget {
   final QuranData q;
   final int i;
   final VoidCallback onTap;
-  const SurahCell({super.key, required this.q, required this.i, required this.onTap});
+
+  /// He stopped here: the row is marked.
+  final bool here, bare;
+  const SurahCell({super.key, required this.q, required this.i, required this.onTap, this.here = false, this.bare = false});
   @override
-  Widget build(BuildContext context) => _cell(context, i, 114, _NumTile(i + 1), 'سورة ${q.names[i]}', '${q.counts[i]} آية', q.surahPage[i], onTap);
+  Widget build(BuildContext context) => _cell(context, i, 114, _NumTile(i + 1), 'سورة ${q.names[i]}',
+      '${_madani.contains(i + 1) ? 'مدنية' : 'مكية'} · ${_verses(q.counts[i])}', q.surahPage[i], onTap, here: here, bare: bare);
 }
+
+String _verses(int n) => n % 100 >= 3 && n % 100 <= 10 ? '$n آيات' : '$n آية';
 
 class JuzCell extends StatelessWidget {
   final QuranData q;
   final int i;
   final VoidCallback onTap;
-  const JuzCell({super.key, required this.q, required this.i, required this.onTap});
+  final bool here;
+  const JuzCell({super.key, required this.q, required this.i, required this.onTap, this.here = false});
   @override
   Widget build(BuildContext context) {
     final (s, v) = q.at(q.pageStart[q.juzPage[i] - 1]);
-    return _cell(context, i, 30, _NumTile(i + 1), 'الجزء ${QuranData.juzNames[i]}', 'من ${q.names[s - 1]}، الآية $v', q.juzPage[i], onTap);
+    return _cell(context, i, 30, _NumTile(i + 1), 'الجزء ${QuranData.juzNames[i]}', 'من ${q.names[s - 1]}، الآية $v', q.juzPage[i], onTap, here: here);
   }
 }
 
-Widget _cell(BuildContext context, int i, int n, Widget lead, String title, String sub, int page, VoidCallback onTap) => ListCell(
-      first: i == 0,
-      last: i == n - 1,
-      indent: 70,
-      child: InkWell(
-        onTap: () {
-          HapticFeedback.selectionClick();
-          onTap();
-        },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          child: Row(children: [
-            lead,
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: TextStyle(fontFamily: kUiFont, fontSize: 17, fontWeight: FontWeight.w700, height: 1.4, color: inkOf(context))),
-                Text(sub, style: TextStyle(fontFamily: kUiFont, fontSize: 12.8, height: 1.4, color: mutedOf(context))),
+Widget _cell(BuildContext context, int i, int n, Widget lead, String title, String sub, int page, VoidCallback onTap, {bool here = false, bool bare = false}) {
+  final row = Material(
+    color: here ? accentOf(context).withValues(alpha: isDark(context) ? .16 : .08) : Colors.transparent,
+    child: InkWell(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+        child: Row(children: [
+          lead,
+          const SizedBox(width: 13),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Flexible(
+                    child: Text(title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontFamily: kUiFont, fontSize: 16.5, fontWeight: FontWeight.w700, height: 1.35, color: inkOf(context)))),
+                if (here) ...[const SizedBox(width: 7), Icon(CupertinoIcons.bookmark_fill, size: 13, color: accentOf(context))],
               ]),
-            ),
-            Text('$page', style: TextStyle(fontFamily: kUiFont, fontSize: 14, fontWeight: FontWeight.w600, color: mutedOf(context))),
-            const SizedBox(width: 6),
-            Icon(CupertinoIcons.chevron_left, size: 14, color: mutedOf(context).withValues(alpha: .5)),
-          ]),
-        ),
+              Text(here ? '$sub · وقفت هنا' : sub,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontFamily: kUiFont, fontSize: 12.4, height: 1.35, color: here ? accentOf(context) : mutedOf(context))),
+            ]),
+          ),
+          Text('$page', style: TextStyle(fontFamily: kUiFont, fontSize: 13.5, fontWeight: FontWeight.w600, color: mutedOf(context))),
+          const SizedBox(width: 6),
+          Icon(CupertinoIcons.chevron_left, size: 13, color: mutedOf(context).withValues(alpha: .5)),
+        ]),
       ),
-    );
+    ),
+  );
+  return bare ? row : ListCell(first: i == 0, last: i == n - 1, indent: 65, child: row);
+}
 
 class QuranSearchScreen extends StatefulWidget {
   final QuranData q;
@@ -1120,6 +1138,8 @@ class _SearchScreenState extends State<QuranSearchScreen> {
   static List<String>? _plain;
   final _ctl = TextEditingController();
   List<int> _hits = [];
+  List<int> _surahs = [];
+  int _page = 0;
   String _query = '';
 
   void _run(String text) {
@@ -1128,6 +1148,10 @@ class _SearchScreenState extends State<QuranSearchScreen> {
     final words = QuranData.plain(text).split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
     setState(() {
       _query = text;
+      final n = int.tryParse(text.trim().replaceFirst(RegExp(r'^(صفحة|الصفحة|ص)\s*'), '')) ?? 0;
+      _page = n >= 1 && n <= 604 ? n : 0;
+      final name = QuranData.plain(text).trim().replaceFirst(RegExp(r'^سوره\s+'), '');
+      _surahs = name.length < 2 ? [] : [for (var i = 0; i < 114; i++) if (QuranData.plain(q.names[i]).contains(name)) i];
       _hits = words.isEmpty || QuranData.plain(text).trim().length < 2
           ? []
           : [
@@ -1145,21 +1169,34 @@ class _SearchScreenState extends State<QuranSearchScreen> {
         titleSpacing: 0,
         title: Padding(
           padding: const EdgeInsetsDirectional.only(end: 14),
-          child: SearchPill(controller: _ctl, hint: 'ابحث في المصحف', onChanged: _run),
+          child: SearchPill(controller: _ctl, hint: 'سورة أو كلمة أو رقم صفحة', onChanged: _run),
         ),
       ),
-      body: _query.trim().length < 2
-          ? const EmptyState(icon: Sf.search, text: 'اكتب كلمة أو أكثر من الآية')
-          : _hits.isEmpty
-              ? const EmptyState(icon: Sf.search_off, text: 'لا توجد آيات بهذه الكلمات')
+      body: _page == 0 && _query.trim().length < 2
+          ? const EmptyState(icon: Sf.search, text: 'اكتب اسم السورة، أو كلمة من الآية،\nأو رقم الصفحة')
+          : _hits.isEmpty && _surahs.isEmpty && _page == 0
+              ? const EmptyState(icon: Sf.search_off, text: 'لا شيء بهذه الكلمات')
               : ListView.builder(
                   itemCount: _hits.length + 1,
                   itemBuilder: (context, n) {
                     if (n == 0) {
-                      return Padding(
-                        padding: const EdgeInsets.fromLTRB(26, 10, 26, 10),
-                        child: Text('${_hits.length} آية', style: TextStyle(fontFamily: kUiFont, color: mutedOf(context))),
-                      );
+                      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        if (_page > 0)
+                          GroupCard(children: [
+                            GroupTile(
+                                icon: CupertinoIcons.book_fill,
+                                title: 'الصفحة $_page',
+                                subtitle: 'سورة ${q.names[q.at(q.pageStart[_page - 1]).$1 - 1]} · الجزء ${q.juzOfPage(_page)}',
+                                onTap: () => Navigator.pop(context, q.pageStart[_page - 1])),
+                          ]),
+                        if (_surahs.isNotEmpty)
+                          RowsCard(indent: 68, children: [for (final i in _surahs) SurahCell(q: q, i: i, bare: true, onTap: () => Navigator.pop(context, q.surahStart[i]))]),
+                        if (_hits.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(26, 14, 26, 10),
+                            child: Text('${_hits.length} آية', style: TextStyle(fontFamily: kUiFont, color: mutedOf(context))),
+                          ),
+                      ]);
                     }
                     final i = _hits[n - 1];
                     final (s, v) = q.at(i);

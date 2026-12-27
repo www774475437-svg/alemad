@@ -286,7 +286,7 @@ class AlemadApp extends StatelessWidget {
             // the open mushaf shows its own reciter
             builder: (context, _) {
               final a = AudioCenter.instance;
-              final sound = a.current != null && AudioCenter.own.value == 0 && !(QuranScreen.open.value > 0 && a.current!.url.contains('everyayah.com'));
+              final sound = a.current != null && AudioCenter.own.value == 0 && !(QuranScreen.open.value > 0 && a.current!.isQuran);
               LiveStrip.remember();
               final live = LiveStrip.shown || LiveStrip.over;
               if (!sound && !live) return child!;

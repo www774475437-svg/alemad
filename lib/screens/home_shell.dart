@@ -11,6 +11,7 @@ import '../widgets/common.dart';
 
 import '../services/cloud.dart';
 import '../services/net.dart';
+import '../services/store_care.dart';
 import 'account_screens.dart';
 import 'site_screens.dart';
 import 'sections.dart';
@@ -18,6 +19,7 @@ import 'extra_screens.dart';
 import 'ask_screen.dart';
 import 'home_tab.dart';
 import 'more_tab.dart';
+import '../ui/kit.dart' show HeadPane;
 import '../ui/nav.dart';
 import '../ui/sf.dart';
 import 'live_tab.dart';
@@ -49,9 +51,11 @@ class _HomeShellState extends State<HomeShell> {
     LiveStrip.here.value = id == 'live';
   }
 
-  final Map<String, ScrollController> _tops = {for (final id in ['home', 'lessons', 'live', 'quran', 'library', 'more']) id: ScrollController()};
+  final Map<String, ScrollController> _tops = {for (final id in ['home', 'lessons', 'live', 'quran', 'library']) id: ScrollController()};
 
   void _search() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EverythingSearchScreen()));
+
+  void _settings() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
 
   @override
   void dispose() {
@@ -78,6 +82,7 @@ class _HomeShellState extends State<HomeShell> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       LiveStrip.home.value = true;
       if (mounted) LiveStrip.enterAtFirst(context);
+      if (mounted) StoreCare.onOpen(context);
     });
     _showWhatsNewOnce();
   }
@@ -127,7 +132,7 @@ class _HomeShellState extends State<HomeShell> {
         }
         final staff = cloud.ready && cloud.isAdmin;
         // «الإدارة» exists only for the developer, the sheikh, admins and editors.
-        final ids = ['home', 'lessons', 'live', 'ask', 'quran', 'library', if (staff) 'admin', 'more'];
+        final ids = ['home', 'lessons', 'live', 'ask', 'quran', 'library', if (staff) 'admin'];
         var index = ids.indexOf(_tab);
         if (index < 0) index = 0;
         _opened.add(ids[index]);
@@ -140,9 +145,8 @@ class _HomeShellState extends State<HomeShell> {
             'live' => LiveTab(controller: _tops[id]!),
             'quran' => QuranTab(controller: _tops[id]!),
             'library' => LibraryTab(controller: _tops[id]!),
-            'ask' => const AskScreen(),
-            'admin' => const AdminScreen(),
-            _ => MoreTab(controller: _tops[id]!),
+            'ask' => const AskScreen(tab: true),
+            _ => const AdminScreen(),
           };
         }
 
@@ -150,11 +154,10 @@ class _HomeShellState extends State<HomeShell> {
               'home' => (CupertinoIcons.house_fill, 'الرئيسية', 0),
               'lessons' => (CupertinoIcons.mic_fill, 'الدروس', 0),
               'live' => (CupertinoIcons.dot_radiowaves_left_right, 'البث', cloud.liveOn ? -1 : 0),
-              'ask' => (CupertinoIcons.question_circle_fill, 'اسأل', cloud.unseenReplies),
-              'quran' => (CupertinoIcons.book_fill, 'المصحف', 0),
+              'ask' => (CupertinoIcons.question_circle_fill, 'اسأل الشيخ', cloud.unseenReplies),
+              'quran' => (CupertinoIcons.square_grid_2x2_fill, 'تصفح', 0),
               'library' => (CupertinoIcons.bookmark_fill, 'المكتبة', 0),
-              'admin' => (CupertinoIcons.slider_horizontal_3, 'الإدارة', cloud.newQuestions),
-              _ => (CupertinoIcons.square_grid_2x2_fill, 'المزيد', 0),
+              _ => (CupertinoIcons.slider_horizontal_3, 'الإدارة', cloud.newQuestions),
             };
 
         final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
@@ -174,7 +177,7 @@ class _HomeShellState extends State<HomeShell> {
         if (MediaQuery.sizeOf(context).width >= 900) {
           return Scaffold(
             body: Row(children: [
-              _SideNav(items: [for (final id in ids) dest(id)], index: index, onTap: (i) => _goTo(ids[i]), onSearch: _search),
+              _SideNav(items: [for (final id in ids) dest(id)], index: index, onTap: (i) => _goTo(ids[i]), onSearch: _search, onSettings: _settings),
               Expanded(child: body),
             ]),
           );
@@ -198,6 +201,12 @@ class _HomeShellState extends State<HomeShell> {
               height: MediaQuery.paddingOf(context).top,
               child: IgnorePointer(child: ColoredBox(color: Pal.bg(context).withValues(alpha: .90))),
             ),
+            // the search and the settings: the same place on every page, over what scrolls
+            PositionedDirectional(
+              top: MediaQuery.paddingOf(context).top + 8,
+              end: 16,
+              child: HeadPane(onSearch: _search, onSettings: _settings),
+            ),
             Positioned(
               left: 0,
               right: 0,
@@ -214,7 +223,6 @@ class _HomeShellState extends State<HomeShell> {
                     selected: index,
                     collapsed: _collapsed,
                     onTap: (i) => _goTo(ids[i]),
-                    onSearch: _search,
                     onExpand: () => setState(() => _collapsed = false),
                   ),
                 ),
@@ -277,8 +285,8 @@ class _SideNav extends StatelessWidget {
   final List<(IconData, String, int)> items;
   final int index;
   final ValueChanged<int> onTap;
-  final VoidCallback onSearch;
-  const _SideNav({required this.items, required this.index, required this.onTap, required this.onSearch});
+  final VoidCallback onSearch, onSettings;
+  const _SideNav({required this.items, required this.index, required this.onTap, required this.onSearch, required this.onSettings});
 
   @override
   Widget build(BuildContext context) {
@@ -349,6 +357,13 @@ class _SideNav extends StatelessWidget {
                 ),
               ),
             const Spacer(),
+            ListTile(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              leading: Icon(CupertinoIcons.gear_alt_fill, color: Pal.ink(context).withValues(alpha: .78), size: 25),
+              title: Text('الإعدادات', style: TextStyle(fontFamily: kUiFont, fontSize: 16, fontWeight: FontWeight.w600, color: Pal.ink(context))),
+              onTap: onSettings,
+            ),
+            const SizedBox(height: 14),
             Text('دروس وفوائد وأجوبة الشيخ\nسلمان بن صالح العماد',
                 textAlign: TextAlign.center, style: TextStyle(color: Pal.muted(context), fontSize: 12.5, height: 1.7)),
           ]),

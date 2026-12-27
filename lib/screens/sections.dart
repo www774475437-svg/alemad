@@ -15,7 +15,11 @@ import 'favorites_tab.dart';
 import 'my_benefits.dart';
 import 'feed_card.dart' show BookFace;
 import 'lessons_search_screen.dart';
-import 'site_home.dart' show SiteLessonsScreen, siteTexts;
+import 'account_screens.dart' show MostReadScreen;
+import 'tools_screens.dart' show LessonsScreen, lessonsVisible;
+import 'quiz_screens.dart' show openQuiz;
+import 'recommended_books.dart';
+import 'site_home.dart' show ArticlesScreen, DocsScreen, SiteLessonsScreen, TextsScreen, siteTexts;
 import 'site_screens.dart';
 import '../services/site_data.dart';
 import '../ui/kit.dart' hide kTones;
@@ -55,19 +59,8 @@ class _LessonsTabState extends State<LessonsTab> {
             controller: widget.controller,
             slivers: [
               SliverToBoxAdapter(child: SizedBox(height: MediaQuery.paddingOf(context).top)),
-              SliverToBoxAdapter(
-                child: PageHead(title: 'الدروس', actions: [
-                  IconButton(
-                      tooltip: 'اسأل الدروس',
-                      style: IconButton.styleFrom(backgroundColor: Colors.transparent),
-                      icon: const Icon(CupertinoIcons.lightbulb, size: 22),
-                      onPressed: () => pushPage<void>(context, const LessonsSearchScreen())),
-                  IconButton(
-                      tooltip: 'ما نزّلته',
-                      style: IconButton.styleFrom(backgroundColor: Colors.transparent),
-                      icon: const Icon(CupertinoIcons.cloud_download, size: 22),
-                      onPressed: () => pushPage<void>(context, const StorageScreen())),
-                ]),
+              const SliverToBoxAdapter(
+                child: PageHead(title: 'الدروس'),
               ),
               SliverToBoxAdapter(
                 child: Padding(
@@ -110,6 +103,20 @@ class _LessonsTabState extends State<LessonsTab> {
     final fields = SiteData.instance.lessons;
     if (fields.isEmpty) return [_wait(CupertinoIcons.mic, 'تُحمَّل قائمة الدروس…')];
     return [
+      SliverToBoxAdapter(
+        child: Sheet(
+          margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+          padding: const EdgeInsets.fromLTRB(8, 15, 8, 12),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            QuickSign(CupertinoIcons.lightbulb_fill, 'اسأل الدروس', const Color(0xFFFF9500), () => pushPage<void>(context, const LessonsSearchScreen())),
+            QuickSign(CupertinoIcons.checkmark_seal_fill, 'اختبر علمك', const Color(0xFF34C759), () => openQuiz(context)),
+            if (lessonsVisible() || Cloud.instance.isAdmin)
+              QuickSign(CupertinoIcons.calendar_today, 'الجدول', const Color(0xFFFF6B4A), () => pushPage<void>(context, const LessonsScreen())),
+            QuickSign(CupertinoIcons.chart_bar_fill, 'الأكثر قراءة', const Color(0xFFAF52DE), () => pushPage<void>(context, const MostReadScreen())),
+            QuickSign(CupertinoIcons.cloud_download_fill, 'ما نزّلته', const Color(0xFF32ADE6), () => pushPage<void>(context, const StorageScreen())),
+          ]),
+        ),
+      ),
       const SliverToBoxAdapter(child: ContinueListeningCard()),
       SliverList.builder(
         itemCount: fields.length,
@@ -289,6 +296,22 @@ class LibraryTab extends StatelessWidget {
                     subtitle: 'الدقائق التي حفظتها من الدروس',
                     onTap: () => pushPage<void>(context, const AudioMarksScreen())),
               ]),
+            ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                child: Sheet(
+                  margin: EdgeInsets.zero,
+                  padding: const EdgeInsets.fromLTRB(8, 15, 8, 12),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    QuickSign(CupertinoIcons.doc_text_fill, 'المقالات', const Color(0xFF30B0C7), () => pushPage<void>(context, const ArticlesScreen())),
+                    QuickSign(CupertinoIcons.pencil_outline, 'القصائد', const Color(0xFFFF2D55),
+                        () => pushPage<void>(context, const TextsScreen(title: 'القصائد', sections: ['القصائد']))),
+                    QuickSign(CupertinoIcons.folder_fill, 'الوثائق', const Color(0xFF007AFF), () => pushPage<void>(context, const DocsScreen())),
+                    QuickSign(CupertinoIcons.star_fill, 'كتب مختارة', const Color(0xFFFF9500), () => pushPage<void>(context, const RecommendedBooksScreen())),
+                  ]),
+                ),
+              ),
             ),
             SliverToBoxAdapter(
               child: GroupHead(books.isEmpty ? 'كتب الشيخ' : 'كتب الشيخ · ${books.length}', all: 'بحث وخطة قراءة', onAll: () => pushPage<void>(context, const BooksTab())),

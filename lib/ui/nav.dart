@@ -8,13 +8,12 @@ import 'sf.dart';
 
 /// The main bar of the app: a see-through floating pill like the one of the phone's own apps.
 /// A drop of glass follows the finger along it; when the page is scrolled down it folds into
-/// one circle with the open section's mark. The circle beside it opens the search.
+/// one circle with the open section's mark.
 class NavBar extends StatefulWidget {
   /// Mark, name, and the number waiting there (0 none).
   final List<(IconData, String, int)> items;
   final int selected;
   final ValueChanged<int> onTap;
-  final VoidCallback onSearch;
   final bool collapsed;
   final VoidCallback onExpand;
   const NavBar(
@@ -22,7 +21,6 @@ class NavBar extends StatefulWidget {
       required this.items,
       required this.selected,
       required this.onTap,
-      required this.onSearch,
       required this.collapsed,
       required this.onExpand});
 
@@ -52,24 +50,6 @@ class _NavBarState extends State<NavBar> {
     final live = _drag != null;
 
     Widget glass(Widget child, double r) => Glass(radius: r, tint: 1, child: child);
-
-    Widget addCircle({double size = 62}) => Tooltip(
-          message: 'بحث',
-          child: Pulse(
-            low: 0.9,
-            child: glass(
-              InkWell(
-                customBorder: const CircleBorder(),
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  widget.onSearch();
-                },
-                child: SizedBox(width: size, height: size, child: Icon(CupertinoIcons.search, size: 27, color: tone)),
-              ),
-              size / 2,
-            ),
-          ),
-        );
 
     Widget item(int i) {
       final on = live ? _drag == i : i == cur;
@@ -111,7 +91,7 @@ class _NavBarState extends State<NavBar> {
                   child: Text(items[i].$2,
                       maxLines: 1,
                       textScaler: TextScaler.noScaling,
-                      style: TextStyle(fontFamily: kUiFont, fontSize: items.length > 7 ? 8.7 : (items.length > 6 ? 9.6 : (items.length > 5 ? 11 : 12)), fontWeight: on ? FontWeight.w700 : FontWeight.w600, color: on ? tone : idle)),
+                      style: TextStyle(fontFamily: kUiFont, fontSize: items.length > 6 ? 10.2 : 11.3, fontWeight: on ? FontWeight.w700 : FontWeight.w600, color: on ? tone : idle)),
                 )),
               ]),
             ),
@@ -120,9 +100,7 @@ class _NavBarState extends State<NavBar> {
       );
     }
 
-    final full = Row(children: [
-      Expanded(
-        child: SizedBox(
+    final full = SizedBox(
           height: 68,
           child: Stack(clipBehavior: Clip.none, children: [
             Positioned.fill(child: glass(const SizedBox.expand(), 34)),
@@ -190,11 +168,7 @@ class _NavBarState extends State<NavBar> {
               ),
             ),
           ]),
-        ),
-      ),
-      const SizedBox(width: 10),
-      addCircle(),
-    ]);
+    );
 
     final small = SizedBox(
       height: 62,
@@ -210,8 +184,6 @@ class _NavBarState extends State<NavBar> {
             28,
           ),
         ),
-        const Spacer(),
-        addCircle(size: 58),
       ]),
     );
 

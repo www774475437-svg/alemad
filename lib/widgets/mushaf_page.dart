@@ -133,7 +133,7 @@ class _MushafPageState extends State<MushafPage> {
     Widget line(int i) {
       final l = lines[i];
       if (l.kind == 's') {
-        return SurahFrame(name: widget.nameOf(l.surah), look: look, height: full ? lineH * .94 : w / SurahFrame.ratio);
+        return SurahFrame(surah: l.surah, look: look, height: full ? lineH * .94 : w / SurahFrame.ratio);
       }
       if (l.kind == 'b') {
         final g = Mushaf.I.basmalaGlyphs;
@@ -209,12 +209,26 @@ class _MushafPageState extends State<MushafPage> {
   }
 }
 
+/// «سورة» and the name of the surah in the hand of the mushaf: one drawn sign for each.
+class SurahWord extends StatelessWidget {
+  final int surah;
+  final double size;
+  final Color color;
+  const SurahWord(this.surah, {super.key, required this.size, required this.color});
+  @override
+  Widget build(BuildContext context) {
+    final st = TextStyle(fontFamily: 'SurahNames', fontSize: size, color: color, height: 1.1);
+    Widget one(int c) => Text(String.fromCharCode(c), textDirection: TextDirection.ltr, textScaler: TextScaler.noScaling, maxLines: 1, softWrap: false, style: st);
+    return Row(mainAxisSize: MainAxisSize.min, textDirection: TextDirection.rtl, children: [one(0xE000), one(0xE000 + int.parse('$surah', radix: 16))]);
+  }
+}
+
 /// The plate of a surah's name.
 class SurahFrame extends StatelessWidget {
-  final String name;
+  final int surah;
   final MushafLook look;
   final double height;
-  const SurahFrame({super.key, required this.name, required this.look, required this.height});
+  const SurahFrame({super.key, required this.surah, required this.look, required this.height});
   static const ratio = 2364 / 264;
 
   @override
@@ -233,17 +247,9 @@ class SurahFrame extends StatelessWidget {
                   fit: BoxFit.fill, filterQuality: FilterQuality.medium, cacheWidth: 1200),
               Center(
                 child: SizedBox(
-                  width: w * .44,
+                  width: w * .46,
                   height: h * .78,
-                  child: FittedBox(
-                    child: Text('سورة $name',
-                        style: TextStyle(
-                            fontFamily: 'Amiri',
-                            fontWeight: FontWeight.w700,
-                            fontSize: 30,
-                            height: 1.35,
-                            color: look.night ? const Color(0xFFE8C46E) : look.ink)),
-                  ),
+                  child: FittedBox(child: SurahWord(surah, size: 40, color: look.night ? const Color(0xFFE8C46E) : look.ink)),
                 ),
               ),
             ]),

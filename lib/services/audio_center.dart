@@ -22,7 +22,15 @@ class AudioItem {
   /// For a recording of the sheikh's site: «list key/id» (e.g. s6/698), so a
   /// moment of it can be shared as a link.
   final String ref;
-  const AudioItem(this.title, this.url, {this.by = '', this.telegram = '', this.ref = ''});
+
+  /// A recitation of the mushaf: its surah (from 1; 0 = not one), its verse when the file holds one verse alone,
+  /// the place it begins at, and its end when only a piece of the file is wanted.
+  final int surah, verse;
+  final Duration from;
+  final Duration? to;
+  const AudioItem(this.title, this.url,
+      {this.by = '', this.telegram = '', this.ref = '', this.surah = 0, this.verse = 0, this.from = Duration.zero, this.to});
+  bool get isQuran => surah > 0;
   String get key => '${url.hashCode}';
 
   /// The live broadcast («live:») or the app's radio («radio:»): nothing to keep or to go back to.
@@ -73,7 +81,7 @@ class AudioCenter extends ChangeNotifier {
           onLiveEnd?.call(done);
           return;
         }
-        if (done != null) setHeard(done.key, true);
+        if (done != null && !done.isQuran) setHeard(done.key, true);
         _savePos(zero: true);
         _next();
       }
@@ -135,14 +143,16 @@ class AudioCenter extends ChangeNotifier {
           url = link;
         }
         try {
-          await player.setAudioSource(AudioSource.uri(Uri.parse(url), tag: tag));
+          final src = AudioSource.uri(Uri.parse(url), tag: tag);
+          await player.setAudioSource(it.to == null ? src : ClippingAudioSource(child: src, start: it.from, end: it.to, tag: tag));
         } catch (_) {
           final copy = it.copyUrl;
           if (copy == null) rethrow;
           await player.setAudioSource(AudioSource.uri(Uri.parse(copy), tag: tag));
         }
       }
-      final pos = it.isLive ? 0 : prefs.safeInt('audio_pos_${it.key}') ?? 0;
+      if (it.isQuran && it.to == null && it.from > Duration.zero) await player.seek(it.from);
+      final pos = it.isLive || it.isQuran ? 0 : prefs.safeInt('audio_pos_${it.key}') ?? 0;
       if (pos > 3) await player.seek(Duration(seconds: pos - 2));
       await player.setSpeed(it.isLive ? 1 : speed);
       loading = false;
@@ -277,7 +287,7 @@ class AudioCenter extends ChangeNotifier {
 
   Future<void> _savePos({bool zero = false}) async {
     final it = current;
-    if (it == null || _p == null || it.isLive) return;
+    if (it == null || _p == null || it.isLive || it.isQuran) return;
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setInt('audio_pos_${it.key}', zero ? 0 : _p!.position.inSeconds);

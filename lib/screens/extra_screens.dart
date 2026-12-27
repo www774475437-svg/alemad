@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../config.dart';
 import '../data/repository.dart';
+import '../services/store_care.dart';
 import '../services/cloud.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -263,6 +264,15 @@ class PrivacyScreen extends StatelessWidget {
 /// «ما الجديد»: what each version added, newest first.
 const whatsNew = <(String, List<String>)>[
   (
+    '2.2.0',
+    [
+      'ترتيب جديد لكل الصفحات، والبحث والإعدادات في أعلى كل صفحة',
+      'صفحة «تصفح»: المصحف والصلاة والأذكار والإحصائيات في مكان واحد',
+      'نحو 300 تلاوة لقرّاء كثيرين، وتغيّر القارئ من شريط الاستماع نفسه',
+      'المقالات والقصائد والوثائق في «المكتبة»، والفتاوى في «اسأل الشيخ»',
+    ],
+  ),
+  (
     '2.1.0',
     [
       'إذا انتهى بث الشيخ ظهر لك ذلك في أعلى التطبيق، ومعه التسجيل إن أذن الشيخ بسماعه',
@@ -474,7 +484,7 @@ class MustUpdateScreen extends StatelessWidget {
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
                 icon: const Icon(Sf.download),
                 label: const Text('تحميل النسخة الجديدة', style: TextStyle(fontSize: 17)),
-                onPressed: () => openUrl(context, AppConfig.apkUrl),
+                onPressed: () => StoreCare.openStore(),
               ),
             ],
           ),

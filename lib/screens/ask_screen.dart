@@ -1,24 +1,29 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart' hide Icon;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/safe_prefs.dart';
 
 import '../data/models.dart';
 
-import '../config.dart';
 import '../data/repository.dart';
 import '../services/cloud.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'account_screens.dart';
+import '../ui/kit.dart' hide kTones;
 import '../ui/sf.dart';
+import 'site_home.dart' show TextsScreen;
 
 /// «اسأل الشيخ»: the user sends a question and sees the sheikh's replies
 /// here, like a private chat.
 class AskScreen extends StatefulWidget {
   /// When set, the question is about this answer.
   final Fatwa? about;
-  const AskScreen({super.key, this.about});
+
+  /// One of the places of the bar: it has the big title of the main pages.
+  final bool tab;
+  const AskScreen({super.key, this.about, this.tab = false});
 
   @override
   State<AskScreen> createState() => _AskScreenState();
@@ -76,9 +81,32 @@ class _AskScreenState extends State<AskScreen> {
   @override
   Widget build(BuildContext context) {
     final cloud = Cloud.instance;
+    final fatwas = Sheet(
+      margin: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      onTap: () => pushPage<void>(context, const TextsScreen(title: 'الفتاوى', sections: ['فقه العبادات', 'فقه المعاملات'])),
+      child: Row(children: [
+        const IconSquare(CupertinoIcons.chat_bubble_2_fill, color: Color(0xFFFF9500), size: 36),
+        const SizedBox(width: 13),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('الفتاوى', style: TextStyle(fontFamily: kUiFont, fontSize: 16.5, fontWeight: FontWeight.w700, height: 1.35, color: inkOf(context))),
+            Text('أجوبة الشيخ في العبادات والمعاملات', style: TextStyle(fontFamily: kUiFont, fontSize: 12.6, height: 1.4, color: mutedOf(context))),
+          ]),
+        ),
+        Icon(CupertinoIcons.chevron_left, size: 16, color: mutedOf(context).withValues(alpha: .6)),
+      ]),
+    );
     return Scaffold(
-      appBar: AppBar(title: const Text('اسأل الشيخ')),
-      body: ListenableBuilder(
+      appBar: widget.tab ? null : AppBar(title: const Text('اسأل الشيخ')),
+      body: Column(children: [
+        if (widget.tab) ...[SizedBox(height: MediaQuery.paddingOf(context).top), const PageHead(title: 'اسأل الشيخ')],
+        fatwas,
+        Expanded(
+            child: MediaQuery.removePadding(
+          context: context,
+          removeTop: true,
+          child: ListenableBuilder(
         listenable: cloud,
         builder: (context, _) {
           if (!cloud.ready) {
@@ -222,6 +250,8 @@ class _AskScreenState extends State<AskScreen> {
           );
         },
       ),
+        )),
+      ]),
     );
   }
 }

@@ -507,7 +507,7 @@ class PlayerSheet extends StatelessWidget {
         if (it == null) return const SizedBox(height: 120, child: Center(child: Text('لا يوجد تسجيل يعمل')));
         final p = a.player;
         final small = TextStyle(fontFamily: kUiFont, fontSize: 12.5, fontWeight: FontWeight.w600, color: mutedOf(context));
-        final quran = it.url.contains('everyayah.com');
+        final quran = it.isQuran;
         return SafeArea(
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),

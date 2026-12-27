@@ -58,7 +58,7 @@ jobs:
 
       - name: Build for the emulator
         run: |
-          flutter build apk --release --target-platform android-x64 --build-number=9999 --dart-define=BUILD_NUMBER=0
+          flutter build apk --release --target-platform android-x64 --build-number=9999 --dart-define=BUILD_NUMBER=98
           cp build/app/outputs/flutter-apk/app-release.apk alemad.apk
       - name: Fast emulator
         run: |
@@ -76,8 +76,17 @@ jobs:
           S=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); W=${S%x*}; H=${S#*x}
           t() { adb shell input tap $((W*$1/100)) $((H*$2/100)); sleep ${3:-5}; }
           t 50 89 9; adb exec-out screencap -p > out/2.png
-          n=3; for x in 77 65 53 41 28 89; do t $x 89 6; adb exec-out screencap -p > out/$n.png; n=$((n+1)); done
-          for i in 1 2 3 4 5 6; do adb shell input swipe $((W/2)) $((H*7/10)) $((W/2)) $((H*2/10)) 250; sleep 1; done; adb exec-out screencap -p > out/9.png
+          p() { adb exec-out screencap -p > out/$1.png; }
+          t 50 62 4; p 3
+          n=4; for x in 73 58 43 13 28; do t $x 91 6; p $n; n=$((n+1)); done
+          t 60 24 12; p 9
+          t 70 94 14; p 10
+          t 75 87 6; p 11
+          t 60 62 14; p 12
+          adb shell input keyevent 4; sleep 3
+          for i in 1 2 3 4 5; do adb shell input swipe $((W/2)) $((H*7/10)) $((W/2)) $((H*3/10)) 300; sleep 1; done; p 13
+          t 9 6 6; p 14
+          adb shell input keyevent 4; sleep 3; p 15
           adb shell pidof com.alemad.alemad && echo ALIVE || echo DEAD
           adb logcat -d > out/log.txt
           grep -E "FATAL|AndroidRuntime|E/flutter|flutter :" out/log.txt | head -60

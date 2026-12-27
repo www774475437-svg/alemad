@@ -1138,6 +1138,8 @@ class Cloud extends ChangeNotifier {
   String get nameToShow => (user?.displayName ?? '').trim();
 
   /// «حاسبة الزكاة»: shown to readers after the sheikh approves it.
+  /// What the sheikh hid, renamed, brought forward or added among the reciters of the mushaf.
+  Map reciters = const {};
   bool zakatOn = false;
   String zakatNote = '';
 
@@ -1399,6 +1401,7 @@ class Cloud extends ChangeNotifier {
       final next = (c['livenext']?['at'] as num?)?.toInt() ?? 0;
       liveSaid = next > DateTime.now().millisecondsSinceEpoch - 3 * 3600000 ? ('${c['livenext']?['title'] ?? ''}', DateTime.fromMillisecondsSinceEpoch(next)) : null;
       radio = c['radio'] is Map ? Map<String, dynamic>.from(c['radio'] as Map) : const {};
+      reciters = (c['reciters'] as Map?) ?? const {};
       zakatOn = c['zakat']?['on'] == true;
       zakatNote = '${c['zakat']?['note'] ?? ''}';
       subs = {

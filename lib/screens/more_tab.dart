@@ -15,79 +15,97 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import 'ask_screen.dart';
 import 'audio_library.dart';
-import 'my_benefits.dart' show MyBenefitsScreen;
 import 'site_screens.dart' show StorageScreen;
-import 'recommended_books.dart';
 import 'channel_screen.dart';
 import 'account_screens.dart';
 import 'accounts_screen.dart';
 import 'adhkar_screen.dart';
-import 'lessons_search_screen.dart';
 import 'package:share_plus/share_plus.dart';
-import 'content_screens.dart';
 import 'extra_screens.dart';
 import 'review_screen.dart';
-import 'quiz_screens.dart';
 import 'prayer_screen.dart';
 import 'tools_screens.dart';
 import 'profile_screen.dart';
 import 'widgets_screen.dart';
-import 'hijri_screen.dart';
-import '../widgets/sky_card.dart';
 import '../services/cloud.dart';
 import '../services/prayer.dart';
 import '../services/push.dart';
+import '../services/store_care.dart';
 import '../ui/cards.dart';
 import '../ui/kit.dart' hide kTones;
 import '../ui/sf.dart';
 
-class MoreTab extends StatelessWidget {
-  final ScrollController controller;
-  const MoreTab({super.key, required this.controller});
+/// «الإعدادات»: his account at the top, then the look, the reminders, the sheikh and his places, and the app itself.
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final repo = Repository.instance;
     void go(Widget w) => pushPage<void>(context, w);
     return Scaffold(
+      appBar: AppBar(title: const Text('الإعدادات')),
       body: ListenableBuilder(
-        listenable: Listenable.merge([repo, Cloud.instance]),
+        listenable: Listenable.merge([repo, Cloud.instance, Prayer.instance]),
         builder: (context, _) {
           final c = Cloud.instance;
           final staff = c.ready && c.isAdmin;
           return ListView(
-            controller: controller,
-            padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top, bottom: barRoom(context)),
+            padding: EdgeInsets.only(top: 4, bottom: MediaQuery.paddingOf(context).bottom + 32),
             children: [
-              const PageHead(title: 'المزيد'),
               const MyPageCard(),
-              PrayerCard(onTap: () => openPrayer(context), margin: const EdgeInsets.fromLTRB(16, 4, 16, 10)),
-              SoftCard(
-                margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                padding: const EdgeInsets.fromLTRB(13, 14, 13, 13),
-                onTap: () => go(const AdhkarScreen()),
-                child: Column(children: [
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 3),
-                    child: CardHead(icon: CupertinoIcons.leaf_arrow_circlepath, color: Color(0xFF34C759), title: 'الأذكار', line: 'حصن المسلم كاملًا، وعدّاد التسبيح'),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(children: [
-                    TintTile(CupertinoIcons.number_circle_fill, 'التسبيح', const Color(0xFF007AFF), () => go(const TasbihScreen())),
-                    TintTile(CupertinoIcons.calendar, 'الهجري', const Color(0xFFAF52DE), () => go(const HijriScreen())),
-                    if (c.zakatOn || c.isAdmin)
-                      TintTile(CupertinoIcons.plus_slash_minus, 'الزكاة', const Color(0xFFFF9500), () => go(const ZakatScreen()))
-                    else
-                      TintTile(CupertinoIcons.chart_bar_fill, 'الإحصائيات', const Color(0xFFFF9500), () => go(const StatsScreen())),
-                  ]),
+              if (c.user != null)
+                GroupCard(children: [
+                  GroupTile(
+                      icon: CupertinoIcons.person_crop_circle_fill,
+                      title: 'الحساب',
+                      subtitle: c.user!.email ?? c.user!.displayName ?? 'مسجّل الدخول',
+                      onTap: () => go(const AccountScreen())),
                 ]),
-              ),
-              GroupCard(title: 'طلب العلم', children: [
-                GroupTile(icon: CupertinoIcons.lightbulb_fill, title: 'اسأل الدروس', subtitle: 'يجد لك الدقيقة التي تكلّم فيها الشيخ عن مسألتك', onTap: () => go(const LessonsSearchScreen())),
-                GroupTile(icon: CupertinoIcons.question_circle_fill, title: 'الأسئلة والأجوبة', subtitle: 'اختبر علمك بأسئلة الشيخ، والمتصدرون', onTap: () => openQuiz(context)),
-                if (lessonsVisible() || c.isAdmin) GroupTile(icon: CupertinoIcons.calendar_today, title: 'جدول الدروس', onTap: () => go(const LessonsScreen())),
-                GroupTile(icon: CupertinoIcons.book_fill, title: 'كتب ينصح بها الشيخ', subtitle: 'كتب مختارة لطلبة العلم', onTap: () => go(const RecommendedBooksScreen())),
-                GroupTile(icon: CupertinoIcons.chart_bar_fill, title: 'الأكثر قراءة', onTap: () => go(const MostReadScreen())),
+              GroupCard(title: 'المظهر', children: [
+                // 3 = dark after sunset, light by day.
+                _Choice<int>(
+                  items: [
+                    (ThemeMode.system.index, CupertinoIcons.circle_lefthalf_fill, 'حسب الجهاز'),
+                    (ThemeMode.light.index, CupertinoIcons.sun_max_fill, 'فاتح'),
+                    (ThemeMode.dark.index, CupertinoIcons.moon_fill, 'ليلي'),
+                    (3, CupertinoIcons.sunset_fill, 'بعد المغرب'),
+                  ],
+                  value: repo.autoNight ? 3 : repo.themeMode.index,
+                  onChanged: (v) {
+                    repo.setAutoNight(v == 3);
+                    if (v != 3) repo.setThemeMode(ThemeMode.values[v]);
+                  },
+                ),
+                GroupTile(
+                    icon: CupertinoIcons.paintbrush_fill,
+                    title: 'الألوان والخط',
+                    subtitle: '${_paletteNames[repo.palette] ?? 'بنّي'} · ${_fontNames[repo.fontFamily] ?? 'أميري'}',
+                    onTap: () => go(const LookScreen())),
+              ]),
+              GroupCard(title: 'التذكيرات', children: [
+                GroupTile(
+                    icon: CupertinoIcons.bell_fill, title: 'الإشعارات', subtitle: 'البث، وجواب الشيخ، والصلاة، والأذكار', onTap: () => go(const NotificationsScreen())),
+                GroupTile(icon: Sf.mosque, title: 'أوقات الصلاة والقبلة', subtitle: Prayer.instance.place.isEmpty ? 'اختر مدينتك وطريقة الحساب' : Prayer.instance.place, onTap: () => openPrayer(context)),
+                _Pick<int>(
+                  icon: CupertinoIcons.flame_fill,
+                  title: 'الوِرد اليومي من الأجوبة',
+                  value: repo.wirdTarget,
+                  items: const [(0, 'بدون'), (1, 'جواب'), (3, '3 أجوبة'), (5, '5 أجوبة'), (10, '10 أجوبة')],
+                  onChanged: repo.setWirdTarget,
+                ),
+                GroupTile(
+                    icon: Sf.widgets_outlined, title: 'ويدجت الشاشة الرئيسية', subtitle: 'جواب اليوم، وذِكر، والمواقيت', onTap: () => go(const WidgetsScreen())),
+              ]),
+              GroupCard(title: 'التخزين', children: [
+                GroupTile(icon: CupertinoIcons.cloud_download_fill, title: 'ما نزّلته', subtitle: 'الصوتيات والكتب على هاتفك', onTap: () => go(const StorageScreen())),
+                if (!kIsWeb)
+                  GroupTile(
+                      icon: Sf.download_for_offline_outlined,
+                      title: 'نزّل كل الكتب',
+                      subtitle: 'لتقرأها بلا إنترنت',
+                      onTap: () => showDialog(context: context, barrierDismissible: false, builder: (_) => const _DownloadAll())),
+                GroupTile(icon: Sf.backup_outlined, title: 'النسخة الاحتياطية', onTap: () => go(const BackupScreen())),
               ]),
               if (staff)
                 GroupCard(title: 'أدوات المشرفين', children: [
@@ -117,7 +135,9 @@ class MoreTab extends StatelessWidget {
               GroupCard(title: 'الشيخ وحساباته', children: [
                 GroupTile(icon: CupertinoIcons.globe, title: 'موقع الشيخ الرسمي', onTap: () => openUrl(context, 'https://sh-salman.com')),
                 GroupTile(icon: CupertinoIcons.person_crop_circle_fill, title: 'عن الشيخ', onTap: () => go(const AboutSheikhScreen())),
+                GroupTile(icon: CupertinoIcons.link, title: 'حسابات الشيخ الرسمية', onTap: () => _links(context)),
                 GroupTile(icon: CupertinoIcons.paperplane_fill, title: 'من قناة الشيخ', onTap: () => go(const ChannelScreen())),
+                GroupTile(icon: CupertinoIcons.mic_fill, title: 'التسجيلات الصوتية من القناة', onTap: () => go(const AudioLibraryScreen())),
                 if (c.schedule.trim().isNotEmpty)
                   GroupTile(
                     icon: CupertinoIcons.calendar_today,
@@ -131,19 +151,10 @@ class MoreTab extends StatelessWidget {
                       ),
                     ),
                   ),
-                GroupTile(icon: CupertinoIcons.link, title: 'حسابات الشيخ الرسمية', onTap: () => _links(context)),
-                GroupTile(icon: CupertinoIcons.play_rectangle_fill, title: 'المرئيات', onTap: () => go(const VideosScreen())),
-                GroupTile(icon: CupertinoIcons.mic_fill, title: 'التسجيلات الصوتية من القناة', onTap: () => go(const AudioLibraryScreen())),
-                GroupTile(icon: CupertinoIcons.person_2_fill, title: 'المشايخ الثقات المعتمدون', onTap: () => go(const ScholarsScreen())),
                 GroupTile(icon: CupertinoIcons.speaker_2_fill, title: 'قنوات وحسابات أنصح بها', onTap: () => go(const AccountsScreen())),
               ]),
-              GroupCard(title: 'التواصل', children: [
-                GroupTile(
-                    icon: CupertinoIcons.chat_bubble_2_fill,
-                    title: 'اسأل الشيخ',
-                    trailing: c.unseenReplies > 0 ? Badge(label: Text('${c.unseenReplies}')) : null,
-                    onTap: () => go(const AskScreen())),
-                GroupTile(icon: CupertinoIcons.chevron_left_slash_chevron_right, title: 'تواصل مع المطوّر', subtitle: repo.developerName, onTap: () => openUrl(context, repo.developerUrl)),
+              GroupCard(title: 'التطبيق', children: [
+                if (!kIsWeb) GroupTile(icon: CupertinoIcons.star_fill, title: 'قيّم التطبيق', subtitle: 'تقييمك يعين غيرك على الوصول إليه', onTap: () => StoreCare.openStore(rate: true)),
                 GroupTile(
                     icon: CupertinoIcons.share_up,
                     title: 'أرسل التطبيق لصديق',
@@ -151,12 +162,8 @@ class MoreTab extends StatelessWidget {
                       c.countAppShare();
                       Share.share(shareAppText());
                     }),
-              ]),
-              GroupCard(title: 'التطبيق', children: [
-                GroupTile(icon: CupertinoIcons.bell_fill, title: 'الإشعارات', subtitle: 'البث، وجواب الشيخ، والصلاة، والأذكار', onTap: () => go(const NotificationsScreen())),
-                GroupTile(icon: CupertinoIcons.chart_bar_fill, title: 'الإحصائيات', subtitle: 'ما قرأته وما سمعته كل يوم', onTap: () => go(const StatsScreen())),
-                GroupTile(icon: CupertinoIcons.gear_alt_fill, title: 'الإعدادات', subtitle: 'المظهر والخط، والتنزيلات، والنسخ الاحتياطي', onTap: () => go(const AppSettingsScreen())),
-                GroupTile(icon: CupertinoIcons.cloud_download_fill, title: 'ما نزّلته', subtitle: 'الصوتيات والكتب على هاتفك، واحذف منها ما تشاء', onTap: () => go(const StorageScreen())),
+                GroupTile(icon: Sf.qr_code_2, title: 'رمز التطبيق', subtitle: 'يصوّره صاحبك فيفتح التطبيق', onTap: () => go(const QrScreen())),
+                GroupTile(icon: CupertinoIcons.chevron_left_slash_chevron_right, title: 'تواصل مع المطوّر', subtitle: repo.developerName, onTap: () => openUrl(context, repo.developerUrl)),
                 GroupTile(icon: CupertinoIcons.info_circle_fill, title: 'عن التطبيق', subtitle: 'ما الجديد، اقتراح للمطوّر، سياسة الخصوصية', onTap: () => go(const AboutAppScreen())),
               ]),
             ],
@@ -164,11 +171,6 @@ class MoreTab extends StatelessWidget {
         },
       ),
     );
-  }
-
-  static String? _nextPrayer() {
-    final n = Prayer.instance.next();
-    return n == null ? 'بحسب مدينتك، على هاتفك وحده' : '${Prayer.names[n.$1]} ${prayerClock(n.$2)}، بعد ${prayerLeft(n.$2.difference(DateTime.now()))}';
   }
 
   void _links(BuildContext context) => showModalBottomSheet(
@@ -549,85 +551,6 @@ class _Pick<T> extends StatelessWidget {
 
 const _fontNames = {'Amiri': 'أميري', 'Tajawal': 'تجوّل', 'ReemKufi': 'ريم كوفي', '': 'خط الجهاز'};
 const _paletteNames = {'teal': 'بنّي', 'green': 'كحلي', 'black': 'أسود', 'paper': 'ورقي'};
-
-/// «الإعدادات»: what is used most stands on this page, the rest one press behind it.
-class AppSettingsScreen extends StatelessWidget {
-  const AppSettingsScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final repo = Repository.instance;
-    return Scaffold(
-      appBar: AppBar(title: const Text('الإعدادات')),
-      body: ListenableBuilder(
-        listenable: Listenable.merge([repo, Cloud.instance]),
-        builder: (context, _) {
-          final u = Cloud.instance.user;
-          void go(Widget w) => pushPage<void>(context, w);
-          return ListView(padding: const EdgeInsets.only(top: 4, bottom: 40), children: [
-            GroupCard(children: [
-              GroupTile(
-                  icon: CupertinoIcons.person_crop_circle_fill,
-                  title: 'الحساب',
-                  subtitle: u == null ? 'سجّل بأبل أو جوجل، فتبقى محفوظاتك معك' : (u.displayName ?? u.email ?? 'مسجّل الدخول'),
-                  onTap: () => go(const AccountScreen())),
-            ]),
-            GroupCard(title: 'المظهر', children: [
-              // 3 = dark after sunset, light by day.
-              _Choice<int>(
-                items: [
-                  (ThemeMode.system.index, CupertinoIcons.circle_lefthalf_fill, 'حسب الجهاز'),
-                  (ThemeMode.light.index, CupertinoIcons.sun_max_fill, 'فاتح'),
-                  (ThemeMode.dark.index, CupertinoIcons.moon_fill, 'ليلي'),
-                  (3, CupertinoIcons.sunset_fill, 'بعد المغرب'),
-                ],
-                value: repo.autoNight ? 3 : repo.themeMode.index,
-                onChanged: (v) {
-                  repo.setAutoNight(v == 3);
-                  if (v != 3) repo.setThemeMode(ThemeMode.values[v]);
-                },
-              ),
-              GroupTile(
-                  icon: CupertinoIcons.paintbrush_fill,
-                  title: 'الألوان والخط',
-                  subtitle: '${_paletteNames[repo.palette] ?? 'بنّي'} · ${_fontNames[repo.fontFamily] ?? 'أميري'}',
-                  onTap: () => go(const LookScreen())),
-            ]),
-            GroupCard(title: 'التذكيرات', children: [
-              GroupTile(
-                  icon: CupertinoIcons.bell_fill, title: 'الإشعارات', subtitle: 'البث، وجواب الشيخ، والصلاة، والأذكار', onTap: () => go(const NotificationsScreen())),
-              GroupTile(icon: Sf.mosque, title: 'أوقات الصلاة والقبلة', subtitle: Prayer.instance.place.isEmpty ? 'اختر مدينتك وطريقة الحساب' : Prayer.instance.place, onTap: () => openPrayer(context)),
-              _Pick<int>(
-                icon: CupertinoIcons.flame_fill,
-                title: 'الوِرد اليومي من الأجوبة',
-                value: repo.wirdTarget,
-                items: const [(0, 'بدون'), (1, 'جواب'), (3, '3 أجوبة'), (5, '5 أجوبة'), (10, '10 أجوبة')],
-                onChanged: repo.setWirdTarget,
-              ),
-              GroupTile(
-                  icon: Sf.widgets_outlined, title: 'ويدجت الشاشة الرئيسية', subtitle: 'جواب اليوم، وذِكر، والمواقيت', onTap: () => go(const WidgetsScreen())),
-            ]),
-            GroupCard(title: 'التخزين', children: [
-              GroupTile(icon: CupertinoIcons.cloud_download_fill, title: 'ما نزّلته', subtitle: 'الصوتيات والكتب على هاتفك', onTap: () => go(const StorageScreen())),
-              if (!kIsWeb)
-                GroupTile(
-                    icon: Sf.download_for_offline_outlined,
-                    title: 'نزّل كل الكتب',
-                    subtitle: 'لتقرأها بلا إنترنت',
-                    onTap: () => showDialog(context: context, barrierDismissible: false, builder: (_) => const _DownloadAll())),
-              GroupTile(icon: Sf.backup_outlined, title: 'النسخة الاحتياطية', onTap: () => go(const BackupScreen())),
-            ]),
-            GroupCard(title: 'نشر التطبيق', children: [
-              GroupTile(icon: Sf.qr_code_2, title: 'رمز التطبيق', subtitle: 'يصوّره صاحبك فيفتح التطبيق', onTap: () => go(const QrScreen())),
-              if (AppConfig.playStoreUrl.isNotEmpty) GroupTile(icon: Sf.shop, title: 'جوجل بلاي', onTap: () => openUrl(context, AppConfig.playStoreUrl)),
-              if (AppConfig.appStoreUrl.isNotEmpty) GroupTile(icon: Sf.apple, title: 'آبل ستور', onTap: () => openUrl(context, AppConfig.appStoreUrl)),
-            ]),
-          ]);
-        },
-      ),
-    );
-  }
-}
 
 /// «الألوان والخط»: colour, typeface, sizes, and the logo.
 class LookScreen extends StatelessWidget {

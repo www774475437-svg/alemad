@@ -5,6 +5,7 @@ import '../data/models.dart';
 import '../data/repository.dart';
 import '../services/site_data.dart';
 import '../theme.dart';
+import '../ui/cards.dart';
 import '../ui/kit.dart';
 import '../ui/sf.dart';
 import '../widgets/common.dart' show openFatwa, readMinutes, readTimeText;
@@ -85,7 +86,9 @@ class FeedCard extends StatelessWidget {
     );
   }
 
-  Widget _sound(BuildContext context, String title, String sub, VoidCallback play) => Sheet(
+  Widget _sound(BuildContext context, String title, String sub, VoidCallback play) => SoftCard(
+        radius: 26,
+        tint: toneLesson,
         margin: _gap,
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
         onTap: play,
@@ -110,7 +113,9 @@ class FeedCard extends StatelessWidget {
         ]),
       );
 
-  Widget _book(BuildContext context, Book b) => Sheet(
+  Widget _book(BuildContext context, Book b) => SoftCard(
+        radius: 26,
+        tint: toneBook,
         margin: _gap,
         onTap: () => openBook(context, b),
         child: Row(children: [

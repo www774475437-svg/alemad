@@ -69,7 +69,6 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
         appBar: AppBar(title: const Text('الأذكار'), actions: [
           if (!kIsWeb)
             TopAction(CupertinoIcons.bell, tip: 'تذكير الأذكار', onTap: () => showModalBottomSheet(context: context, builder: (_) => const _ReminderSheet())),
-          TopAction(CupertinoIcons.number_circle, tip: 'عدّاد التسبيح', onTap: () => pushPage<void>(context, const TasbihScreen())),
         ]),
         body: FutureBuilder<List<_Category>>(
           future: _load(),
@@ -90,39 +89,32 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
                   if (mounted) setState(() {});
                 });
             _Category? at(int i) => i < all.length ? all[i] : null;
-            final h = DateTime.now().hour;
-            // The everyday chapters; the one that suits the hour comes first, wide.
-            final four = <(String, IconData, Color, _Category?, String)>[
-              ('أذكار الصباح', CupertinoIcons.sun_max_fill, toneAdhkar, at(0), 'morning'),
-              ('أذكار المساء', CupertinoIcons.sunset_fill, const Color(0xFFB5603A), at(0), 'evening'),
-              ('أذكار النوم', CupertinoIcons.moon_fill, toneNight, at(1), 'sleep'),
-              ('بعد الصلاة', Sf.mosque, toneAsk, at(26), 'salah'),
+            // The everyday chapters, four alike.
+            final four = <(String, IconData, Color, _Category?, String, String?)>[
+              ('الصباح', CupertinoIcons.sun_max_fill, toneAdhkar, at(0), 'morning', 'أذكار الصباح'),
+              ('المساء', CupertinoIcons.sunset_fill, const Color(0xFFB5603A), at(0), 'evening', 'أذكار المساء'),
+              ('بعد الصلاة', Sf.mosque, toneAsk, at(26), 'salah', null),
+              ('النوم', CupertinoIcons.moon_fill, toneNight, at(1), 'sleep', 'أذكار النوم'),
             ];
-            final now = h >= 3 && h < 12 ? 0 : (h >= 14 && h < 21 ? 1 : (h >= 21 || h < 3 ? 2 : 3));
-            Widget card(int i, {bool wide = false}) {
-              final (name, icon, color, c, key) = four[i];
+            Widget card(int i) {
+              final (name, icon, color, c, key, title) = four[i];
               final total = c?.items.length ?? 0, done = _doneToday(key).clamp(0, total);
               return SoftCard(
                 tint: color,
                 radius: 26,
-                padding: EdgeInsets.all(wide ? 20 : 15),
-                onTap: c == null ? null : () => open(c, key, name == 'بعد الصلاة' ? null : name),
+                padding: const EdgeInsets.fromLTRB(16, 15, 16, 14),
+                onTap: c == null ? null : () => open(c, key, title),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  if (!wide) ...[Orb(icon, color, size: 44), const SizedBox(height: 10)],
-                  Row(children: [
-                    Expanded(
-                      child: Text(wide ? name : name.replaceFirst('أذكار ', ''),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontFamily: kUiFont, color: inkOf(context), fontSize: wide ? 23 : 15, fontWeight: FontWeight.w800, height: 1.4)),
-                    ),
-                    if (wide) Orb(icon, color, size: 60),
-                  ]),
-                  SizedBox(height: wide ? 14 : 10),
-                  ProgressLine(total == 0 ? 0 : done / total, height: 4),
-                  const SizedBox(height: 7),
+                  Orb(icon, color, size: 46),
+                  const SizedBox(height: 11),
+                  Text(name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontFamily: kUiFont, color: inkOf(context), fontSize: 18.5, fontWeight: FontWeight.w800, height: 1.4)),
                   Text(done >= total && total > 0 ? 'أتممتها اليوم' : (done > 0 ? '$done من $total' : '$total ذكرًا'),
-                      maxLines: 1, style: TextStyle(fontFamily: kUiFont, color: mutedOf(context), fontSize: 12.5)),
+                      maxLines: 1, style: TextStyle(fontFamily: kUiFont, color: mutedOf(context), fontSize: 12.8, height: 1.5)),
+                  const SizedBox(height: 9),
+                  ProgressLine(total == 0 ? 0 : done / total, height: 4),
                 ]),
               );
             }
@@ -135,18 +127,13 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
                 ),
               ),
               if (n.isEmpty) ...[
-                SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: card(now, wide: true))),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                    child: Row(children: [
-                      for (final i in [0, 1, 2, 3].where((x) => x != now)) ...[
-                        Expanded(child: card(i)),
-                        if (i != [0, 1, 2, 3].where((x) => x != now).last) const SizedBox(width: 10),
-                      ],
-                    ]),
+                for (final r in const [0, 2])
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(16, r == 0 ? 0 : 12, 16, 0),
+                      child: Row(children: [Expanded(child: card(r)), const SizedBox(width: 12), Expanded(child: card(r + 1))]),
+                    ),
                   ),
-                ),
                 const SliverToBoxAdapter(child: GroupHead('أبواب حصن المسلم')),
               ],
               SliverList.builder(
@@ -363,65 +350,6 @@ class _CategoryScreenState extends State<_CategoryScreen> {
       ),
     );
   }
-}
-
-/// A simple tasbih counter: tap anywhere to count.
-class TasbihScreen extends StatefulWidget {
-  const TasbihScreen({super.key});
-
-  @override
-  State<TasbihScreen> createState() => _TasbihScreenState();
-}
-
-class _TasbihScreenState extends State<TasbihScreen> {
-  int _n = 0;
-
-  void _tap() {
-    setState(() => _n++);
-    if (_n % 100 == 0) {
-      HapticFeedback.vibrate();
-    } else if (_n % 33 == 0) {
-      HapticFeedback.heavyImpact();
-    } else {
-      HapticFeedback.selectionClick();
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('عدّاد التسبيح'), actions: [TopAction(CupertinoIcons.arrow_counterclockwise, tip: 'تصفير', onTap: () => setState(() => _n = 0))]),
-        body: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: _tap,
-          child: SizedBox.expand(
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              SizedBox(
-                width: 250,
-                height: 250,
-                child: Stack(alignment: Alignment.center, children: [
-                  SizedBox.expand(
-                    child: TweenAnimationBuilder<double>(
-                      tween: Tween(end: _n == 0 ? 0 : (_n % 33 == 0 ? 1 : (_n % 33) / 33)),
-                      duration: const Duration(milliseconds: 200),
-                      builder: (_, v, __) => CircularProgressIndicator(
-                          value: v, strokeWidth: 9, strokeCap: StrokeCap.round, color: accentOf(context), backgroundColor: accentOf(context).withValues(alpha: .12)),
-                    ),
-                  ),
-                  Column(mainAxisSize: MainAxisSize.min, children: [
-                    Text('$_n', style: TextStyle(fontFamily: kUiFont, fontSize: 74, height: 1.15, fontWeight: FontWeight.w800, color: inkOf(context))),
-                    if (_n >= 33) Text('${_n ~/ 33} × 33', style: TextStyle(fontFamily: kUiFont, fontSize: 15, color: mutedOf(context))),
-                  ]),
-                ]),
-              ),
-              const SizedBox(height: 30),
-              Text('اضغط في أي مكان للعدّ', style: TextStyle(fontFamily: kUiFont, color: mutedOf(context), fontSize: 16)),
-              const SizedBox(height: 4),
-              Text('يهتزّ عند 33 وعند كل 100', style: TextStyle(fontFamily: kUiFont, color: mutedOf(context), fontSize: 13)),
-              const SizedBox(height: 40),
-            ]),
-          ),
-        ),
-      );
 }
 
 

@@ -2,18 +2,22 @@ import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart' hide Icon;
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../data/hijri.dart';
-import '../services/prayer.dart';
+import '../services/audio_center.dart';
+import '../services/cloud.dart';
 import '../services/safe_prefs.dart';
 import '../theme.dart';
+import '../ui/cards.dart';
 import '../ui/kit.dart';
 import '../ui/sf.dart';
-import '../widgets/sky_card.dart';
 import 'adhkar_screen.dart';
+import 'hijri_screen.dart';
 import 'prayer_screen.dart';
 import 'quran_screen.dart';
+import 'reciters_screen.dart';
+import 'tools_screens.dart' show ZakatScreen;
+import 'trusted_screens.dart';
 
-/// «المصحف»: go on reading, the prayer and the adhkar of the hour, then the surahs and the juz.
+/// «تصفح»: the mushaf where he stopped, the prayer and the adhkar, what he did of his days, then the surahs and the juz.
 class QuranTab extends StatefulWidget {
   final ScrollController controller;
   const QuranTab({super.key, required this.controller});
@@ -59,49 +63,54 @@ class _QuranTabState extends State<QuranTab> {
         controller: widget.controller,
         slivers: [
           SliverToBoxAdapter(child: SizedBox(height: top)),
-          const SliverToBoxAdapter(child: PageHead(title: 'المصحف')),
-          SliverToBoxAdapter(child: _goOn(context, q)),
+          const SliverToBoxAdapter(child: PageHead(title: 'تصفح')),
           SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: IntrinsicHeight(
-                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Expanded(child: _PrayerNext(onTap: () => openPrayer(context))),
-                  const SizedBox(width: 12),
-                  Expanded(child: _AdhkarNow(onTap: () => pushPage<void>(context, const AdhkarScreen()))),
+            child: SearchDoor(
+              hint: 'سورة أو كلمة أو رقم صفحة',
+              margin: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+              onTap: () async {
+                if (q == null) return;
+                final v = await pushPage<int>(context, QuranSearchScreen(q: q));
+                if (v != null) _open(verse: v);
+              },
+            ),
+          ),
+          SliverToBoxAdapter(child: _goOn(context, q)),
+          if (q != null)
+            SliverToBoxAdapter(
+              child: Sheet(
+                margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                padding: const EdgeInsets.fromLTRB(8, 15, 8, 12),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  QuickSign(CupertinoIcons.person_crop_circle_fill, 'القرّاء', const Color(0xFFAF52DE), () => pushPage<void>(context, const RecitersScreen())),
+                  QuickSign(CupertinoIcons.checkmark_seal_fill, _hifz > 0 ? 'حفظي · $_hifz' : 'حفظي', const Color(0xFF34C759), () async {
+                    final v = await pushPage<int>(context, HifzScreen(q: q, current: _page < 1 ? 1 : _page));
+                    if (v != null) {
+                      _open(page: v);
+                    } else {
+                      _read();
+                    }
+                  }),
+                  QuickSign(CupertinoIcons.bookmark_fill, 'العلامات', const Color(0xFFFF9500), () async {
+                    final v = await pushPage<int>(context, QuranMarksScreen(q: q));
+                    if (v != null) _open(verse: v);
+                  }),
+                  QuickSign(CupertinoIcons.book_fill, 'التفسير', const Color(0xFF007AFF), () => pushPage<void>(context, PageTafsirScreen(q: q, page: _page < 1 ? 1 : _page))),
                 ]),
               ),
             ),
-          ),
-          if (q != null)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                child: Sheet(
-                  margin: EdgeInsets.zero,
-                  padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-                  child: Row(children: [
-                    _Quick(CupertinoIcons.search, 'بحث', const Color(0xFF007AFF), () async {
-                      final v = await pushPage<int>(context, QuranSearchScreen(q: q));
-                      if (v != null) _open(verse: v);
-                    }),
-                    _Quick(CupertinoIcons.bookmark_fill, 'العلامات', const Color(0xFFFF9500), () async {
-                      final v = await pushPage<int>(context, QuranMarksScreen(q: q));
-                      if (v != null) _open(verse: v);
-                    }),
-                    _Quick(CupertinoIcons.checkmark_seal_fill, _hifz > 0 ? 'حفظي · $_hifz' : 'حفظي', const Color(0xFF34C759), () async {
-                      final v = await pushPage<int>(context, HifzScreen(q: q, current: _page < 1 ? 1 : _page));
-                      if (v != null) {
-                        _open(page: v);
-                      } else {
-                        _read();
-                      }
-                    }),
-                    _Quick(CupertinoIcons.person_crop_circle_fill, 'القارئ', const Color(0xFFAF52DE), () => pickReciter(context)),
-                  ]),
-                ),
-              ),
+          SliverToBoxAdapter(child: PrayerCard(onTap: () => openPrayer(context))),
+          SliverToBoxAdapter(child: _adhkar(context)),
+          SliverToBoxAdapter(
+            child: SoftCard(
+              margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              onTap: () => pushPage<void>(context, const TrustedScholarsScreen()),
+              child: const CardHead(icon: CupertinoIcons.person_2_fill, color: Color(0xFFA2845E), title: 'المشايخ الثقات', line: 'كتبهم وعلومهم، والبحث فيها'),
             ),
+          ),
+          const SliverToBoxAdapter(child: StatCards()),
+          const SliverToBoxAdapter(child: _DailyVerse()),
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
@@ -114,8 +123,8 @@ class _QuranTabState extends State<QuranTab> {
             SliverList.builder(
               itemCount: _tab == 0 ? 114 : 30,
               itemBuilder: (context, i) => _tab == 0
-                  ? SurahCell(q: q, i: i, onTap: () => _open(page: q.surahPage[i]))
-                  : JuzCell(q: q, i: i, onTap: () => _open(page: q.juzPage[i])),
+                  ? SurahCell(q: q, i: i, here: _page > 0 && q.at(q.pageStart[_page - 1]).$1 == i + 1, onTap: () => _open(page: q.surahPage[i]))
+                  : JuzCell(q: q, i: i, here: _page > 0 && q.juzOfPage(_page) == i + 1, onTap: () => _open(page: q.juzPage[i])),
             ),
           SliverToBoxAdapter(child: SizedBox(height: barRoom(context))),
         ],
@@ -123,7 +132,38 @@ class _QuranTabState extends State<QuranTab> {
     );
   }
 
-  /// The large card: the surah and page he stopped at, and his khatma.
+  /// The adhkar of the hour, and beside them the Hijri days and what he did.
+  Widget _adhkar(BuildContext context) {
+    final h = DateTime.now().hour, c = Cloud.instance;
+    final now = h >= 4 && h < 12 ? 'أذكار الصباح' : (h >= 15 && h < 21 ? 'أذكار المساء' : (h >= 21 || h < 4 ? 'أذكار النوم' : 'حصن المسلم كاملًا'));
+    void go(Widget w) => pushPage<void>(context, w);
+    return SoftCard(
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      padding: const EdgeInsets.fromLTRB(13, 14, 13, 13),
+      onTap: () => go(const AdhkarScreen()),
+      child: Column(children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3),
+          child: CardHead(icon: CupertinoIcons.leaf_arrow_circlepath, color: const Color(0xFF34C759), title: 'الأذكار', line: now),
+        ),
+        const SizedBox(height: 12),
+        Row(children: [
+          TintTile(CupertinoIcons.calendar, 'الهجري', const Color(0xFFAF52DE), () => go(const HijriScreen())),
+          TintTile(CupertinoIcons.chart_bar_fill, 'الإحصائيات', const Color(0xFFFF9500), () => go(const StatsScreen())),
+          if (c.zakatOn || c.isAdmin) TintTile(CupertinoIcons.plus_slash_minus, 'الزكاة', const Color(0xFF007AFF), () => go(const ZakatScreen())),
+        ]),
+      ]),
+    );
+  }
+
+  /// He goes on hearing from where he stopped, without opening the page.
+  Future<void> _hear(QuranData q) async {
+    final a = AudioCenter.instance;
+    if (a.current?.isQuran == true) return a.toggle();
+    await listenFrom(context, q, q.pageStart[(_page < 1 ? 1 : _page) - 1]);
+  }
+
+  /// The card of the surah and page he stopped at, and his khatma.
   Widget _goOn(BuildContext context, QuranData? q) {
     final page = _page < 1 ? 1 : _page;
     final name = q == null ? '' : q.names[q.at(q.pageStart[page - 1]).$1 - 1];
@@ -131,147 +171,83 @@ class _QuranTabState extends State<QuranTab> {
     final from = k ? _khatmaStart : 1;
     final part = ((page - from) / (605 - from)).clamp(0.0, 1.0);
     final perDay = ((604 - from + 1) / _khatmaDays).ceil();
-    final light = accentOf(context);
-    return Sheet(
+    return SoftCard(
       onTap: () => _open(),
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+      radius: 26,
+      tint: toneQuran,
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.fromLTRB(18, 13, 14, 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(_page < 1 ? 'ابدأ القراءة' : 'أكمل القراءة',
-                  style: TextStyle(fontFamily: kUiFont, color: light, fontSize: 14, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 4),
+                  style: TextStyle(fontFamily: kUiFont, color: accentOf(context), fontSize: 13, height: 1.35, fontWeight: FontWeight.w700)),
               Text('سورة $name',
-                  style: TextStyle(fontFamily: 'Amiri', color: inkOf(context), fontSize: 29, fontWeight: FontWeight.w700, height: 1.5)),
-              Text(q == null ? '' : 'الصفحة $page · الجزء ${q.juzOfPage(page)}',
-                  style: TextStyle(fontFamily: kUiFont, color: mutedOf(context), fontSize: 13.5)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontFamily: kUiFont, color: inkOf(context), fontSize: 20, fontWeight: FontWeight.w800, height: 1.5)),
+              Text(q == null ? '' : 'الصفحة $page · الجزء ${q.juzOfPage(page)}${k ? ' · وِردك $perDay' : ''}',
+                  style: TextStyle(fontFamily: kUiFont, color: mutedOf(context), fontSize: 12.8, height: 1.4)),
             ]),
           ),
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(17), gradient: toneGrad(context)),
-            child: Icon(CupertinoIcons.book_fill, color: isDark(context) ? Colors.black : Colors.white, size: 27),
+          ListenableBuilder(
+            listenable: AudioCenter.instance,
+            builder: (context, _) {
+              final a = AudioCenter.instance, on = a.current?.isQuran == true && a.playing;
+              return GlassButton(on ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill,
+                  size: 46, color: accentOf(context), tip: on ? 'إيقاف' : 'استمع من هنا', onTap: q == null ? null : () => _hear(q));
+            },
           ),
         ]),
-        const SizedBox(height: 14),
-        ProgressLine(part),
-        const SizedBox(height: 8),
-        Text(k ? 'الختمة: ${(part * 100).round()}% · وِردك $perDay صفحة في اليوم' : '${(part * 100).round()}% من المصحف',
-            style: TextStyle(fontFamily: kUiFont, color: mutedOf(context), fontSize: 12.5)),
+        const SizedBox(height: 11),
+        Row(children: [
+          Expanded(child: ProgressLine(part)),
+          const SizedBox(width: 10),
+          Text('${(part * 100).round()}%', style: TextStyle(fontFamily: kUiFont, color: mutedOf(context), fontSize: 12, fontWeight: FontWeight.w700)),
+        ]),
       ]),
     );
   }
 }
 
-class _Quick extends StatelessWidget {
-  final IconData icon;
-  final String name;
-  final VoidCallback onTap;
-  final Color color;
-  const _Quick(this.icon, this.name, this.color, this.onTap);
+/// «آية اليوم»: one verse a day; a press opens its page.
+class _DailyVerse extends StatelessWidget {
+  const _DailyVerse();
+
   @override
-  Widget build(BuildContext context) => Expanded(
-        child: Pulse(
-          low: .9,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(18),
-            onTap: onTap,
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              IconSquare(icon, color: color, size: 46),
-              const SizedBox(height: 7),
-              Text(name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontFamily: kUiFont, fontSize: 12.5, fontWeight: FontWeight.w600, color: inkOf(context))),
+  Widget build(BuildContext context) => FutureBuilder<QuranData>(
+        future: QuranData.load(),
+        builder: (context, snap) {
+          final q = snap.data;
+          if (q == null) return const SizedBox.shrink();
+          final day = DateTime.now().difference(DateTime(2024)).inDays;
+          var i = (day * 2459) % q.verses.length;
+          // A verse of a fitting length for a small card.
+          for (var n = 0; n < 60; n++) {
+            final len = q.words(i).length;
+            if (len >= 40 && len <= 220) break;
+            i = (i + 1) % q.verses.length;
+          }
+          final (s, v) = q.at(i);
+          return Sheet(
+            margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+            onTap: () => pushPage<void>(context, QuranScreen(openAt: i)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Icon(CupertinoIcons.book, color: accentOf(context), size: 17),
+                const SizedBox(width: 7),
+                Text('آية اليوم', style: TextStyle(fontFamily: kUiFont, color: accentOf(context), fontSize: 13.5, fontWeight: FontWeight.w700)),
+                const Spacer(),
+                Text('${q.names[s - 1]} · $v', style: TextStyle(fontFamily: kUiFont, color: mutedOf(context), fontSize: 12.5)),
+              ]),
+              const SizedBox(height: 8),
+              Text(q.words(i),
+                  textDirection: TextDirection.rtl,
+                  style: TextStyle(fontFamily: 'UthmanicHafs', fontSize: 22, height: 1.95, color: inkOf(context))),
             ]),
-          ),
-        ),
-      );
-}
-
-/// The next prayer, over the sky of the hour.
-class _PrayerNext extends StatefulWidget {
-  final VoidCallback onTap;
-  const _PrayerNext({required this.onTap});
-  @override
-  State<_PrayerNext> createState() => _PrayerNextState();
-}
-
-class _PrayerNextState extends State<_PrayerNext> {
-  @override
-  void initState() {
-    super.initState();
-    Prayer.instance.load();
-  }
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Prayer.instance,
-        builder: (context, _) => StreamBuilder<int>(
-          stream: Stream.periodic(const Duration(seconds: 20), (i) => i),
-          builder: (context, _) {
-            final now = DateTime.now();
-            final next = Prayer.instance.next(now: now);
-            final h = Hijri.from(now);
-            return _HourCard(
-              color: const Color(0xFF5856D6),
-              icon: Sf.mosque,
-              head: next == null ? 'أوقات الصلاة' : 'صلاة ${Prayer.names[next.$1]}',
-              big: next == null ? 'حدّد مدينتك' : prayerClock(next.$2),
-              foot: next == null ? '${h.day} ${Hijri.months[(h.month - 1).clamp(0, 11)]}' : 'بعد ${prayerLeft(next.$2.difference(now))}',
-              onTap: widget.onTap,
-            );
-          },
-        ),
-      );
-}
-
-/// The adhkar that suit the hour.
-class _AdhkarNow extends StatelessWidget {
-  final VoidCallback onTap;
-  const _AdhkarNow({required this.onTap});
-  @override
-  Widget build(BuildContext context) {
-    final h = DateTime.now().hour;
-    final morning = h >= 4 && h < 12, evening = h >= 15 && h < 21;
-    return _HourCard(
-      color: morning ? const Color(0xFFFF9500) : const Color(0xFF007AFF),
-      icon: morning ? CupertinoIcons.sun_max_fill : CupertinoIcons.moon_fill,
-      head: 'الأذكار',
-      big: morning ? 'أذكار الصباح' : (evening ? 'أذكار المساء' : (h >= 21 || h < 4 ? 'أذكار النوم' : 'حصن المسلم')),
-      foot: 'وعدّاد التسبيح',
-      onTap: onTap,
-    );
-  }
-}
-
-class _HourCard extends StatelessWidget {
-  final Color color;
-  final IconData icon;
-  final String head, big, foot;
-  final VoidCallback onTap;
-  const _HourCard({required this.color, required this.icon, required this.head, required this.big, required this.foot, required this.onTap});
-  @override
-  Widget build(BuildContext context) => Sheet(
-        margin: EdgeInsets.zero,
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-        onTap: onTap,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Expanded(
-                child: Text(head,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontFamily: kUiFont, color: mutedOf(context), fontSize: 13.5, fontWeight: FontWeight.w600))),
-            IconSquare(icon, color: color, size: 30),
-          ]),
-          const SizedBox(height: 10),
-          FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(big, style: TextStyle(fontFamily: kUiFont, color: inkOf(context), fontSize: 21, fontWeight: FontWeight.w800, height: 1.4))),
-          Text(foot, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: kUiFont, color: mutedOf(context), fontSize: 12.5)),
-        ]),
+          );
+        },
       );
 }

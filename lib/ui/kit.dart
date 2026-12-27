@@ -806,28 +806,124 @@ class SoftButton extends StatelessWidget {
 /// The big title at the top of a main page, with its round buttons beside it in one white capsule.
 class PageHead extends StatelessWidget {
   final String title;
-  final List<Widget> actions;
-  const PageHead({super.key, required this.title, this.actions = const []});
+  const PageHead({super.key, required this.title});
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: 60,
+        child: Padding(
+          // the search and the settings float over the other end of this line, on every page
+          padding: const EdgeInsetsDirectional.only(start: 20, end: HeadPane.room + 24),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: FittedBox(
+                fit: BoxFit.scaleDown, child: Text(title, maxLines: 1, style: const TextStyle(fontFamily: kUiFont, fontSize: 32, fontWeight: FontWeight.w800, height: 1.3))),
+          ),
+        ),
+      );
+}
+
+/// The search and the settings in one pane of glass: they stay at the top of every main page.
+class HeadPane extends StatelessWidget {
+  final VoidCallback onSearch, onSettings;
+  const HeadPane({super.key, required this.onSearch, required this.onSettings});
+  static const double room = 94;
   @override
   Widget build(BuildContext context) {
-    final dark = isDark(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 22, 6),
-      child: Row(children: [
-        Expanded(child: Text(title, style: const TextStyle(fontFamily: kUiFont, fontSize: 32, fontWeight: FontWeight.w700, height: 1.3))),
-        if (actions.isNotEmpty)
-          Container(
-            decoration: BoxDecoration(
-              color: Pal.card(context),
-              borderRadius: BorderRadius.circular(26),
-              boxShadow: dark ? null : const [BoxShadow(color: Color(0x14000000), blurRadius: 12, offset: Offset(0, 3))],
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Row(mainAxisSize: MainAxisSize.min, children: actions),
+    Widget one(IconData i, String tip, VoidCallback f) => Tooltip(
+          message: tip,
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              f();
+            },
+            child: SizedBox(width: 43, height: 44, child: Icon(i, size: 22.5, color: inkOf(context))),
           ),
-      ]),
+        );
+    return Pulse(
+      low: .95,
+      child: Glass(
+        radius: 22,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            one(CupertinoIcons.search, 'بحث', onSearch),
+            one(CupertinoIcons.gear_alt, 'الإعدادات', onSettings),
+          ]),
+        ),
+      ),
     );
   }
+}
+
+/// A search bar that opens the search of its page.
+class SearchDoor extends StatelessWidget {
+  final String hint;
+  final VoidCallback onTap;
+  final EdgeInsets margin;
+  const SearchDoor({super.key, required this.hint, required this.onTap, this.margin = const EdgeInsets.fromLTRB(16, 4, 16, 0)});
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: margin,
+        child: Pulse(
+          low: .98,
+          child: Material(
+            color: Pal.card(context),
+            borderRadius: BorderRadius.circular(25),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(25),
+              onTap: () {
+                HapticFeedback.selectionClick();
+                onTap();
+              },
+              child: SizedBox(
+                height: 50,
+                child: Row(children: [
+                  const SizedBox(width: 18),
+                  Icon(CupertinoIcons.search, size: 21, color: accentOf(context)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                      child: Text(hint,
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: kUiFont, color: mutedOf(context), fontSize: 15.5))),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+/// A coloured sign with its name under it, one of a row of four.
+class QuickSign extends StatelessWidget {
+  final IconData icon;
+  final String name;
+  final Color color;
+  final VoidCallback onTap;
+  const QuickSign(this.icon, this.name, this.color, this.onTap, {super.key});
+  @override
+  Widget build(BuildContext context) => Expanded(
+        child: Pulse(
+          low: .9,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              onTap();
+            },
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              IconSquare(icon, color: color, size: 46),
+              const SizedBox(height: 7),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(name,
+                        maxLines: 1, style: TextStyle(fontFamily: kUiFont, fontSize: 12.8, fontWeight: FontWeight.w600, color: inkOf(context)))),
+              ),
+            ]),
+          ),
+        ),
+      );
 }
 
 /// A gentle card that explains something once; it stays until he closes it.
@@ -925,7 +1021,7 @@ class NameCircle extends StatelessWidget {
     final t = name.trim();
     // the first letter of the name itself, not of a title before it («الشيخ», «العلامة»)
     final bare = t.replaceFirst(RegExp(r'^(الشيخ|العلامة|العلّامة|فضيلة|الإمام)\s+'), '').trim();
-    final letter = bare.isEmpty ? '؟' : bare.characters.first;
+    final letter = bare.isEmpty ? '؟' : bare.characters.first.replaceFirst(RegExp('[أإآٱ]'), 'ا');
     var h = 0;
     for (final r in t.runes) {
       h = (h * 31 + r) & 0x7fffffff;

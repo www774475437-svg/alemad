@@ -20,7 +20,10 @@ const toneAdhkar = Color(0xFFB8862F),
     toneAsk = Color(0xFF3E7A66),
     toneMutun = Color(0xFF8A5E24),
     toneLive = Color(0xFFC0453C),
-    toneStats = Color(0xFF6B4FA0);
+    toneStats = Color(0xFF6B4FA0),
+    // what is heard, and what is a book, wherever they stand among other things
+    toneLesson = Color(0xFF3A7CA5),
+    toneBook = Color(0xFFC08A2E);
 
 TextStyle _t(double size, FontWeight w, Color c, [double h = 1.45]) => TextStyle(fontFamily: kUiFont, fontSize: size, fontWeight: w, color: c, height: h);
 
@@ -94,14 +97,15 @@ class Door extends StatelessWidget {
   final Color tone;
   final Widget art;
   final VoidCallback onTap;
-  const Door({super.key, required this.title, required this.line, required this.note, required this.tone, required this.art, required this.onTap});
+  final double height;
+  const Door({super.key, required this.title, required this.line, required this.note, required this.tone, required this.art, required this.onTap, this.height = 196});
   @override
   Widget build(BuildContext context) {
     final dark = isDark(context), face = Pal.card(context);
     return Pulse(
       low: .97,
       child: Container(
-        height: 196,
+        height: height,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(28),
           gradient: LinearGradient(
