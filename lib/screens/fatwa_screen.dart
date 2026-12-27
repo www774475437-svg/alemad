@@ -315,7 +315,7 @@ class _FatwaScreenState extends State<FatwaScreen> {
           context: context,
           builder: (ctx) => AlertDialog(
             title: const Text('إخفاء هذا المنشور؟'),
-            content: const Text('يختفي من التطبيق والموقع عند الجميع، ولا يُحذف. تعيده من «المزيد ← المنشورات المخفية».'),
+            content: const Text('يختفي من التطبيق والموقع عند الجميع، ولا يُحذف. تعيده من «الإعدادات ← المنشورات المخفية».'),
             actions: [
               TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
               FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('إخفاء')),

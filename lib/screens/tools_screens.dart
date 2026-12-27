@@ -304,7 +304,7 @@ class _LessonsScreenState extends State<LessonsScreen> {
                         color: kGold.withValues(alpha: .1),
                         child: SwitchListTile(
                           title: const Text('أظهر الجدول للناس'),
-                          subtitle: Text(sample ? 'هذه أمثلة فقط؛ عدّلها بدروسك ثم أظهر الجدول' : 'يراه الناس في الرئيسية والمزيد'),
+                          subtitle: Text(sample ? 'هذه أمثلة فقط؛ عدّلها بدروسك ثم أظهر الجدول' : 'يراه الناس في صفحة الدروس'),
                           value: cloud.timetableOn,
                           onChanged: (v) async {
                             if (v && sample) {

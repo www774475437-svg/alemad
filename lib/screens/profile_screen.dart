@@ -110,7 +110,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 const Card(
                   child: Padding(
                     padding: EdgeInsets.all(14),
-                    child: Text('سجّل الدخول من «المزيد» ليكون لك رقم وملف يراه أصحابك، وتُحفظ نقاطك في حسابك.',
+                    child: Text('سجّل الدخول من «الإعدادات» ليكون لك رقم وملف يراه أصحابك، وتُحفظ نقاطك في حسابك.',
                         style: TextStyle(height: 1.7)),
                   ),
                 )
