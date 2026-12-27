@@ -696,7 +696,7 @@ class _QuestionScreenState extends State<QuestionScreen> {
             onSelected: (v) async {
               if (v == 'report') await _report(context);
               if (v == 'share') {
-                await Share.share('سؤال من قسم الأسئلة في تطبيق «سلمان العماد»:\n\n${q.text}\n\n'
+                await Share.share('سؤال من قسم الأسئلة في تطبيق الشيخ سلمان العماد:\n\n${q.text}\n\n'
                     '${q.type == QuizType.trueFalse ? 'صح أم خطأ؟' : [for (var i = 0; i < q.choices.length; i++) '${'أبجدهوزحطي'[i % 10]}) ${q.choices[i]}'].join('\n')}'
                     '\n\nأجب في التطبيق: https://alemad-auw.pages.dev');
               }
@@ -833,7 +833,7 @@ class _QuestionScreenState extends State<QuestionScreen> {
                   Row(children: [
                     Image.asset(logoAssets[appLogo.value], width: 22, height: 22),
                     const SizedBox(width: 6),
-                    const Text('الأسئلة — تطبيق سلمان العماد', style: TextStyle(color: Colors.grey, fontSize: 11.5)),
+                    const Text('الأسئلة — تطبيق الشيخ سلمان العماد', style: TextStyle(color: Colors.grey, fontSize: 11.5)),
                   ]),
                 ]),
               ),
@@ -855,7 +855,7 @@ class _QuestionScreenState extends State<QuestionScreen> {
                   icon: const Icon(Sf.share_outlined),
                   label: const Text('شارك النتيجة'),
                   onPressed: () => shareBoundary(context, _cardKey,
-                      '${q.text}\n\n${ok ? 'أجبت صحيحاً ✅' : 'أخطأت ❌'} في قسم الأسئلة من تطبيق «سلمان العماد»\nhttps://alemad-auw.pages.dev'),
+                      '${q.text}\n\n${ok ? 'أجبت صحيحاً ✅' : 'أخطأت ❌'} في قسم الأسئلة من تطبيق الشيخ سلمان العماد\nhttps://alemad-auw.pages.dev'),
                 ),
               ),
               if (widget.queue.isNotEmpty) ...[
@@ -1303,7 +1303,7 @@ class _QuizProfileScreenState extends State<QuizProfileScreen> {
                       ),
                   ]),
                   const SizedBox(height: 8),
-                  const Text('الأسئلة — تطبيق سلمان العماد', style: TextStyle(color: Colors.white54, fontSize: 11)),
+                  const Text('الأسئلة — تطبيق الشيخ سلمان العماد', style: TextStyle(color: Colors.white54, fontSize: 11)),
                 ]),
               ),
             ),
@@ -1312,7 +1312,7 @@ class _QuizProfileScreenState extends State<QuizProfileScreen> {
               icon: const Icon(Sf.share_outlined),
               label: const Text('شارك نتيجتي صورةً'),
               onPressed: () => shareBoundary(context, _key,
-                  'نتيجتي في قسم الأسئلة من تطبيق «سلمان العماد»: ${quiz.right} جواباً صحيحاً\nhttps://alemad-auw.pages.dev'),
+                  'نتيجتي في قسم الأسئلة من تطبيق الشيخ سلمان العماد: ${quiz.right} جواباً صحيحاً\nhttps://alemad-auw.pages.dev'),
             ),
             const SizedBox(height: 16),
             const Text('الشارات', style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold, fontSize: 17)),
@@ -1487,7 +1487,7 @@ class QuizCertificateScreen extends StatelessWidget {
               const SizedBox(height: 12),
               Text('${now.year}/${now.month}/${now.day}', style: const TextStyle(color: Colors.grey)),
               const SizedBox(height: 4),
-              const Text('قسم الأسئلة — تطبيق سلمان العماد', style: TextStyle(color: Colors.grey, fontSize: 12)),
+              const Text('قسم الأسئلة — تطبيق الشيخ سلمان العماد', style: TextStyle(color: Colors.grey, fontSize: 12)),
             ]),
           ),
         ),
@@ -1495,7 +1495,7 @@ class QuizCertificateScreen extends StatelessWidget {
         FilledButton.icon(
           icon: const Icon(Sf.share_outlined),
           label: const Text('شارك الشهادة'),
-          onPressed: () => shareBoundary(context, key, 'أتممت أسئلة باب «${cat.name}» في تطبيق «سلمان العماد»'),
+          onPressed: () => shareBoundary(context, key, 'أتممت أسئلة باب «${cat.name}» في تطبيق الشيخ سلمان العماد'),
         ),
       ]),
     );

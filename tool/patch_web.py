@@ -70,7 +70,7 @@ if 'id="loading"' not in h:
     #loading p { color: #fff; font: 16px sans-serif; margin-top: 22px; }
     @keyframes pulse { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.06); opacity: .8; } }
   </style>
-  <div id="loading"><img src="icons/Icon-192.png" alt=""><p>جارٍ فتح «سلمان العماد»…</p>
+  <div id="loading"><img src="icons/Icon-192.png" alt=""><p>جارٍ فتح تطبيق الشيخ سلمان العماد…</p>
     <button id="retry" style="display:none;margin-top:18px;padding:12px 26px;border:0;border-radius:24px;background:#C9A54C;color:#000;font:bold 16px sans-serif">إعادة التحميل</button>
     <p id="why" style="font-size:12px;opacity:.75;max-width:86%;text-align:center;direction:ltr"></p></div>
   <script>

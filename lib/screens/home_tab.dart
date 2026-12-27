@@ -291,7 +291,7 @@ class _HomeTabState extends State<HomeTab> {
             const SliverToBoxAdapter(
               child: _Banner(
                 icon: Sf.android,
-                title: 'حمّل تطبيق «سلمان العماد»',
+                title: 'حمّل تطبيق الشيخ سلمان العماد',
                 color: Color(0xFFB3261E),
                 subtitle: 'من جوجل بلاي — يعمل دون إنترنت',
                 url: AppConfig.apkUrl,

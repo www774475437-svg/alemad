@@ -619,7 +619,7 @@ class PlayerSheet extends StatelessWidget {
                   onPressed: () {
                     final sec = a.player.position.inSeconds;
                     final link = it.ref.isEmpty ? '' : '\n${AppConfig.siteUrl}#/p/${it.ref}/$sec';
-                    Share.share('🎧 ${it.title}\nمن الدقيقة ${fmt(Duration(seconds: sec))}$link\n\n📱 تطبيق «سلمان العماد»');
+                    Share.share('🎧 ${it.title}\nمن الدقيقة ${fmt(Duration(seconds: sec))}$link\n\n📱 تطبيق الشيخ سلمان العماد');
                   },
                 ),
                 if (!kIsWeb) _DownloadButton(item: it),

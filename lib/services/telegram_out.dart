@@ -36,7 +36,7 @@ class TelegramOut {
     }
     // No link: only the app's name at the end.
     b.writeln();
-    b.write('📱 تطبيق «سلمان العماد»');
+    b.write('📱 تطبيق الشيخ سلمان العماد');
     final s = b.toString().trim();
     return s.length > 4000 ? '${s.substring(0, 3990)}…' : s;
   }

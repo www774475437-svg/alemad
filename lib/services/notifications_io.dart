@@ -109,7 +109,7 @@ class DailyNotifications {
       await _plugin.zonedSchedule(
         _id,
         'جواب اليوم',
-        'افتح تطبيق «سلمان العماد» واقرأ جواب اليوم',
+        'افتح تطبيق الشيخ سلمان العماد واقرأ جواب اليوم',
         when,
         const NotificationDetails(
           android: AndroidNotificationDetails(
@@ -143,7 +143,7 @@ class AdhkarNotifications {
       await DailyNotifications._plugin.zonedSchedule(
         id,
         title,
-        'افتح الأذكار في تطبيق «سلمان العماد»',
+        'افتح الأذكار في تطبيق الشيخ سلمان العماد',
         tz.TZDateTime.from(next, tz.UTC),
         const NotificationDetails(
           android: AndroidNotificationDetails(
@@ -301,7 +301,7 @@ class UpdateWatch {
       await plugin.initialize(const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')));
       await plugin.show(
         9,
-        'تحديث جديد لتطبيق «سلمان العماد» 🎉',
+        'تحديث جديد لتطبيق الشيخ سلمان العماد 🎉',
         'افتح التطبيق واضغط «يوجد تحديث جديد» لتحميل النسخة الجديدة',
         const NotificationDetails(
           android: AndroidNotificationDetails(

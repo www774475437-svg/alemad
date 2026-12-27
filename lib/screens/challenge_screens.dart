@@ -591,7 +591,7 @@ class _ChallengeRoomState extends State<ChallengeRoom> {
                 child: FilledButton.icon(
                   icon: const Icon(Sf.share),
                   label: const Text('ادعُ'),
-                  onPressed: () => Share.share('${c.hostName} يتحدّاك في أسئلة تطبيق «سلمان العماد» ⚡\n'
+                  onPressed: () => Share.share('${c.hostName} يتحدّاك في أسئلة تطبيق الشيخ سلمان العماد ⚡\n'
                       'ادخل الغرفة من هذا الرابط خلال دقيقتين:\n$_link\n(رقم الغرفة: ${c.code})'),
                 ),
               ),

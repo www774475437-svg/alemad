@@ -78,7 +78,7 @@ class QrScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          const Text('صوّر هذا الرمز بكاميرا الجوال ليفتح موقع «سلمان العماد»',
+          const Text('صوّر هذا الرمز بكاميرا الجوال ليفتح موقع الشيخ سلمان العماد',
               textAlign: TextAlign.center, style: TextStyle(fontSize: 16, height: 1.7)),
           const SizedBox(height: 20),
           Center(
@@ -120,7 +120,7 @@ class QrScreen extends StatelessWidget {
   }
 }
 
-String shareAppText() => '📚 تطبيق «سلمان العماد»\n'
+String shareAppText() => '📚 تطبيق الشيخ سلمان العماد\n'
     'أجوبة ومقالات وكتب الشيخ سلمان بن صالح العماد حفظه الله\n\n'
     '🌐 الموقع:\n${AppConfig.siteUrl}\n\n'
     '📱 التطبيق في جوجل بلاي:\n${AppConfig.playStoreUrl}';
@@ -236,7 +236,7 @@ class PrivacyScreen extends StatelessWidget {
         padding: const EdgeInsets.all(20),
         children: const [
           SelectableText(
-            'تطبيق «سلمان العماد» تطبيق علمي دعوي مجاني، لا إعلانات فيه، ولا تُباع بيانات مستخدميه ولا تُشارك مع أحد.\n\n'
+            'تطبيق الشيخ سلمان العماد تطبيق علمي دعوي مجاني، لا إعلانات فيه، ولا تُباع بيانات مستخدميه ولا تُشارك مع أحد.\n\n'
             '• دون تسجيل: تُحفظ المحفوظات والإعدادات وسجل القراءة في جوالك فقط.\n\n'
             '• عند التسجيل: يُحفظ البريد والاسم (وصورة حساب جوجل إن دخلت به) لتعريف حسابك، '
             'وتُحفظ محفوظاتك وقائمة «اقرأ لاحقاً» على حسابك لترجع إليك في أي جوال.\n\n'

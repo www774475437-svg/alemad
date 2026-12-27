@@ -132,7 +132,7 @@ class _BenefitCardState extends State<BenefitCard> {
                 IconButton(
                   tooltip: 'مشاركة',
                   icon: const Icon(Sf.share_outlined, size: 20, color: kGoldChip),
-                  onPressed: () => Share.share('${b['text']}\n[$source]\n\nتطبيق سلمان العماد\nhttps://alemad-auw.pages.dev'),
+                  onPressed: () => Share.share('${b['text']}\n[$source]\n\nتطبيق الشيخ سلمان العماد\nhttps://alemad-auw.pages.dev'),
                 ),
               ]),
             ],

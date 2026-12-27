@@ -810,7 +810,7 @@ class AboutAppScreen extends StatelessWidget {
               Padding(
                 padding: EdgeInsets.all(16),
                 child: Text(
-                  'تطبيق «سلمان العماد» يجمع أجوبة ومقالات وكتب ورسائل الشيخ '
+                  'تطبيق الشيخ سلمان العماد يجمع أجوبة ومقالات وكتب ورسائل الشيخ '
                   'سلمان بن صالح العماد حفظه الله، '
                   'مرتّبة على الأبواب مع البحث بالموضوع.\n\n'
                   'الإصدار ${AppConfig.version} (${AppConfig.buildNumber})',

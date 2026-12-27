@@ -167,7 +167,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     subtitle: const Text('أرسل رابطك الخاص، فيُحسب لك كل من فتح التطبيق منه'),
                     trailing: IconButton(
                       icon: const Icon(Sf.share),
-                      onPressed: () => Share.share('تطبيق «سلمان العماد»: أجوبة الشيخ سلمان بن صالح العماد وكتبه، والمصحف والأذكار 🌿\n'
+                      onPressed: () => Share.share('تطبيق الشيخ سلمان العماد: أجوبة الشيخ سلمان بن صالح العماد وكتبه، والمصحف والأذكار 🌿\n'
                           '${AppConfig.siteUrl}#/i/$no'),
                     ),
                   ),

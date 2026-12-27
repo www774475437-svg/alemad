@@ -89,6 +89,8 @@ def answer_link(aid):
 def fmt(text, aid=''):
     """The app's link line becomes a short tappable line (no long address, no big preview)."""
     lines, url = [], None
+    # phones that were not updated still write the name without «الشيخ»
+    text = text.replace('تطبيق «سلمان العماد»', 'تطبيق الشيخ سلمان العماد')
     for ln in text.split('\n'):
         m = LINK.match(ln)
         if m and url is None:
