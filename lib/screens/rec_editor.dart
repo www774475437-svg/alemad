@@ -18,7 +18,8 @@ import '../ui/cards.dart';
 import '../ui/kit.dart';
 import '../ui/sf.dart';
 import 'live_room.dart' show channelAfter, openSwitch, riseSheet, sheetRow;
-import 'live_tab.dart' show clockOf, liveDay, liveHour, liveRound, span;
+import '../services/cloud.dart';
+import 'live_tab.dart' show RecDots, clockOf, liveDay, liveHour, liveRound, span;
 
 TextStyle _t(double size, FontWeight w, Color c, [double h = 1.5]) => TextStyle(fontFamily: kUiFont, fontSize: size, fontWeight: w, color: c, height: h);
 const _aiNote = 'كُتب هذا بالذكاء الاصطناعي وقد يخطئ، والمرجع صوت الشيخ';
@@ -992,9 +993,17 @@ class _RecPlayScreenState extends State<RecPlayScreen> {
         builder: (context, _) {
           final r = widget.rec, soft = mutedOf(context), on = _mine && a.playing;
           final tabs = ['الكلام', if (_ch.length > 1) 'الفقرات', if (_talk.isNotEmpty) 'التعليقات'];
+          final shut = Cloud.instance.isAdmin && !Live.I.recs.any((x) => x.id == r.id && x.chat);
+          // the sheikh sees them whether or not he shows them to the people
           final tab = tabs[_tab.clamp(0, tabs.length - 1)];
           return Scaffold(
-            appBar: AppBar(title: Text(r.series.isEmpty ? 'بث مسجّل' : r.series)),
+            appBar: AppBar(title: Text(r.series.isEmpty ? 'بث مسجّل' : r.series), actions: [
+              // the recording as it is now, after what the sheikh changed of it
+              ListenableBuilder(
+                listenable: Live.I,
+                builder: (context, _) => RecDots(Live.I.recs.firstWhere((x) => x.id == r.id, orElse: () => r), staff: Cloud.instance.ready && Cloud.instance.isAdmin, top: true),
+              ),
+            ]),
             body: SafeArea(
               child: Column(children: [
                 SoftCard(
@@ -1028,7 +1037,7 @@ class _RecPlayScreenState extends State<RecPlayScreen> {
                   ]),
                 ),
                 if (tabs.length > 1)
-                  Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 6), child: LensTabs(items: tabs, selected: _tab.clamp(0, tabs.length - 1), onChanged: (i) => setState(() => _tab = i), height: 40)),
+                  Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 6), child: LensTabs(items: [for (final t in tabs) t == 'التعليقات' && shut ? 'التعليقات لك وحدك' : t], selected: _tab.clamp(0, tabs.length - 1), onChanged: (i) => setState(() => _tab = i), height: 40)),
                 Expanded(
                   child: NotificationListener<ScrollStartNotification>(
                     onNotification: (n) {

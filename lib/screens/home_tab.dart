@@ -3,10 +3,12 @@ import 'site_home.dart';
 import '../widgets/announcement.dart';
 import '../widgets/auto_row.dart';
 import 'compose_screen.dart';
+import 'prayer_screen.dart' show openPrayer;
 import 'latest_screen.dart';
 import 'hijri_screen.dart' show HijriScreen;
 import 'live_tab.dart';
 import '../services/audio_center.dart';
+import '../services/design.dart';
 import '../services/live.dart';
 import '../ui/cards.dart';
 import 'dart:async';
@@ -155,12 +157,97 @@ class _HomeTabState extends State<HomeTab> {
     super.dispose();
   }
 
+  /// One row of the page, by its name in the sheikh's arrangement of it.
+  List<Widget> _row(BuildContext context, Repository repo, String id) => switch (id) {
+        'mutun' => [const SliverToBoxAdapter(child: MutunHead())],
+        'friday' => [const SliverToBoxAdapter(child: FridayKhutbaCard())],
+        'continue' => [const SliverToBoxAdapter(child: ContinueListeningCard(reading: true))],
+        'board' => [const SliverToBoxAdapter(child: HomeSections())],
+        'season' => [const SliverToBoxAdapter(child: _SeasonLine())],
+        'radio' => [
+          SliverToBoxAdapter(
+              child: ListenableBuilder(
+                  listenable: Listenable.merge([Cloud.instance, AudioCenter.instance]),
+                  builder: (context, _) => Live.radioOn ? const RadioCard() : const SizedBox.shrink())),
+        ],
+        'reads' => [const SliverToBoxAdapter(child: NewAudioRow(listKey: 's1', title: 'جديد التلاوات', group: 'التلاوات'))],
+        'khutab' => [const SliverToBoxAdapter(child: NewAudioRow(listKey: 's6', title: 'جديد الخطب', group: 'الخطب والمحاضرات', big: true))],
+        'talks' => [const SliverToBoxAdapter(child: NewAudioRow(listKey: 's7', title: 'جديد المحاضرات', group: 'الخطب والمحاضرات', big: true))],
+        'replies' => [const SliverToBoxAdapter(child: NewAudioRow(listKey: 's16', title: 'جديد الردود', group: 'الردود', big: true))],
+        'fields' => [const SliverToBoxAdapter(child: LessonFieldsRow())],
+        'articles' => [
+          SliverToBoxAdapter(
+            child: TextsRow(
+                title: 'المقالات والتنبيهات',
+                items: [...siteTexts(const ['المقالات العامة', 'التنبيهات']), ...channelTexts().take(6)],
+                more: const ArticlesScreen()),
+          ),
+        ],
+        'poems' => [
+          SliverToBoxAdapter(
+            child: TextsRow(
+                title: 'القصائد الشعرية',
+                items: siteTexts(const ['القصائد']),
+                poem: true,
+                more: const TextsScreen(title: 'القصائد', sections: ['القصائد'])),
+          ),
+        ],
+        'fatwas' => [
+          SliverToBoxAdapter(
+            child: TextsRow(
+                title: 'جديد الفتاوى',
+                items: siteTexts(const ['فقه العبادات', 'فقه المعاملات']),
+                more: const TextsScreen(title: 'الفتاوى', sections: ['فقه العبادات', 'فقه المعاملات'])),
+          ),
+        ],
+        'books' => [const SliverToBoxAdapter(child: NewBooksRow())],
+        'videos' => [
+          if (repo.videos.isEmpty)
+            SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const _SectionTitle('المرئيات'),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+                    child: Card(
+                      margin: EdgeInsets.zero,
+                      child: ListTile(
+                        leading: const Icon(Sf.play_circle_fill, color: Colors.red, size: 34),
+                        title: const Text('مقاطع الشيخ المرئية'),
+                        subtitle: const Text('افتح قناة الشيخ في يوتيوب'),
+                        trailing: const Icon(Sf.chevron_left),
+                        onTap: () => Navigator.of(context)
+                            .push(MaterialPageRoute(builder: (_) => const VideosScreen())),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (repo.videos.isNotEmpty) ...[
+            SliverToBoxAdapter(
+              child: _SectionTitle('أحدث المرئيات',
+                  action: 'الكل',
+                  onAction: () => Navigator.of(context)
+                      .push(MaterialPageRoute(builder: (_) => const VideosScreen()))),
+            ),
+            SliverToBoxAdapter(
+              child: _VideoStrip(videos: repo.videos.take(8).toList()),
+            ),
+          ],
+        ],
+        'prayer' => [SliverToBoxAdapter(child: PrayerCard(onTap: () => openPrayer(context)))],
+        'stats' => const [SliverToBoxAdapter(child: StatCards())],
+        _ => const [],
+      };
+
   @override
   Widget build(BuildContext context) {
     final onOpenSearch = widget.onOpenSearch;
     final repo = Repository.instance;
     return ListenableBuilder(
-      listenable: repo,
+      listenable: Listenable.merge([repo, Design.I]),
       builder: (context, _) => Stack(
         children: [
       RefreshIndicator(
@@ -196,80 +283,8 @@ class _HomeTabState extends State<HomeTab> {
               ]),
             ),
           ),
-          // «مفتاح العلوم» stands at the head of the page: its first three levels, and the way to the rest.
-          const SliverToBoxAdapter(child: MutunHead()),
-          const SliverToBoxAdapter(child: FridayKhutbaCard()),
-          const SliverToBoxAdapter(child: ContinueListeningCard()),
-          const SliverToBoxAdapter(child: BioLine()),
-          const SliverToBoxAdapter(child: SiteDoors()),
-          const SliverToBoxAdapter(child: _SeasonLine()),
-          SliverToBoxAdapter(
-              child: ListenableBuilder(
-                  listenable: Listenable.merge([Cloud.instance, AudioCenter.instance]),
-                  builder: (context, _) => Live.radioOn ? const RadioCard() : const SizedBox.shrink())),
-          // Then «جديد …», row after row, as the site's home page has them.
-          const SliverToBoxAdapter(child: NewAudioRow(listKey: 's1', title: 'جديد التلاوات', group: 'التلاوات')),
-          const SliverToBoxAdapter(
-              child: NewAudioRow(listKey: 's6', title: 'جديد الخطب', group: 'الخطب والمحاضرات', big: true)),
-          const SliverToBoxAdapter(
-              child: NewAudioRow(listKey: 's7', title: 'جديد المحاضرات', group: 'الخطب والمحاضرات', big: true)),
-          const SliverToBoxAdapter(
-              child: NewAudioRow(listKey: 's16', title: 'جديد الردود', group: 'الردود', big: true)),
-          const SliverToBoxAdapter(child: LessonFieldsRow()),
-          SliverToBoxAdapter(
-            child: TextsRow(
-                title: 'المقالات والتنبيهات',
-                items: [...siteTexts(const ['المقالات العامة', 'التنبيهات']), ...channelTexts().take(6)],
-                more: const ArticlesScreen()),
-          ),
-          SliverToBoxAdapter(
-            child: TextsRow(
-                title: 'القصائد الشعرية',
-                items: siteTexts(const ['القصائد']),
-                poem: true,
-                more: const TextsScreen(title: 'القصائد', sections: ['القصائد'])),
-          ),
-          SliverToBoxAdapter(
-            child: TextsRow(
-                title: 'جديد الفتاوى',
-                items: siteTexts(const ['فقه العبادات', 'فقه المعاملات']),
-                more: const TextsScreen(title: 'الفتاوى', sections: ['فقه العبادات', 'فقه المعاملات'])),
-          ),
-          const SliverToBoxAdapter(child: NewBooksRow()),
-          if (repo.videos.isEmpty)
-            SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const _SectionTitle('المرئيات'),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
-                    child: Card(
-                      margin: EdgeInsets.zero,
-                      child: ListTile(
-                        leading: const Icon(Sf.play_circle_fill, color: Colors.red, size: 34),
-                        title: const Text('مقاطع الشيخ المرئية'),
-                        subtitle: const Text('افتح قناة الشيخ في يوتيوب'),
-                        trailing: const Icon(Sf.chevron_left),
-                        onTap: () => Navigator.of(context)
-                            .push(MaterialPageRoute(builder: (_) => const VideosScreen())),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          if (repo.videos.isNotEmpty) ...[
-            SliverToBoxAdapter(
-              child: _SectionTitle('أحدث المرئيات',
-                  action: 'الكل',
-                  onAction: () => Navigator.of(context)
-                      .push(MaterialPageRoute(builder: (_) => const VideosScreen()))),
-            ),
-            SliverToBoxAdapter(
-              child: _VideoStrip(videos: repo.videos.take(8).toList()),
-            ),
-          ],
+          // the rows, in the order the sheikh gave them
+          for (final id in Design.I.plan.rowsShown) ..._row(context, repo, id),
           const SliverToBoxAdapter(child: HomeAnnouncement(place: 'bottom')),
 
           if (kIsWeb)

@@ -10,7 +10,9 @@ import '../theme.dart';
 import '../widgets/common.dart';
 
 import '../services/cloud.dart';
+import '../services/design.dart';
 import '../services/net.dart';
+import '../services/live.dart';
 import '../services/store_care.dart';
 import 'account_screens.dart';
 import 'site_screens.dart';
@@ -83,6 +85,7 @@ class _HomeShellState extends State<HomeShell> {
       LiveStrip.home.value = true;
       if (mounted) LiveStrip.enterAtFirst(context);
       if (mounted) StoreCare.onOpen(context);
+      Cloud.instance.watchDesign();
     });
     _showWhatsNewOnce();
   }
@@ -120,7 +123,7 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final cloud = Cloud.instance;
     return ListenableBuilder(
-      listenable: cloud,
+      listenable: Listenable.merge([cloud, Design.I]),
       builder: (context, _) {
         // The admin tab exists only for the developer, admins and editors.
         // Forced update (Android app only; the developer is never locked out).
@@ -132,7 +135,7 @@ class _HomeShellState extends State<HomeShell> {
         }
         final staff = cloud.ready && cloud.isAdmin;
         // «الإدارة» exists only for the developer, the sheikh, admins and editors.
-        final ids = ['home', 'lessons', 'live', 'ask', 'quran', 'library', if (staff) 'admin'];
+        final ids = [...Design.I.plan.barShown, if (staff) 'admin'];
         var index = ids.indexOf(_tab);
         if (index < 0) index = 0;
         _opened.add(ids[index]);
@@ -205,7 +208,12 @@ class _HomeShellState extends State<HomeShell> {
             PositionedDirectional(
               top: MediaQuery.paddingOf(context).top + 8,
               end: 16,
-              child: HeadPane(onSearch: _search, onSettings: _settings),
+              child: HeadPane(
+                onSearch: _search,
+                onSettings: _settings,
+                // over «البث» the sheikh has the settings of the broadcast itself
+                onLive: ids[index] == 'live' && (staff || Live.I.speaker) ? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LiveSettingsScreen())) : null,
+              ),
             ),
             Positioned(
               left: 0,

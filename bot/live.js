@@ -161,9 +161,10 @@ export class LiveRoom extends DurableObject {
     sql.exec('CREATE TABLE IF NOT EXISTS part(rec TEXT, n INTEGER, f0 INTEGER, cnt INTEGER, sizes BLOB, data BLOB, PRIMARY KEY(rec, n))');
     const has = new Set([...sql.exec('PRAGMA table_info(rec)')].map(c => c.name));
     // open: may be heard before it is published · fin: when it ended · trial: nobody sees it · tg: the message about it in the channel · sum: how many came
+    // chat: the comments of the room are shown under the recording (shut until the sheikh opens them)
     // room: how the room is set (JSON) · series · who speaks · marks: moments · gone: when deleted · tele: goes to Telegram · doc: its words · job: writing it out
     for (const [c, t] of [['room', 'TEXT'], ['series', 'TEXT'], ['who', 'TEXT'], ['marks', 'TEXT'], ['gone', 'INTEGER'], ['tele', 'INTEGER'], ['doc', 'TEXT'], ['job', 'TEXT'],
-      ['open', 'INTEGER'], ['fin', 'INTEGER'], ['trial', 'INTEGER'], ['tg', 'TEXT'], ['sum', 'TEXT']]) {
+      ['open', 'INTEGER'], ['fin', 'INTEGER'], ['trial', 'INTEGER'], ['tg', 'TEXT'], ['sum', 'TEXT'], ['chat', 'INTEGER']]) {
       if (!has.has(c)) sql.exec(`ALTER TABLE rec ADD COLUMN ${c} ${t}`);
     }
     // vis: «all», or «host» for the sheikh alone; dest: whom a private answer is for; q: a question put before the sheikh; done: the second it was answered at
@@ -239,6 +240,8 @@ export class LiveRoom extends DurableObject {
 
   /** Seconds of sound kept until now: where a comment or a mark stands in the recording. */
   get sec() { return this.rec ? ((this.rec.frames || 0) + this.wait.length) * 1024 / (RATES[this.conf?.sr] || 44100) : 0; }
+  /** All who came in since it began, each counted once. */
+  get joined() { return this.rec ? Math.max(this.one('SELECT COUNT(*) AS n FROM head WHERE rec=?', this.rec.id).n, this.count) : 0; }
   get count() { let n = 0; for (const p of this.peers.values()) if (!p.boss) n++; return Math.max(n, this.ears.size); }
 
   /** How it stands. [inside]: said to the sheikh's own side, which alone knows of a trial. */
@@ -247,7 +250,7 @@ export class LiveRoom extends DurableObject {
     const r = this.room;
     return {
       ...(inside ? { trial: !!this.rec.trial, open: !!this.rec.open } : {}),
-      on: true, id: this.rec.id, title: this.rec.title, series: this.rec.series || '', who: this.rec.who || '', since: this.rec.at, n: this.count, now: Date.now(),
+      on: true, id: this.rec.id, title: this.rec.title, series: this.rec.series || '', who: this.rec.who || '', since: this.rec.at, n: this.count, came: this.joined, now: Date.now(),
       phase: r.phase, begin: r.begin, mode: r.mode, talk: r.talk, hands: r.hands, muted: r.muted, away: r.phase === 'on' && !this.voice, floor: r.floor && r.floor.name,
       book: r.book, photo: r.photo, sound: !!this.conf && r.phase === 'on', quiet: Date.now() - this.heard > 4000,
     };
@@ -305,7 +308,7 @@ export class LiveRoom extends DurableObject {
         const f = adts(new Uint8Array(HUSH[this.conf.ch] || HUSH[1]), this.conf);
         this.give(join(Array(Math.round((RATES[this.conf.sr] || 44100) / 1024)).fill(f)));
       }
-      if (this.told !== this.count) { this.told = this.count; this.all({ t: 'n', n: this.told }); }
+      if (this.told !== this.count) { this.told = this.count; this.all({ t: 'n', n: this.told, came: this.joined }); }
       const away = this.room.phase === 'on' && !this.voice;
       if (away !== this.wasAway) { this.wasAway = away; this.tell(); }
       if (this.told > (this.peak || 0)) this.peak = this.told;
@@ -705,7 +708,9 @@ export class LiveRoom extends DurableObject {
     const hour = t => at(t, { hour: 'numeric', minute: '2-digit' }), end = r.fin || r.at;
     const where = r.gone ? '' : r.state === 'pub' ? (r.tele >= 2 ? 'تجد التسجيل في القناة وفي تطبيق الشيخ.' : 'تجد التسجيل في تطبيق الشيخ.')
       : r.open ? 'تستطيع أن تستمع إليه الآن في تطبيق الشيخ.' : 'سيُنشر التسجيل في تطبيق الشيخ قريبًا إن شاء الله.';
-    return [`انتهى البث المباشر ${r.who ? `مع ${r.who}` : 'للشيخ سلمان العماد'}`, r.title ? `«${r.title}»` : null, '',
+    // the messages already in the channel keep the words they have
+    const over = r.at < Date.UTC(2026, 11, 27, 20) ? `انتهى البث المباشر ${r.who ? `مع ${r.who}` : 'للشيخ سلمان العماد'}` : `لقد انتهى ${r.who || 'الشيخ سلمان العماد'} من البث المباشر`;
+    return [over, r.title ? `«${r.title}»` : null, '',
       `بدأ الساعة ${hour(r.at)}، وانتهى الساعة ${hour(end)} بتوقيت مكة المكرمة.`, at(r.at, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), '',
       where, 'وتجد البثوث القادمة كلها في التطبيق.'].filter(x => x !== null && (x || x === '')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
   }
@@ -755,7 +760,7 @@ export class LiveRoom extends DurableObject {
     const x = { id: r.id, title: r.title, at: r.at, secs: Math.round(n * 1024 / rate), series: r.series || '', who: r.who || '', text: !!r.doc, open: r.state !== 'pub' && !!r.open };
     return mine ? { ...x, pub: r.state === 'pub', key: r.key, full: r.frames * 1024 / rate, keep: keep && keep.map(([a, b, s]) => [a * 1024 / rate, b * 1024 / rate, ...(s ? [s] : [])]),
       gone: r.gone || undefined, tele: r.tele || 0, job: r.job || '', marks: parse(r.marks, []),
-      open: !!r.open, end: r.fin || undefined, trial: !!r.trial, sum: parse(r.sum, undefined), left: r.sum ? this.left(r.id).length : 0, tg: this.tg(r) } : x;
+      chat: !!r.chat, open: !!r.open, end: r.fin || undefined, trial: !!r.trial, sum: parse(r.sum, undefined), left: r.sum ? this.left(r.id).length : 0, tg: this.tg(r) } : x;
   }
 
   async list(req) {
@@ -807,6 +812,7 @@ export class LiveRoom extends DurableObject {
     if (m.ask) {
       try { return out({ ok: true, moved: await this.toAsk(r) }); } catch (e) { console.log('ask', String(e)); return out({ error: 'ask' }, 502); }
     }
+    if (m.chat !== undefined) set('chat', m.chat ? 1 : 0);
     if (m.tele !== undefined) set('tele', m.tele ? 1 : 0);
     if (m.pub !== undefined) { // hidden again means hidden: it is not left open by the way
       this.sql.exec('UPDATE rec SET state=?, open=?, trial=NULL WHERE id=?', m.pub ? 'pub' : 'draft', m.pub ? r.open : 0, r.id);
@@ -842,6 +848,7 @@ export class LiveRoom extends DurableObject {
       return out({ l, ch, fixed, job: r.job || '' });
     }
     const list = [];
+    if (!mine && !r.chat) return out({ list });
     const rows = [...this.sql.exec(`SELECT * FROM msg WHERE rec=? ${mine ? '' : "AND vis='all'"} ORDER BY id LIMIT 3000`, id)];
     for (const [a, b, s] of cut) {
       if (s === r.id) for (const m of rows) {

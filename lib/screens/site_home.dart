@@ -3,6 +3,7 @@ import 'package:flutter/material.dart' hide Icon;
 
 import '../data/models.dart';
 import '../data/repository.dart';
+import '../services/design.dart';
 import '../services/site_data.dart';
 import '../theme.dart';
 import '../widgets/auto_row.dart';
@@ -12,6 +13,7 @@ import 'content_screens.dart' show VideosScreen;
 import 'books_tab.dart';
 import 'sections.dart' show ChapterGrid;
 import 'site_screens.dart';
+import '../ui/board.dart' show Board;
 import '../ui/cards.dart';
 import '../ui/kit.dart' hide kTones;
 import '../ui/sf.dart';
@@ -60,6 +62,16 @@ class SectionHead extends StatelessWidget {
 }
 
 // ------------------------------------------------------------------ the sections
+
+/// The sections, as this reader likes them: the buttons all together, or the large cards of the second design.
+class HomeSections extends StatelessWidget {
+  const HomeSections({super.key});
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Design.I,
+        builder: (context, _) => Design.I.second ? const Column(children: [BioLine(), SiteDoors()]) : const Board('home'),
+      );
+}
 
 /// «ترجمة الشيخ»: one thin card, the whole width.
 class BioLine extends StatelessWidget {

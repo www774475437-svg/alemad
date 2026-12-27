@@ -6,6 +6,7 @@ import '../services/audio_center.dart';
 import '../services/cloud.dart';
 import '../services/safe_prefs.dart';
 import '../theme.dart';
+import '../ui/board.dart' show Board;
 import '../ui/cards.dart';
 import '../ui/kit.dart';
 import '../ui/sf.dart';
@@ -78,26 +79,23 @@ class _QuranTabState extends State<QuranTab> {
           SliverToBoxAdapter(child: _goOn(context, q)),
           if (q != null)
             SliverToBoxAdapter(
-              child: Sheet(
-                margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                padding: const EdgeInsets.fromLTRB(8, 15, 8, 12),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  QuickSign(CupertinoIcons.person_crop_circle_fill, 'القرّاء', const Color(0xFFAF52DE), () => pushPage<void>(context, const RecitersScreen())),
-                  QuickSign(CupertinoIcons.checkmark_seal_fill, _hifz > 0 ? 'حفظي · $_hifz' : 'حفظي', const Color(0xFF34C759), () async {
+              child: Board('quran', margin: const EdgeInsets.fromLTRB(16, 12, 16, 0), over: {
+                'hifz': (
+                  _hifz > 0 ? 'حفظي · $_hifz' : null,
+                  () async {
                     final v = await pushPage<int>(context, HifzScreen(q: q, current: _page < 1 ? 1 : _page));
-                    if (v != null) {
-                      _open(page: v);
-                    } else {
-                      _read();
-                    }
-                  }),
-                  QuickSign(CupertinoIcons.bookmark_fill, 'العلامات', const Color(0xFFFF9500), () async {
+                    v != null ? _open(page: v) : _read();
+                  }
+                ),
+                'marks': (
+                  null,
+                  () async {
                     final v = await pushPage<int>(context, QuranMarksScreen(q: q));
                     if (v != null) _open(verse: v);
-                  }),
-                  QuickSign(CupertinoIcons.book_fill, 'التفسير', const Color(0xFF007AFF), () => pushPage<void>(context, PageTafsirScreen(q: q, page: _page < 1 ? 1 : _page))),
-                ]),
-              ),
+                  }
+                ),
+                'tafsir': (null, () => pushPage<void>(context, PageTafsirScreen(q: q, page: _page < 1 ? 1 : _page))),
+              }),
             ),
           SliverToBoxAdapter(child: PrayerCard(onTap: () => openPrayer(context))),
           SliverToBoxAdapter(child: _adhkar(context)),

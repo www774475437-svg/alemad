@@ -1140,6 +1140,25 @@ class Cloud extends ChangeNotifier {
   /// «حاسبة الزكاة»: shown to readers after the sheikh approves it.
   /// What the sheikh hid, renamed, brought forward or added among the reciters of the mushaf.
   Map reciters = const {};
+
+  /// How the sheikh arranged the app (lib/services/design.dart).
+  Map design = const {};
+  StreamSubscription? _designSub;
+
+  /// What the sheikh saves of the look reaches the phones that are open at that moment too.
+  void watchDesign() {
+    if (!ready || _designSub != null) return;
+    StreamSubscription? sub;
+    sub = _db.doc('config/design').snapshots().listen((d) {
+      _designSub = sub;
+      design = d.data() ?? const {};
+      notifyListeners();
+    }, onError: (e) => debugPrint('design: $e'));
+  }
+
+  /// The message to his channel when a broadcast begins, and its change when it ends. Both are on until he turns them off; empty words are the app's own.
+  bool tgStart = true, tgEnd = true;
+  String tgWords = '', tgEndWords = '';
   bool zakatOn = false;
   String zakatNote = '';
 
@@ -1402,6 +1421,11 @@ class Cloud extends ChangeNotifier {
       liveSaid = next > DateTime.now().millisecondsSinceEpoch - 3 * 3600000 ? ('${c['livenext']?['title'] ?? ''}', DateTime.fromMillisecondsSinceEpoch(next)) : null;
       radio = c['radio'] is Map ? Map<String, dynamic>.from(c['radio'] as Map) : const {};
       reciters = (c['reciters'] as Map?) ?? const {};
+      if (_designSub == null) design = (c['design'] as Map?) ?? const {};
+      tgStart = c['livetg']?['start'] != false;
+      tgEnd = c['livetg']?['end'] != false;
+      tgWords = '${c['livetg']?['words'] ?? ''}';
+      tgEndWords = '${c['livetg']?['endWords'] ?? ''}';
       zakatOn = c['zakat']?['on'] == true;
       zakatNote = '${c['zakat']?['note'] ?? ''}';
       subs = {

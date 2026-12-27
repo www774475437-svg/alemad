@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart' show CupertinoIcons, CupertinoDatePicker, CupertinoDatePickerMode, CupertinoTheme, CupertinoThemeData, CupertinoTextThemeData;
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -261,7 +262,7 @@ class _LiveTabState extends State<LiveTab> {
                 physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
                 padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top, bottom: barRoom(context)),
                 children: [
-                  const PageHead(title: 'البث المباشر'),
+                  PageHead(title: 'البث المباشر', more: staff || L.speaker),
                   if (c.liveOn) const LiveNowCard() else ...[
                     if (_justOver) const OverCard(margin: EdgeInsets.fromLTRB(16, 6, 16, 12)),
                     if (c.liveNext != null || !_justOver) const _Quiet(),
@@ -353,7 +354,7 @@ class LiveNowCard extends StatelessWidget {
         Row(children: [
           LivePill(text: wait ? 'بعد قليل' : 'مباشر'),
           const Spacer(),
-          Text([if (c.liveSound && c.liveEars > 1) 'يستمع ${c.liveEars}', if (wait) (c.liveBegin != null && c.liveBegin!.isAfter(DateTime.now()) ? 'يبدأ ${liveHour(c.liveBegin!)}' : 'يبدأ الآن') else if (mins >= 0 && mins < 720) mins < 1 ? 'بدأ الآن' : 'منذ ${span(mins * 60)}'].join(' · '),
+          Text([if (c.liveSound && c.liveEars > 1) 'يستمع الآن ${c.liveEars}', if (wait) (c.liveBegin != null && c.liveBegin!.isAfter(DateTime.now()) ? 'يبدأ ${liveHour(c.liveBegin!)}' : 'يبدأ الآن') else if (mins >= 0 && mins < 720) mins < 1 ? 'بدأ الآن' : 'منذ ${span(mins * 60)}'].join(' · '),
               style: _t(12.8, FontWeight.w600, mutedOf(context))),
         ]),
         const SizedBox(height: 12),
@@ -377,10 +378,51 @@ class LiveNowCard extends StatelessWidget {
   }
 }
 
-/// «الإذاعة»: what the sheikh chose, going on by itself, the same minute for everyone.
+/// Bars that rise and fall: something is on the air here. They are livelier while it is heard.
+class AirBars extends StatefulWidget {
+  final Color color;
+  final bool lively;
+  final double height;
+  const AirBars({super.key, required this.color, this.lively = false, this.height = 22});
+  @override
+  State<AirBars> createState() => _AirBarsState();
+}
+
+class _AirBarsState extends State<AirBars> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(seconds: 4))..repeat();
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+        child: SizedBox(
+          width: 26,
+          height: widget.height,
+          child: AnimatedBuilder(
+            animation: _c,
+            builder: (context, _) => Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              for (final (i, beat) in const [3, 5, 4, 6, 3].indexed)
+                Container(
+                  width: 3.4,
+                  height: widget.height * (.28 + (widget.lively ? .72 : .5) * (.5 + .5 * math.sin(_c.value * 2 * math.pi * (widget.lively ? beat : (beat + 1) ~/ 2) + i * 1.7))),
+                  decoration: BoxDecoration(color: widget.color, borderRadius: BorderRadius.circular(2)),
+                ),
+            ]),
+          ),
+        ),
+      );
+}
+
+/// «الإذاعة»: what the sheikh chose, going on by itself, the same minute for everyone. One thin line:
+/// the moving bars, what is said now, and the button. A press on the words shows what comes after it.
 class RadioCard extends StatelessWidget {
   final EdgeInsets margin;
   const RadioCard({super.key, this.margin = const EdgeInsets.fromLTRB(16, 12, 16, 0)});
+  static const tone = Color(0xFFAF52DE);
+
   @override
   Widget build(BuildContext context) {
     final a = AudioCenter.instance, on = a.current?.url == 'radio:';
@@ -389,120 +431,247 @@ class RadioCard extends StatelessWidget {
       builder: (context, _) {
         final at = Live.radioNow();
         if (at == null) return const SizedBox.shrink();
-        final items = Live.radioItems, cur = items[at.$1], next = items[(at.$1 + 1) % items.length];
-        final d = (cur['d'] as num).toDouble();
+        final cur = Live.radioItems[at.$1], d = (cur['d'] as num).toDouble(), ink = isDark(context) ? Color.lerp(tone, Colors.white, .45)! : tone;
         return SoftCard(
           margin: margin,
-          onTap: () => Live.I.listen(Live.radio),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            CardHead(
-              icon: CupertinoIcons.antenna_radiowaves_left_right,
-              color: const Color(0xFFAF52DE),
-              title: Live.radio.title,
-              line: 'إذاعة تعمل على مدار الساعة',
-              end: on && a.loading
-                  ? const SizedBox(width: 40, height: 40, child: Padding(padding: EdgeInsets.all(9), child: CircularProgressIndicator(strokeWidth: 2.4)))
-                  : Orb(on ? CupertinoIcons.stop_fill : CupertinoIcons.play_fill, accentOf(context), size: 46),
+          radius: 20,
+          tint: tone,
+          padding: EdgeInsets.zero,
+          onTap: () => _next(context),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(15, 7, 8, 6),
+              child: Row(children: [
+                AirBars(color: ink, lively: on && a.playing),
+                const SizedBox(width: 13),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Text('${Live.radio.title} · تعمل الآن', maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(12, FontWeight.w700, ink, 1.4)),
+                    Text('${cur['t']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(14.8, FontWeight.w700, inkOf(context), 1.45)),
+                  ]),
+                ),
+                const SizedBox(width: 8),
+                Pulse(
+                  low: .88,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => Live.I.listen(Live.radio),
+                    child: Padding(
+                      padding: const EdgeInsets.all(3),
+                      child: Container(
+                        width: 38,
+                        height: 38,
+                        decoration: const BoxDecoration(shape: BoxShape.circle, color: tone),
+                        child: on && a.loading
+                            ? const Padding(padding: EdgeInsets.all(10), child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white))
+                            : Icon(on ? CupertinoIcons.stop_fill : CupertinoIcons.play_fill, size: 18, color: Colors.white),
+                      ),
+                    ),
+                  ),
+                ),
+              ]),
             ),
-            const SizedBox(height: 12),
-            Text('${cur['t']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: _t(15, FontWeight.w700, inkOf(context))),
-            const SizedBox(height: 8),
-            ProgressLine((at.$2.inSeconds / d).clamp(0.0, 1.0), height: 4),
-            if (items.length > 1) ...[
-              const SizedBox(height: 8),
-              Text('بعده: ${next['t']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(12.8, FontWeight.w500, mutedOf(context))),
-            ],
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: FractionallySizedBox(widthFactor: (at.$2.inSeconds / d).clamp(0.02, 1.0), child: Container(height: 2.5, color: ink.withValues(alpha: .75))),
+            ),
           ]),
         );
       },
     );
   }
+
+  /// What is on, and what comes after it, each with its hour.
+  static void _next(BuildContext context) => riseSheet<void>(context, Live.radio.title, line: 'تعمل على مدار الساعة، ويسمع الناس كلهم الشيء نفسه', (x, _) {
+        final items = Live.radioItems, at = Live.radioNow();
+        if (at == null) return const [];
+        var when = DateTime.now().subtract(at.$2);
+        final rows = <Widget>[];
+        for (var k = 0; k < items.length && k < 24; k++) {
+          final it = items[(at.$1 + k) % items.length], from = when;
+          when = when.add(Duration(seconds: (it['d'] as num).round()));
+          rows.add(Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(children: [
+              SizedBox(width: 62, child: k == 0 ? const Align(alignment: AlignmentDirectional.centerStart, child: AirBars(color: tone, lively: true)) : Text(liveHour(from), style: _t(12.6, FontWeight.w700, mutedOf(x)))),
+              Expanded(child: Text('${it['t']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: _t(14.8, k == 0 ? FontWeight.w800 : FontWeight.w600, inkOf(x)))),
+              const SizedBox(width: 8),
+              Text(span(it['d'] as num), style: _t(12.2, FontWeight.w500, mutedOf(x))),
+            ]),
+          ));
+        }
+        return [
+          RowsCard(margin: EdgeInsets.zero, indent: 16, children: rows),
+          const SizedBox(height: 14),
+          SoftButton(
+              label: AudioCenter.instance.current?.url == 'radio:' ? 'أوقفها' : 'استمع الآن',
+              icon: AudioCenter.instance.current?.url == 'radio:' ? CupertinoIcons.stop_fill : CupertinoIcons.play_fill,
+              onTap: () {
+                Navigator.pop(x);
+                Live.I.listen(Live.radio);
+              }),
+        ];
+      });
 }
 
-/// What the sheikh and his staff have: begin, set a time, the radio, a YouTube broadcast.
+/// What the sheikh finds on the page itself: to begin, and to come back to what he left. All the rest is in
+/// «إعدادات البث» at the top, away from a hasty finger.
 class _Staff extends StatelessWidget {
   const _Staff();
   @override
   Widget build(BuildContext context) {
     final c = Cloud.instance, mic = LiveMic.I;
-    return GroupCard(title: c.isAdmin ? 'للشيخ' : 'أذن لك الشيخ بالبث', children: [
-      if (!kIsWeb)
-        GroupTile(
-          icon: CupertinoIcons.mic_fill,
-          title: mic.busy ? 'ارجع إلى البث' : 'ابدأ بثًّا صوتيًّا الآن',
-          subtitle: mic.busy ? 'أنت على الهواء' : 'درس أو خطبة أو تسميع، ويُحفظ التسجيل',
-          onTap: () => mic.busy ? pushPage<void>(context, const MicScreen()) : beginLive(context),
-        ),
-      if (c.isAdmin) GroupTile(
-        icon: CupertinoIcons.calendar,
-        title: 'أعلن موعد البث القادم',
-        subtitle: c.liveSaid == null ? 'يظهر للناس في هذه الصفحة وفي الرئيسية' : '${liveDay(c.liveSaid!.$2)} · ${liveHour(c.liveSaid!.$2)}',
-        onTap: () => _announce(context),
-      ),
-      if (c.isAdmin) GroupTile(
-        icon: CupertinoIcons.arrow_2_circlepath,
-        color: const Color(0xFF34C759),
-        title: 'موعد ثابت كل أسبوع',
-        subtitle: c.liveWeek.isEmpty ? 'مثل: كل ثلاثاء بعد المغرب' : [for (final w in c.liveWeek) '${weekDay(w)} ${weekHour(w)}'].join('، '),
-        onTap: () => pushPage<void>(context, const WeekScreen()),
-      ),
-      if (c.isAdmin) GroupTile(
-        icon: CupertinoIcons.antenna_radiowaves_left_right,
-        color: const Color(0xFFAF52DE),
-        title: 'الإذاعة',
-        subtitle: c.radio['on'] == true ? 'تعمل الآن: ${Live.radioItems.length} مادة' : 'اختر مواد تُبثّ واحدة بعد أخرى كالراديو',
-        onTap: () => pushPage<void>(context, const RadioScreen()),
-      ),
-      if (c.isAdmin) GroupTile(icon: CupertinoIcons.play_rectangle_fill, title: 'بث مرئي من يوتيوب', subtitle: 'ضع رابط البث فيظهر داخل التطبيق', onTap: () => pushPage<void>(context, const LiveControlScreen())),
-      if (c.liveOn && c.liveSound && !mic.busy && !kIsWeb)
-        GroupTile(
-          icon: CupertinoIcons.arrow_uturn_right,
-          color: kRed,
-          title: 'ارجع إلى البث القائم',
-          subtitle: 'لتكمله أو تنهيه من هذا الهاتف',
-          onTap: () async {
-            final st = await Live.I.peek();
-            if (!context.mounted) return;
-            if (st == null || st['on'] != true) return toast(context, st == null ? 'تعذّر الاتصال' : 'انتهى ذلك البث');
-            unawaited(pushPage<void>(context, const MicScreen()));
-            await LiveMic.I.start('', back: '${st['id']}');
-          },
-        ),
-      if (c.liveOn && !c.liveSound)
-        GroupTile(
-          icon: CupertinoIcons.stop_circle_fill,
-          color: kRed,
-          title: 'أنهِ البث المرئي',
-          subtitle: 'يختفي عن الناس',
-          onTap: () async {
-            final e = await c.setConfig('live', {'on': false, 'sound': false, 'title': c.liveTitle, 'room': c.liveRoom, 'url': ''}, 'إنهاء البث');
-            if (context.mounted) toast(context, e ?? 'انتهى', bad: e != null);
-          },
-        ),
-      if (c.isAdmin)
-        GroupTile(
-          icon: CupertinoIcons.person_badge_plus_fill,
-          title: 'من يُؤذن له بالبث',
-          subtitle: 'شيخ أو قارئ يبث باسمه، ويُحفظ تسجيله عندك',
-          onTap: () => pushPage<void>(context, const SpeakersScreen()),
-        ),
-      if (c.canManageStaff)
-        GroupTile(
-          icon: CupertinoIcons.person_2_fill,
-          title: 'المشرفون والمحرّرون',
-          subtitle: 'تضيفهم وتحذفهم أنت بالبريد',
-          onTap: () => pushPage<void>(context, const StaffScreen()),
-        ),
-      if (Live.I.bin.isNotEmpty)
-        GroupTile(
-          icon: CupertinoIcons.trash_fill,
-          color: mutedOf(context),
-          title: 'المحذوفات',
-          subtitle: '${Live.I.bin.length} · ترجعها خلال 30 يومًا',
-          onTap: () => pushPage<void>(context, const BinScreen()),
-        ),
-    ]);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (!kIsWeb)
+          SoftButton(
+            label: mic.busy ? 'ارجع إلى البث، أنت على الهواء' : 'ابدأ البث',
+            icon: CupertinoIcons.mic_fill,
+            color: kRed,
+            onTap: () => mic.busy ? pushPage<void>(context, const MicScreen()) : beginLive(context),
+          ),
+        if (c.liveOn && c.liveSound && !mic.busy && !kIsWeb) ...[
+          const SizedBox(height: 10),
+          SoftButton(
+            soft: true,
+            label: 'ارجع إلى البث القائم',
+            icon: CupertinoIcons.arrow_uturn_right,
+            onTap: () async {
+              final st = await Live.I.peek();
+              if (!context.mounted) return;
+              if (st == null || st['on'] != true) return toast(context, st == null ? 'تعذّر الاتصال' : 'انتهى ذلك البث');
+              unawaited(pushPage<void>(context, const MicScreen()));
+              await LiveMic.I.start('', back: '${st['id']}');
+            },
+          ),
+        ],
+        if (c.liveOn && !c.liveSound) ...[
+          const SizedBox(height: 10),
+          SoftButton(
+            soft: true,
+            label: 'أنهِ البث المرئي',
+            icon: CupertinoIcons.stop_circle_fill,
+            onTap: () async {
+              final e = await c.setConfig('live', {'on': false, 'sound': false, 'title': c.liveTitle, 'room': c.liveRoom, 'url': ''}, 'إنهاء البث');
+              if (context.mounted) toast(context, e ?? 'انتهى', bad: e != null);
+            },
+          ),
+        ],
+      ]),
+    );
   }
+}
+
+/// «إعدادات البث»: everything of the broadcast that is not needed at the moment of beginning it.
+class LiveSettingsScreen extends StatefulWidget {
+  const LiveSettingsScreen({super.key});
+  @override
+  State<LiveSettingsScreen> createState() => _LiveSettingsScreenState();
+}
+
+class _LiveSettingsScreenState extends State<LiveSettingsScreen> {
+  SharedPreferences? _p;
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((p) {
+      if (mounted) setState(() => _p = p);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('إعدادات البث')),
+        body: ListenableBuilder(
+          listenable: Listenable.merge([Cloud.instance, Live.I, LiveMic.I]),
+          builder: (context, _) {
+            final c = Cloud.instance, mic = LiveMic.I, p = _p;
+            void go(Widget w) => pushPage<void>(context, w);
+            Widget onOff(IconData i, String t, String line, String key) {
+              final v = p?.safeBool(key) ?? true;
+              void set(bool x) => setState(() => p?.setBool(key, x));
+              return GroupTile(icon: i, title: t, subtitle: line, trailing: Switch(value: v, onChanged: set), onTap: () => set(!v));
+            }
+
+            final talk = p?.safeString('liveTalk') ?? 'all';
+            return ListView(padding: EdgeInsets.only(top: 4, bottom: MediaQuery.paddingOf(context).bottom + 32), children: [
+              GroupCard(title: 'ابدأ', children: [
+                if (!kIsWeb)
+                  GroupTile(
+                    icon: CupertinoIcons.mic_fill,
+                    title: mic.busy ? 'ارجع إلى البث' : 'بث عادي',
+                    subtitle: mic.busy ? 'أنت على الهواء' : 'يسمعه الناس، ويُحفظ تسجيله',
+                    onTap: () => mic.busy ? go(const MicScreen()) : beginLive(context),
+                  ),
+                if (!kIsWeb && !mic.busy)
+                  GroupTile(
+                    icon: CupertinoIcons.eye_slash_fill,
+                    title: 'بث تجريبي',
+                    subtitle: 'لا يراه أحد ولا يصل به تنبيه ولا رسالة، وتسمع تسجيله وحدك',
+                    onTap: () => beginLive(context, trial: true),
+                  ),
+                if (c.isAdmin)
+                  GroupTile(icon: CupertinoIcons.play_rectangle_fill, title: 'بث مرئي من يوتيوب', subtitle: 'ضع رابط البث فيظهر داخل التطبيق', onTap: () => go(const LiveControlScreen())),
+              ]),
+              if (c.isAdmin && c.isFullAdmin) GroupCard(title: 'رسالة تيليجرام', children: channelTiles(context)),
+              GroupCard(title: 'في كل بث', children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('التعليقات', style: _t(16.5, FontWeight.w500, inkOf(context))),
+                    const SizedBox(height: 9),
+                    LensTabs(
+                        items: const ['للجميع', 'لي وحدي', 'مغلقة'],
+                        height: 40,
+                        selected: const ['all', 'host', 'off'].indexOf(talk).clamp(0, 2),
+                        onChanged: (i) => setState(() => p?.setString('liveTalk', const ['all', 'host', 'off'][i]))),
+                  ]),
+                ),
+                onOff(CupertinoIcons.hand_raised_fill, 'رفع اليد', 'يطلب المستمع الكلام فتأذن له أو تتركه', 'liveHands'),
+                onOff(CupertinoIcons.lock_fill, 'استمر والشاشة مقفلة', 'يبقى صوتك واصلًا إذا أقفلت الهاتف أو خرجت من التطبيق', 'liveStay'),
+                onOff(CupertinoIcons.headphones, 'يُسمع بعد انتهائه', 'من فاته البث سمعه فور انتهائه. أطفئه لتراجعه وتنشره أنت', 'liveOpen'),
+              ]),
+              if (c.isAdmin) ...[
+                GroupCard(title: 'المواعيد', children: [
+                  GroupTile(
+                    icon: CupertinoIcons.calendar,
+                    title: 'أعلن موعد البث القادم',
+                    subtitle: c.liveSaid == null ? 'يظهر للناس في صفحة البث وفي الرئيسية' : '${liveDay(c.liveSaid!.$2)} · ${liveHour(c.liveSaid!.$2)}',
+                    onTap: () => _announce(context),
+                  ),
+                  GroupTile(
+                    icon: CupertinoIcons.arrow_2_circlepath,
+                    title: 'موعد ثابت كل أسبوع',
+                    subtitle: c.liveWeek.isEmpty ? 'مثل: كل ثلاثاء بعد المغرب' : [for (final w in c.liveWeek) '${weekDay(w)} ${weekHour(w)}'].join('، '),
+                    onTap: () => go(const WeekScreen()),
+                  ),
+                  GroupTile(
+                    icon: CupertinoIcons.antenna_radiowaves_left_right,
+                    title: 'الإذاعة',
+                    subtitle: c.radio['on'] == true ? 'تعمل الآن: ${Live.radioItems.length} مادة' : 'اختر مواد تُبثّ واحدة بعد أخرى كالراديو',
+                    onTap: () => go(const RadioScreen()),
+                  ),
+                ]),
+                GroupCard(title: 'من معك', children: [
+                  GroupTile(
+                    icon: CupertinoIcons.person_badge_plus_fill,
+                    title: 'من يُؤذن له بالبث',
+                    subtitle: 'شيخ أو قارئ يبث باسمه، ويُحفظ تسجيله عندك',
+                    onTap: () => go(const SpeakersScreen()),
+                  ),
+                  if (c.canManageStaff)
+                    GroupTile(icon: CupertinoIcons.person_2_fill, title: 'المشرفون والمحرّرون', subtitle: 'تضيفهم وتحذفهم أنت بالبريد', onTap: () => go(const StaffScreen())),
+                  if (Live.I.bin.isNotEmpty)
+                    GroupTile(
+                        icon: CupertinoIcons.trash_fill, color: mutedOf(context), title: 'التسجيلات المحذوفة', subtitle: '${Live.I.bin.length} · ترجعها خلال 30 يومًا', onTap: () => go(const BinScreen())),
+                ]),
+              ],
+            ]);
+          },
+        ),
+      );
 
   Future<void> _announce(BuildContext context) async {
     final c = Cloud.instance, ctl = TextEditingController(text: c.liveSaid?.$1 ?? '');
@@ -574,20 +743,55 @@ class _RecRow extends StatelessWidget {
             ]),
           ),
           if (r.pub && !kIsWeb) DownloadDot(r.item),
-          if (staff)
-            IconButton(
-                style: IconButton.styleFrom(backgroundColor: Colors.transparent),
-                icon: Icon(CupertinoIcons.scissors, size: 20, color: accentOf(context)),
-                onPressed: () => pushPage<void>(context, RecScreen(r)))
-          else
-            IconButton(
-                style: IconButton.styleFrom(backgroundColor: Colors.transparent),
-                icon: Icon(CupertinoIcons.share, size: 19, color: mutedOf(context)),
-                onPressed: () => Share.share('${r.title}\nالشيخ سلمان بن صالح العماد\n${AppConfig.recLink(r.id)}')),
+          RecDots(r, staff: staff),
         ]),
       ),
     );
   }
+}
+
+/// The three dots of a recording: what anyone may do with it, and what the sheikh alone may.
+class RecDots extends StatelessWidget {
+  final LiveRec r;
+  final bool staff, top;
+
+  /// Told what it became, for the page that shows it.
+  final VoidCallback? changed;
+  const RecDots(this.r, {super.key, required this.staff, this.top = false, this.changed});
+
+  @override
+  Widget build(BuildContext context) => Builder(
+        builder: (b) => IconButton(
+          tooltip: 'المزيد',
+          style: IconButton.styleFrom(backgroundColor: Colors.transparent),
+          icon: Icon(CupertinoIcons.ellipsis, size: 21, color: top ? inkOf(context) : mutedOf(context)),
+          onPressed: () async {
+            final a = AudioCenter.instance, have = !kIsWeb && await a.isDownloaded(r.item);
+            if (!b.mounted) return;
+            final v = await showGlassMenuFrom<String>(b, [
+              if (staff) MenuItem('chat', r.chat ? 'أخفِ التعليقات' : 'أظهر التعليقات', r.chat ? CupertinoIcons.eye_slash_fill : CupertinoIcons.chat_bubble_2_fill),
+              if (staff) const MenuItem('edit', 'حرّر التسجيل', CupertinoIcons.scissors),
+              if (r.pub && !kIsWeb) MenuItem('down', have ? 'احذف التنزيل' : 'نزّله', have ? CupertinoIcons.trash : CupertinoIcons.cloud_download),
+              const MenuItem('share', 'مشاركة', CupertinoIcons.share),
+            ]);
+            if (v == null || !context.mounted) return;
+            switch (v) {
+              case 'chat':
+                final e = await Live.I.edit(r.id, {'chat': !r.chat});
+                if (!context.mounted) return;
+                toast(context, e ?? (r.chat ? 'أُخفيت التعليقات عن الناس' : 'تظهر التعليقات الآن مع هذا التسجيل'), bad: e != null);
+                changed?.call();
+              case 'edit':
+                await pushPage<void>(context, RecScreen(r));
+              case 'down':
+                final e = have ? await a.removeDownload(r.item).then((_) => null) : await a.download(r.item);
+                if (context.mounted) toast(context, e ?? (have ? 'حُذف من هاتفك' : 'نُزّل، وتسمعه الآن بلا إنترنت'), bad: e != null);
+              case 'share':
+                await Share.share('${r.title}\nالشيخ سلمان بن صالح العماد\n${AppConfig.recLink(r.id)}');
+            }
+          },
+        ),
+      );
 }
 
 /// «ذكّرني» under the time that was announced.
@@ -936,7 +1140,16 @@ class _RadioScreenState extends State<RadioScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('الإذاعة'), actions: [TopAction(CupertinoIcons.plus, tip: 'أضف مواد', onTap: _add)]),
+        appBar: AppBar(title: const Text('الإذاعة'), actions: [
+          if (_items.length > 2)
+            TopAction(CupertinoIcons.shuffle,
+                tip: 'اخلط الترتيب',
+                onTap: () => setState(() {
+                      _items.shuffle();
+                      _changed = true;
+                    })),
+          TopAction(CupertinoIcons.plus, tip: 'أضف مواد', onTap: _add),
+        ]),
         body: ReorderableListView.builder(
           padding: const EdgeInsets.fromLTRB(16, 6, 16, 40),
           buildDefaultDragHandles: false,

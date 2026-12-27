@@ -97,7 +97,7 @@ String _talkName(String t) => switch (t) { 'host' => 'لي وحدي', 'off' => '
 Future<LivePlan?> planLive(BuildContext context, {String title = ''}) async {
   final prefs = await SharedPreferences.getInstance();
   if (!context.mounted) return null;
-  final p = LivePlan(title: title, stay: prefs.safeBool('liveStay') ?? false, open: prefs.safeBool('liveOpen') ?? false), name = TextEditingController(text: title);
+  final p = LivePlan(title: title, stay: prefs.safeBool('liveStay') ?? true, open: prefs.safeBool('liveOpen') ?? true, talk: prefs.safeString('liveTalk') ?? 'all', hands: prefs.safeBool('liveHands') ?? true), name = TextEditingController(text: title);
   return riseSheet<LivePlan>(context, 'بث جديد', (x, set) {
     Widget head(String s, [String? line]) => Padding(
           padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
@@ -115,10 +115,24 @@ Future<LivePlan?> planLive(BuildContext context, {String title = ''}) async {
           label: _modeName,
           onChanged: (v) => set(() {
                 p.mode = v;
-                p.talk = v == 'khutba' ? 'off' : 'all';
-                p.hands = v != 'khutba';
+                p.talk = v == 'khutba' ? 'off' : prefs.safeString('liveTalk') ?? 'all';
+                p.hands = v != 'khutba' && (prefs.safeBool('liveHands') ?? true);
                 if (v == 'khutba') p.stay = true;
               })),
+      head('متى يبدأ', p.minutes == 0 ? null : 'يظهر للناس عدّ تنازلي ويصلهم تنبيه، ولا يبدأ البث حتى تضغط أنت'),
+      Pills<int>(values: const [0, 5, 10, 30], selected: p.minutes, label: (m) => m == 0 ? 'الآن' : 'بعد $m ${m == 30 ? 'دقيقة' : 'دقائق'}', onChanged: (v) => set(() => p.minutes = v)),
+      const SizedBox(height: 12),
+      // the rest is set once in «إعدادات البث»; here it is changed for this broadcast alone
+      Theme(
+        data: Theme.of(x).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+          childrenPadding: EdgeInsets.zero,
+          expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+          title: Text('خيارات هذا البث', style: _t(14.5, FontWeight.w700, inkOf(x))),
+          subtitle: Text([switch (p.talk) { 'host' => 'التعليقات لك وحدك', 'off' => 'التعليقات مغلقة', _ => 'التعليقات مفتوحة' }, if (p.hands) 'رفع اليد', if (p.open) 'يُسمع بعد انتهائه', if (p.series.isNotEmpty) p.series].join(' · '),
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(12.6, FontWeight.w500, mutedOf(x), 1.6)),
+          children: [
       head('التعليقات', switch (p.talk) { 'host' => 'يكتب الناس، ولا يرى ما كتبوه إلا أنت ومشرفوك', 'off' => 'لا يكتب أحد أثناء البث', _ => 'يكتب الناس ويرى بعضهم تعليق بعض' }),
       Pills<String>(values: const ['all', 'host', 'off'], selected: p.talk, label: _talkName, onChanged: (v) => set(() => p.talk = v)),
       const SizedBox(height: 10),
@@ -148,8 +162,9 @@ Future<LivePlan?> planLive(BuildContext context, {String title = ''}) async {
               if (n != null && n.trim().isNotEmpty) set(() => p.series = n.trim());
             }),
       ]),
-      head('متى يبدأ', p.minutes == 0 ? null : 'يظهر للناس عدّ تنازلي ويصلهم تنبيه، ولا يبدأ البث حتى تضغط أنت'),
-      Pills<int>(values: const [0, 5, 10, 30], selected: p.minutes, label: (m) => m == 0 ? 'الآن' : 'بعد $m ${m == 30 ? 'دقيقة' : 'دقائق'}', onChanged: (v) => set(() => p.minutes = v)),
+          ],
+        ),
+      ),
       const SizedBox(height: 20),
       SoftButton(
           label: p.minutes == 0 ? 'ابدأ البث' : 'ابدأ العدّ',
@@ -157,23 +172,8 @@ Future<LivePlan?> planLive(BuildContext context, {String title = ''}) async {
           color: _live,
           onTap: () {
             p.title = name.text.trim();
-            prefs.setBool('liveStay', p.stay);
-            prefs.setBool('liveOpen', p.open);
             Navigator.pop(x, p);
           }),
-      const SizedBox(height: 10),
-      SoftButton(
-          soft: true,
-          label: 'بث تجريبي لا يراه أحد',
-          icon: CupertinoIcons.eye_slash_fill,
-          onTap: () {
-            p.title = name.text.trim().isEmpty ? 'بث تجريبي' : name.text.trim();
-            p.trial = true;
-            Navigator.pop(x, p);
-          }),
-      Padding(
-          padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-          child: Text('لتجرّب الصوت والأزرار قبل درسك. لا يصل به تنبيه ولا يظهر في التطبيق، وتسمع تسجيله بعده وحدك.', textAlign: TextAlign.center, style: _t(12.6, FontWeight.w500, mutedOf(x), 1.7))),
     ];
   });
 }
@@ -198,9 +198,10 @@ Widget openSwitch(BuildContext x, bool on, ValueChanged<bool> change) => Column(
     ]);
 
 /// From the first press to being on the air.
-Future<void> beginLive(BuildContext context) async {
+/// A [trial] asks for nothing: it begins at once, and nobody sees it.
+Future<void> beginLive(BuildContext context, {bool trial = false}) async {
   final c = Cloud.instance, next = c.liveSaid, week = c.weekNext;
-  final p = await planLive(context, title: next?.$1 ?? (week != null && week.$2.difference(DateTime.now()).inMinutes < 90 ? week.$1 : ''));
+  final p = trial ? LivePlan(title: 'بث تجريبي', trial: true) : await planLive(context, title: next?.$1 ?? (week != null && week.$2.difference(DateTime.now()).inMinutes < 90 ? week.$1 : ''));
   if (p == null || !context.mounted) return;
   LiveMic.I.stay = p.stay;
   final nav = Navigator.of(context);
@@ -223,6 +224,7 @@ Future<void> beginLive(BuildContext context) async {
     return;
   }
   if (e == null && !p.trial && Cloud.instance.isAdmin) {
+    if (p.minutes == 0) unawaited(autoCall());
     if (next != null) await Cloud.instance.setConfig('livenext', {'at': 0, 'title': ''}, 'بدأ البث المعلن');
   }
 }
@@ -237,7 +239,74 @@ void shareLive() {
 }
 
 DateTime? _calledAt;
+
+/// The broadcast whose message was sent, by hand or by itself.
 String? _calledFor;
+bool get _called => _calledAt != null && LiveMic.I.id != null && _calledFor == LiveMic.I.id;
+
+/// The words of the message when a broadcast begins: his own if he wrote any.
+String startWords(String title) {
+  final c = Cloud.instance, own = c.tgWords.trim();
+  return own.isEmpty ? 'بدأ الشيخ سلمان العماد البث المباشر${_titled(title)}.' : '$own${title.trim().isEmpty ? '' : '\n«${title.trim()}»'}';
+}
+
+/// The broadcast began: his channel is told by itself, unless he turned that off or sent a message already.
+Future<void> autoCall() async {
+  final c = Cloud.instance, m = LiveMic.I, id = m.id;
+  if (id == null || m.trial || !c.isAdmin || !c.tgStart || _calledFor == id) return;
+  _calledFor = id;
+  for (var i = 0; i < 4; i++) {
+    if (i > 0) await Future<void>.delayed(Duration(seconds: 5 * i));
+    if (m.id != id) return; // it was ended meanwhile
+    if (!await Live.I.channelWords(id, follow: c.tgEnd, end: c.tgEndWords.trim())) continue;
+    if (await TelegramOut.queueLive(startWords(m.title), rec: id) == null) {
+      _calledAt = DateTime.now();
+      return;
+    }
+  }
+  if (_calledFor == id) _calledFor = null; // the line was bad: the button is there for him
+}
+
+/// «رسالة تيليجرام»: both messages, each with its switch and its words.
+List<Widget> channelTiles(BuildContext context) {
+  final c = Cloud.instance;
+  Future<void> put({bool? start, bool? end, String? words, String? endWords}) async {
+    final e = await c.setConfig('livetg', {'start': start ?? c.tgStart, 'end': end ?? c.tgEnd, 'words': words ?? c.tgWords, 'endWords': endWords ?? c.tgEndWords}, 'رسالة البث في القناة');
+    if (e != null && context.mounted) toast(context, e, bad: true);
+  }
+
+  Future<void> write(bool begin) async {
+    final own = begin ? c.tgWords : c.tgEndWords;
+    final n = await askText(context, begin ? 'رسالة بدء البث' : 'رسالة انتهاء البث',
+        initial: own.isNotEmpty ? own : (begin ? 'بدأ الشيخ سلمان العماد البث المباشر.' : 'لقد انتهى الشيخ سلمان العماد من البث المباشر.'), lines: 4);
+    if (n == null) return;
+    final t = n.trim();
+    begin ? await put(words: t == 'بدأ الشيخ سلمان العماد البث المباشر.' ? '' : t) : await put(endWords: t == 'لقد انتهى الشيخ سلمان العماد من البث المباشر.' ? '' : t);
+  }
+
+  return [
+    GroupTile(
+        icon: CupertinoIcons.paperplane_fill,
+        title: 'حين يبدأ البث',
+        subtitle: 'تصل إلى قناتك رسالة أن البث بدأ، ومعها رابطه',
+        trailing: Switch(value: c.tgStart, onChanged: (v) => put(start: v)),
+        onTap: () => put(start: !c.tgStart)),
+    if (c.tgStart)
+      GroupTile(icon: CupertinoIcons.pencil_outline, title: 'كلام رسالة البدء', subtitle: c.tgWords.isEmpty ? startWords('عنوان الدرس') : c.tgWords, onTap: () => write(true)),
+    GroupTile(
+        icon: CupertinoIcons.arrow_2_circlepath,
+        title: 'حين ينتهي البث',
+        subtitle: 'تتعدّل الرسالة نفسها وحدها، فتقول إن البث انتهى',
+        trailing: Switch(value: c.tgEnd, onChanged: (v) => put(end: v)),
+        onTap: () => put(end: !c.tgEnd)),
+    if (c.tgEnd)
+      GroupTile(
+          icon: CupertinoIcons.pencil_outline,
+          title: 'كلام رسالة الانتهاء',
+          subtitle: c.tgEndWords.isEmpty ? 'لقد انتهى الشيخ سلمان العماد من البث المباشر، ثم وقت بدايته ونهايته وأين التسجيل' : c.tgEndWords,
+          onTap: () => write(false)),
+  ];
+}
 
 /// The call to the broadcast: the sheikh picks a wording, changes it as he likes, ticks the links, and sends it himself.
 Future<bool> callToLive(BuildContext context, {required String title, required bool waiting}) async {
@@ -245,12 +314,12 @@ Future<bool> callToLive(BuildContext context, {required String title, required b
   final t = _titled(title);
   final words = [
     if (waiting) 'يبدأ بعد قليل بث مباشر ل$sheikh$t.\nادخلوا من التطبيق.'.replaceFirst('لالشيخ', 'للشيخ'),
-    if (!waiting) 'بدأ $sheikh البث المباشر$t.',
+    if (!waiting) startWords(title),
     'ادخلوا البث المباشر الآن على التطبيق.\nلدى $sheikh بث مباشر$t.',
     'ننصحكم بالدخول إلى البث المباشر للشيخ سلمان العماد$t.',
   ];
   final id = LiveMic.I.id ?? '${RoomLink.I.st['id'] ?? ''}';
-  var pick = 0, live = true, app = false, follow = true, busy = false;
+  var pick = 0, live = true, app = false, follow = Cloud.instance.tgEnd, busy = false;
   final text = TextEditingController(text: words[0]);
   final ok = await riseSheet<bool>(context, 'أرسل إلى قناة تيليجرام', line: 'لا يُرسل شيء حتى تضغط «أرسل»', (x, set) => [
         RowsCard(margin: EdgeInsets.zero, indent: 16, children: [
@@ -298,9 +367,9 @@ Future<bool> callToLive(BuildContext context, {required String title, required b
                 ? null
                 : () async {
                     if (text.text.trim().isEmpty) return;
-                    if (_calledAt != null && _calledFor == Cloud.instance.liveRoom && !await confirm(x, 'أرسلتها من قبل', 'أُرسلت رسالة عن هذا البث في ${liveHour(_calledAt!)}. أترسل أخرى؟', yes: 'أرسل أخرى')) return;
+                    if (_called && !await confirm(x, 'أرسلتها من قبل', 'أُرسلت رسالة عن هذا البث في ${liveHour(_calledAt!)}. أترسل أخرى؟', yes: 'أرسل أخرى')) return;
                     set(() => busy = true);
-                    final set_ = id.isEmpty || await Live.I.channelWords(id, follow: follow);
+                    final set_ = id.isEmpty || await Live.I.channelWords(id, follow: follow, end: Cloud.instance.tgEndWords.trim());
                     final e = !set_ && !follow ? 'تعذّر الإرسال، تأكد من الاتصال' : await TelegramOut.queueLive(text.text.trim(), live: live, app: app, rec: id);
                     if (!x.mounted) return;
                     if (e != null) {
@@ -308,7 +377,7 @@ Future<bool> callToLive(BuildContext context, {required String title, required b
                       return toast(x, e, bad: true);
                     }
                     _calledAt = DateTime.now();
-                    _calledFor = Cloud.instance.liveRoom;
+                    _calledFor = id;
                     Navigator.pop(x, true);
                   }),
         TextButton(
@@ -614,8 +683,9 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
                 const LivePill(),
                 const SizedBox(width: 9),
                 Expanded(
-                    child: Text([if (r.n > 0) 'يستمع ${r.n}', if (r.st['since'] != null) clockOf(DateTime.now().difference(r.since).inSeconds.clamp(0, 86400))].join(' · '),
-                        style: _t(12.8, FontWeight.w600, mutedOf(context)))),
+                    child: Text(r.st['since'] == null ? '' : clockOf(DateTime.now().difference(r.since).inSeconds.clamp(0, 86400)),
+                        style: _t(12.8, FontWeight.w600, mutedOf(context)).copyWith(fontFeatures: const [FontFeature.tabularFigures()]))),
+                const LiveCount(),
               ]),
               const SizedBox(height: 6),
               Text(c.liveTitle.isEmpty ? 'مجلس الشيخ' : c.liveTitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: _t(17, FontWeight.w800, inkOf(context), 1.4)),
@@ -1120,6 +1190,7 @@ class _MicScreenState extends State<MicScreen> with WidgetsBindingObserver {
     ('الميكروفون', 'الزر الكبير في الوسط يكتم صوتك ويفتحه. ما دمت كاتمًا لا يسمع الناس شيئًا، ولا يدخل ذلك في التسجيل.', CupertinoIcons.mic_fill),
     ('علّم هنا', 'اضغطه عند فائدة مهمة، فتجد موضعها بعد البث لتقصّها مقطعًا وتنشره.', CupertinoIcons.flag_fill),
     ('اعرض', 'صوّر صفحة من كتابك، أو اختر كتابًا من المكتبة ورقم الصفحة، فيراها المستمعون معك.', CupertinoIcons.book_fill),
+    ('القناة', 'رسالة بدء البث تصل إلى قناتك وحدها، ومن هنا ترسل غيرها. وإعدادات البث كلها في الزر الذي في الأعلى.', CupertinoIcons.paperplane_fill),
     ('التعليقات والأسئلة', 'اضغط على أي تعليق لترد عليه ردًّا خاصًا، مكتوبًا أو صوتيًا، أو لتجعله سؤالًا، أو لتعطي صاحبه الكلمة.', CupertinoIcons.chat_bubble_2_fill),
     ('البث لا ينتهي وحده', 'إذا انقطع اتصالك أو خرجت من التطبيق بقي البث قائمًا حتى ترجع إليه. لا ينتهي إلا بزر «إنهاء».', CupertinoIcons.stop_circle_fill),
   ];
@@ -1186,7 +1257,7 @@ class _MicScreenState extends State<MicScreen> with WidgetsBindingObserver {
             appBar: AppBar(
               title: Text(m.title.isEmpty ? (m.trial ? 'بث تجريبي' : 'البث المباشر') : m.title),
               actions: [
-                TopAction(CupertinoIcons.person_2_fill, tip: 'الحضور', onTap: () => setState(() => _tab = 2)),
+                TopAction(CupertinoIcons.slider_horizontal_3, tip: 'إعدادات البث', onTap: () => _settings(context)),
               ],
             ),
             body: SafeArea(
@@ -1202,19 +1273,6 @@ class _MicScreenState extends State<MicScreen> with WidgetsBindingObserver {
                       const SizedBox(width: 10),
                       Expanded(child: Text('تجربة لا يراها أحد. تكلّم وجرّب الأزرار، ثم اضغط «إنهاء» لتسمع نفسك.', style: _t(13.4, FontWeight.w700, inkOf(context), 1.6))),
                     ]),
-                  ),
-                if (!m.trial && Cloud.instance.isAdmin && m.state != MicState.starting && MediaQuery.viewInsetsOf(context).bottom == 0)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                    child: SoftButton(
-                      soft: true,
-                      height: 44,
-                      icon: _calledFor == Cloud.instance.liveRoom && _calledAt != null ? CupertinoIcons.checkmark_alt : CupertinoIcons.paperplane_fill,
-                      label: _calledFor == Cloud.instance.liveRoom && _calledAt != null ? 'أُرسل إلى القناة ${liveHour(_calledAt!)}' : 'أرسل رابط البث إلى القناة',
-                      onTap: () async {
-                        if (await callToLive(context, title: m.title, waiting: m.state == MicState.wait) && mounted) setState(() {});
-                      },
-                    ),
                   ),
                 if (_hint >= 0 && _hint < _hints.length && m.state != MicState.starting) _teach(context),
                 const ShownPage(),
@@ -1295,7 +1353,7 @@ class _MicScreenState extends State<MicScreen> with WidgetsBindingObserver {
         Text(clockOf(left > 0 ? left : 0), textAlign: TextAlign.center, textDirection: TextDirection.ltr, style: _t(44, FontWeight.w800, inkOf(context), 1.25).copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
         Text(r.n == 0 ? 'لم يدخل أحد بعد' : 'ينتظر ${r.n}', textAlign: TextAlign.center, style: _t(13.4, FontWeight.w600, mutedOf(context))),
         const SizedBox(height: 10),
-        SoftButton(label: 'ابدأ الآن', icon: CupertinoIcons.mic_fill, color: _live, height: 50, onTap: LiveMic.I.begin),
+        SoftButton(label: 'ابدأ الآن', icon: CupertinoIcons.mic_fill, color: _live, height: 50, onTap: () => LiveMic.I.begin().then((_) => autoCall())),
         TextButton(
             onPressed: () => r.say({'t': 'set', 'begin': (left > 0 ? r.begin : DateTime.now()).add(const Duration(minutes: 5)).millisecondsSinceEpoch}),
             child: Text('زد 5 دقائق', style: _t(13.8, FontWeight.w700, accentOf(context)))),
@@ -1333,6 +1391,8 @@ class _MicScreenState extends State<MicScreen> with WidgetsBindingObserver {
             Text(word, style: _t(13.6, FontWeight.w700, color, 1.5)),
           ]),
         ),
+        const LiveCount(),
+        if (r.handCount > 0 || st == MicState.other) const SizedBox(width: 10),
         if (st == MicState.other) SizedBox(width: 112, child: SoftButton(height: 42, label: 'خذ الكلمة', onTap: () => r.say({'t': 'floor'})))
         else if (r.handCount > 0)
           Pulse(
@@ -1403,7 +1463,14 @@ class _MicScreenState extends State<MicScreen> with WidgetsBindingObserver {
             ),
           ),
         ),
-        b(CupertinoIcons.slider_horizontal_3, 'الإعدادات', () => _settings(context)),
+        if (m.trial || !Cloud.instance.isAdmin)
+          b(CupertinoIcons.person_2_fill, 'الحضور', () => setState(() => _tab = 2))
+        else
+          b(_called ? CupertinoIcons.checkmark_seal_fill : CupertinoIcons.paperplane_fill, _called ? 'في القناة' : 'القناة', m.state == MicState.starting
+              ? null
+              : () async {
+                  if (await callToLive(context, title: m.title, waiting: m.state == MicState.wait) && mounted) setState(() {});
+                }, c: _called ? const Color(0xFF34C759) : null),
         b(CupertinoIcons.stop_circle_fill, wait ? 'إلغاء' : 'إنهاء', _ending ? null : _end, c: _live),
       ]),
     );
@@ -1506,6 +1573,26 @@ class _MicScreenState extends State<MicScreen> with WidgetsBindingObserver {
               child: Text('اشرح لي الأزرار', style: _t(13.8, FontWeight.w700, accentOf(x)))),
         ];
       });
+}
+
+/// An eye, how many are in now, and how many came in all.
+class LiveCount extends StatelessWidget {
+  const LiveCount({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final r = RoomLink.I;
+    if (r.came < 1) return const SizedBox.shrink();
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(color: inkOf(context).withValues(alpha: .07), borderRadius: BorderRadius.circular(14)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(CupertinoIcons.eye_fill, size: 15, color: inkOf(context)),
+        const SizedBox(width: 5),
+        Text('${r.n}', style: _t(13, FontWeight.w800, inkOf(context), 1.35)),
+        if (r.came > r.n) Text(' · انضم ${r.came}', style: _t(12, FontWeight.w600, mutedOf(context), 1.35)),
+      ]),
+    );
+  }
 }
 
 /// The questions put before the sheikh: those he has not answered first. Pressing «أجبت» keeps the minute.

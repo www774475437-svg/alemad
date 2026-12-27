@@ -90,6 +90,9 @@ class RoomLink extends ChangeNotifier {
   bool get muted => st['muted'] == true;
   bool get away => st['away'] == true;
   int get n => (st['n'] as num? ?? 0).toInt();
+
+  /// All who came in since it began.
+  int get came => (st['came'] as num? ?? 0).toInt() > n ? (st['came'] as num).toInt() : n;
   DateTime get since => DateTime.fromMillisecondsSinceEpoch((st['since'] as num? ?? 0).toInt() + _skew);
   DateTime get begin => DateTime.fromMillisecondsSinceEpoch((st['begin'] as num? ?? 0).toInt() + _skew);
   int _skew = 0; // this phone's clock less the server's
@@ -217,7 +220,7 @@ class RoomLink extends ChangeNotifier {
         _set(j);
         if (was == 'wait' && phase == 'on' && !boss) onStart?.call();
       case 'n':
-        st = {...st, 'n': j['n']};
+        st = {...st, 'n': j['n'], if (j['came'] != null) 'came': j['came']};
         Cloud.instance.liveIs(st);
       case 'm':
         final m = RoomMsg(j['m'] as Map), i = msgs.indexWhere((x) => x.id == m.id);

@@ -806,13 +806,16 @@ class SoftButton extends StatelessWidget {
 /// The big title at the top of a main page, with its round buttons beside it in one white capsule.
 class PageHead extends StatelessWidget {
   final String title;
-  const PageHead({super.key, required this.title});
+
+  /// Room for a third mark in the pane.
+  final bool more;
+  const PageHead({super.key, required this.title, this.more = false});
   @override
   Widget build(BuildContext context) => SizedBox(
         height: 60,
         child: Padding(
           // the search and the settings float over the other end of this line, on every page
-          padding: const EdgeInsetsDirectional.only(start: 20, end: HeadPane.room + 24),
+          padding: EdgeInsetsDirectional.only(start: 20, end: HeadPane.room + 24 + (more ? 43 : 0)),
           child: Align(
             alignment: AlignmentDirectional.centerStart,
             child: FittedBox(
@@ -825,7 +828,8 @@ class PageHead extends StatelessWidget {
 /// The search and the settings in one pane of glass: they stay at the top of every main page.
 class HeadPane extends StatelessWidget {
   final VoidCallback onSearch, onSettings;
-  const HeadPane({super.key, required this.onSearch, required this.onSettings});
+  final VoidCallback? onLive;
+  const HeadPane({super.key, required this.onSearch, required this.onSettings, this.onLive});
   static const double room = 94;
   @override
   Widget build(BuildContext context) {
@@ -847,6 +851,7 @@ class HeadPane extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 3),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (onLive != null) one(CupertinoIcons.slider_horizontal_3, 'إعدادات البث', onLive!),
             one(CupertinoIcons.search, 'بحث', onSearch),
             one(CupertinoIcons.gear_alt, 'الإعدادات', onSettings),
           ]),

@@ -65,6 +65,78 @@ class AudioCenter extends ChangeNotifier {
     } catch (_) {}
   }
 
+  // ------------------------------------------------------------ the one that comes after
+  /// What will be heard next, brought to the phone before the present one ends, so that there is no waiting between
+  /// them. One only, and only near the end; it is thrown away once it was heard.
+  static String? Function(AudioItem it)? liveNext;
+  static final _ready = <String, String>{};
+  static String? readyFile(String url) {
+    final f = _ready[url];
+    return f != null && File(f).existsSync() ? f : null;
+  }
+
+  String? _bringing;
+  Future<void> _prepare(String url) async {
+    if (kIsWeb || _bringing != null || _ready.containsKey(url) || !url.startsWith('http')) return;
+    _bringing = url;
+    final c = http.Client();
+    try {
+      final dir = Directory('${(await getTemporaryDirectory()).path}/next');
+      if (_ready.isEmpty && await dir.exists()) await dir.delete(recursive: true); // left from another day
+      await dir.create(recursive: true);
+      final part = File('${dir.path}/${url.hashCode}.part'), out = part.openWrite();
+      try {
+        final r = await c.send(http.Request('GET', Uri.parse(url))).timeout(const Duration(seconds: 25));
+        if (r.statusCode != 200) throw Exception('${r.statusCode}');
+        await out.addStream(r.stream.timeout(const Duration(seconds: 40)));
+      } finally {
+        await out.close();
+      }
+      if (await part.length() < 1000) throw Exception('short');
+      // the phone tells the kind of a file by its ending
+      final end = RegExp(r'\.(mp3|m4a|aac|ogg|wav)(\?|$)', caseSensitive: false).firstMatch(url)?.group(1)?.toLowerCase() ?? 'mp3';
+      _ready[url] = (await part.rename('${dir.path}/${url.hashCode}.$end')).path;
+      final playing = current == null ? null : (_p?.audioSource is UriAudioSource ? (_p!.audioSource! as UriAudioSource).uri.path : null);
+      for (final k in [..._ready.keys]) {
+        if (k == url || _ready[k] == playing || k == current?.url) continue;
+        final f = File(_ready.remove(k)!);
+        if (await f.exists()) await f.delete();
+      }
+    } catch (e) {
+      debugPrint('next: $e'); // it will be opened from the site as before
+    } finally {
+      c.close();
+      _bringing = null;
+    }
+  }
+
+  Future<bool> _opens(String file, MediaItem tag) async {
+    try {
+      await player.setAudioSource(AudioSource.file(file, tag: tag));
+      return true;
+    } catch (_) {
+      _ready.removeWhere((_, f) => f == file);
+      return false;
+    }
+  }
+
+  @visibleForTesting
+  void lookAhead() {
+    final it = current, p = _p;
+    if (it == null || p == null || kIsWeb || it.url.startsWith('cut:')) return;
+    final AudioItem? then = hasNext ? queue[index + 1] : null;
+    final url = it.isLive ? liveNext?.call(it) : (then == null || then.to != null ? null : then.url);
+    if (url == null) return;
+    final d = p.duration, left = d == null ? null : d - p.position;
+    // short ones (a verse, a word) at once; a lesson when four minutes of the present one are left
+    if (!it.isQuran && (left == null || left > const Duration(minutes: 4))) return;
+    if (then != null && !it.isLive) {
+      _localFile(then).then((f) => f == null ? _prepare(url) : null);
+    } else {
+      _prepare(url);
+    }
+  }
+
   AudioPlayer? _p;
   AudioPlayer get player => _p ??= _make();
 
@@ -126,15 +198,25 @@ class AudioCenter extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       speed = prefs.safeDouble('audio_speed') ?? 1.0;
-      final local = it.isLive ? null : await _localFile(it);
+      final local = it.isLive ? null : await _localFile(it), ready = it.isLive || it.to != null ? null : readyFile(it.url);
       final tag = MediaItem(
           id: it.url, title: it.title, artist: it.by.isEmpty ? 'الشيخ سلمان بن صالح العماد' : it.by, album: 'سلمان العماد');
       if (it.isLive) {
         final at = await liveLink?.call(it);
         if (at == null) throw Exception('not on air');
-        await player.setAudioSource(AudioSource.uri(at.$1, tag: tag), initialPosition: at.$2 > Duration.zero ? at.$2 : null);
+        try {
+          await player.setAudioSource(AudioSource.uri(at.$1, tag: tag), initialPosition: at.$2 > Duration.zero ? at.$2 : null);
+        } catch (_) {
+          if (at.$1.scheme != 'file') rethrow;
+          _ready.clear(); // the one brought beforehand does not open: from the site then
+          final again = await liveLink?.call(it);
+          if (again == null) rethrow;
+          await player.setAudioSource(AudioSource.uri(again.$1, tag: tag), initialPosition: again.$2 > Duration.zero ? again.$2 : null);
+        }
       } else if (local != null) {
         await player.setAudioSource(AudioSource.file(local, tag: tag));
+      } else if (ready != null && await _opens(ready, tag)) {
+        // it was brought while the one before it was heard
       } else {
         var url = it.url;
         if (url.startsWith('tg:')) {
@@ -159,8 +241,10 @@ class AudioCenter extends ChangeNotifier {
       notifyListeners();
       unawaited(player.play());
       Progress.listened();
+      if (it.isQuran) lookAhead();
       _saver?.cancel();
       _saver = Timer.periodic(const Duration(seconds: 10), (_) {
+        lookAhead();
         _savePos();
         if (playing) {
           Progress.addListen(10);
@@ -291,19 +375,52 @@ class AudioCenter extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setInt('audio_pos_${it.key}', zero ? 0 : _p!.position.inSeconds);
-      // «أكمل الاستماع»: what was playing last, and where.
-      if (!it.url.startsWith('tg:')) {
+      // «أكمل الاستماع»: what was playing last, and where; and the few before it.
+      if (!it.url.startsWith('tg:') && !it.url.startsWith('cut:')) {
+        await _remember(prefs, it, zero ? 0 : _p!.position.inSeconds, _p!.duration?.inSeconds ?? 0);
         await prefs.setString(
             'audio_last',
             jsonEncode({
               't': it.title,
               'u': it.url,
               'by': it.by,
+              'ref': it.ref,
               'pos': zero ? 0 : _p!.position.inSeconds,
               'dur': _p!.duration?.inSeconds ?? 0,
             }));
       }
     } catch (_) {}
+  }
+
+  static List<Map> _recent(SharedPreferences prefs) {
+    try {
+      return [for (final m in jsonDecode(prefs.safeString('audio_recent') ?? '[]') as List) if (m is Map) m];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  static Future<void> _remember(SharedPreferences prefs, AudioItem it, int pos, int dur) async {
+    final l = _recent(prefs)..removeWhere((m) => m['u'] == it.url);
+    // one barely begun, or heard to its end, is not something to go back to
+    if (pos >= 20 && !(dur > 0 && pos > dur - 20)) l.insert(0, {'t': it.title, 'u': it.url, 'by': it.by, 'ref': it.ref, 'pos': pos, 'dur': dur});
+    await prefs.setString('audio_recent', jsonEncode(l.take(8).toList()));
+  }
+
+  /// The recordings he stopped in the middle of, the last first: (it, the second, its length).
+  static Future<List<(AudioItem, int, int)>> unfinished() async {
+    final prefs = await SharedPreferences.getInstance(), l = _recent(prefs);
+    if (l.isEmpty) return [if (await lastPlayed() case final x?) x];
+    return [
+      for (final m in l) (AudioItem('${m['t']}', '${m['u']}', by: '${m['by'] ?? ''}', ref: '${m['ref'] ?? ''}'), (m['pos'] as num? ?? 0).toInt(), (m['dur'] as num? ?? 0).toInt()),
+    ];
+  }
+
+  /// He does not want to go back to it.
+  static Future<void> forget(String url) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('audio_recent', jsonEncode(_recent(prefs)..removeWhere((m) => m['u'] == url)));
+    await prefs.remove('audio_last');
   }
 
   /// The recording one stopped at, with the second, or null.
@@ -315,7 +432,7 @@ class AudioCenter extends ChangeNotifier {
       final m = jsonDecode(raw) as Map;
       final pos = (m['pos'] as num? ?? 0).toInt(), dur = (m['dur'] as num? ?? 0).toInt();
       if (pos < 20 || (dur > 0 && pos > dur - 20)) return null; // not begun, or finished
-      return (AudioItem('${m['t']}', '${m['u']}', by: '${m['by'] ?? ''}'), pos, dur);
+      return (AudioItem('${m['t']}', '${m['u']}', by: '${m['by'] ?? ''}', ref: '${m['ref'] ?? ''}'), pos, dur);
     } catch (_) {
       return null;
     }

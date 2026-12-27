@@ -32,6 +32,9 @@ class LiveRec {
 
   /// Heard by anyone before it is published; when it ended; and whether it was a trial that nobody saw.
   final bool open, trial;
+
+  /// The comments of the room are shown under it to everyone.
+  final bool chat;
   final DateTime? end;
 
   /// How many came, the most at once, what was written and asked; and how many questions still wait.
@@ -51,6 +54,7 @@ class LiveRec {
         job = '${m['job'] ?? ''}',
         marks = [for (final x in m['marks'] as List? ?? const []) (x as num).toDouble()],
         open = m['open'] == true,
+        chat = m['chat'] == true,
         trial = m['trial'] == true,
         end = m['end'] is num ? DateTime.fromMillisecondsSinceEpoch((m['end'] as num).toInt()) : null,
         sum = m['sum'] as Map?,
@@ -100,6 +104,10 @@ class Live extends ChangeNotifier {
   void start() {
     AudioCenter.liveLink ??= _link;
     AudioCenter.onLiveEnd ??= _ended;
+    AudioCenter.liveNext ??= (it) {
+      final items = radioItems, at = _radioAt;
+      return !it.url.startsWith('radio:') || at == null || items.length < 2 ? null : '${items[(at + 1) % items.length]['u']}';
+    };
     _look ??= Timer.periodic(const Duration(seconds: 60), (_) {
       if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) peek();
     });
@@ -137,8 +145,15 @@ class Live extends ChangeNotifier {
 
   Future<(Uri, Duration)?> _link(AudioItem it) async {
     if (it.url.startsWith('radio:')) {
-      final at = radioNow();
-      return at == null ? null : (Uri.parse('${radioItems[at.$1]['u']}'), at.$2);
+      final items = radioItems, then = _radioThen;
+      _radioThen = null;
+      var at = radioNow();
+      if (at == null) return null;
+      // the clock may still stand at the last second of the one that has just ended
+      if (then != null && then < items.length && at.$1 != then) at = (then, Duration.zero);
+      _radioAt = at.$1;
+      final u = '${items[at.$1]['u']}', kept = AudioCenter.readyFile(u);
+      return (kept == null ? Uri.parse(u) : Uri.file(kept), at.$2);
     }
     final b = await LessonSearch.base();
     if (b == null) return null;
@@ -147,9 +162,17 @@ class Live extends ChangeNotifier {
     return u == null ? null : (u, Duration.zero);
   }
 
+  /// Which of the radio's items is being heard, and which comes after it.
+  int? _radioAt, _radioThen;
+
   /// The player reached an end: the radio goes on to its next one; the broadcast is asked for again while it lasts.
   Future<void> _ended(AudioItem it) async {
-    await Future<void>.delayed(const Duration(milliseconds: 900));
+    final radio = it.url.startsWith('radio:'), n = radioItems.length;
+    if (radio && _radioAt != null && n > 1) {
+      _radioThen = (_radioAt! + 1) % n;
+    } else {
+      await Future<void>.delayed(const Duration(milliseconds: 900));
+    }
     final a = AudioCenter.instance;
     if (a.current?.url != it.url) return;
     if (it.url.startsWith('radio:') ? radioOn : onAir) {

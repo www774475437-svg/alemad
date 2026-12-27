@@ -17,6 +17,8 @@ import 'ask_screen.dart';
 import 'audio_library.dart';
 import 'site_screens.dart' show StorageScreen;
 import 'channel_screen.dart';
+import 'design_screen.dart';
+import 'live_tab.dart' show LiveSettingsScreen;
 import 'account_screens.dart';
 import 'accounts_screen.dart';
 import 'adhkar_screen.dart';
@@ -28,6 +30,7 @@ import 'tools_screens.dart';
 import 'profile_screen.dart';
 import 'widgets_screen.dart';
 import '../services/cloud.dart';
+import '../services/design.dart';
 import '../services/prayer.dart';
 import '../services/push.dart';
 import '../services/store_care.dart';
@@ -46,7 +49,7 @@ class SettingsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('الإعدادات')),
       body: ListenableBuilder(
-        listenable: Listenable.merge([repo, Cloud.instance, Prayer.instance]),
+        listenable: Listenable.merge([repo, Cloud.instance, Prayer.instance, Design.I]),
         builder: (context, _) {
           final c = Cloud.instance;
           final staff = c.ready && c.isAdmin;
@@ -62,6 +65,11 @@ class SettingsScreen extends StatelessWidget {
                       subtitle: c.user!.email ?? c.user!.displayName ?? 'مسجّل الدخول',
                       onTap: () => go(const AccountScreen())),
                 ]),
+              if (Design.canEdit)
+                GroupCard(title: 'للشيخ', children: [
+                  GroupTile(icon: CupertinoIcons.square_pencil_fill, title: 'تحرير التصميم', subtitle: 'رتّب الأزرار والصفوف، وغيّر أحجامها وألوانها، للجميع', onTap: () => go(const DesignScreen())),
+                  GroupTile(icon: CupertinoIcons.dot_radiowaves_left_right, title: 'إعدادات البث', subtitle: 'البث التجريبي، ورسالة تيليجرام، والمواعيد', onTap: () => go(const LiveSettingsScreen())),
+                ]),
               GroupCard(title: 'المظهر', children: [
                 // 3 = dark after sunset, light by day.
                 _Choice<int>(
@@ -76,6 +84,13 @@ class SettingsScreen extends StatelessWidget {
                     repo.setAutoNight(v == 3);
                     if (v != 3) repo.setThemeMode(ThemeMode.values[v]);
                   },
+                ),
+                _Pick<bool>(
+                  icon: CupertinoIcons.square_grid_2x2_fill,
+                  title: 'تصميم الرئيسية',
+                  value: Design.I.second,
+                  items: const [(false, 'الأول'), (true, 'الثاني')],
+                  onChanged: Design.I.choose,
                 ),
                 GroupTile(
                     icon: CupertinoIcons.paintbrush_fill,

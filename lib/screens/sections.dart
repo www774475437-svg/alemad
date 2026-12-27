@@ -22,6 +22,7 @@ import 'recommended_books.dart';
 import 'site_home.dart' show ArticlesScreen, DocsScreen, SiteLessonsScreen, TextsScreen, siteTexts;
 import 'site_screens.dart';
 import '../services/site_data.dart';
+import '../ui/board.dart' show Board;
 import '../ui/kit.dart' hide kTones;
 import '../ui/sf.dart';
 import '../widgets/source_book.dart' show openBook;
@@ -103,20 +104,7 @@ class _LessonsTabState extends State<LessonsTab> {
     final fields = SiteData.instance.lessons;
     if (fields.isEmpty) return [_wait(CupertinoIcons.mic, 'تُحمَّل قائمة الدروس…')];
     return [
-      SliverToBoxAdapter(
-        child: Sheet(
-          margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-          padding: const EdgeInsets.fromLTRB(8, 15, 8, 12),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            QuickSign(CupertinoIcons.lightbulb_fill, 'اسأل الدروس', const Color(0xFFFF9500), () => pushPage<void>(context, const LessonsSearchScreen())),
-            QuickSign(CupertinoIcons.checkmark_seal_fill, 'اختبر علمك', const Color(0xFF34C759), () => openQuiz(context)),
-            if (lessonsVisible() || Cloud.instance.isAdmin)
-              QuickSign(CupertinoIcons.calendar_today, 'الجدول', const Color(0xFFFF6B4A), () => pushPage<void>(context, const LessonsScreen())),
-            QuickSign(CupertinoIcons.chart_bar_fill, 'الأكثر قراءة', const Color(0xFFAF52DE), () => pushPage<void>(context, const MostReadScreen())),
-            QuickSign(CupertinoIcons.cloud_download_fill, 'ما نزّلته', const Color(0xFF32ADE6), () => pushPage<void>(context, const StorageScreen())),
-          ]),
-        ),
-      ),
+      const SliverToBoxAdapter(child: Board('lessons', margin: EdgeInsets.fromLTRB(16, 10, 16, 0))),
       const SliverToBoxAdapter(child: ContinueListeningCard()),
       SliverList.builder(
         itemCount: fields.length,
@@ -297,22 +285,7 @@ class LibraryTab extends StatelessWidget {
                     onTap: () => pushPage<void>(context, const AudioMarksScreen())),
               ]),
             ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                child: Sheet(
-                  margin: EdgeInsets.zero,
-                  padding: const EdgeInsets.fromLTRB(8, 15, 8, 12),
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    QuickSign(CupertinoIcons.doc_text_fill, 'المقالات', const Color(0xFF30B0C7), () => pushPage<void>(context, const ArticlesScreen())),
-                    QuickSign(CupertinoIcons.pencil_outline, 'القصائد', const Color(0xFFFF2D55),
-                        () => pushPage<void>(context, const TextsScreen(title: 'القصائد', sections: ['القصائد']))),
-                    QuickSign(CupertinoIcons.folder_fill, 'الوثائق', const Color(0xFF007AFF), () => pushPage<void>(context, const DocsScreen())),
-                    QuickSign(CupertinoIcons.star_fill, 'كتب مختارة', const Color(0xFFFF9500), () => pushPage<void>(context, const RecommendedBooksScreen())),
-                  ]),
-                ),
-              ),
-            ),
+            const SliverToBoxAdapter(child: Board('library', margin: EdgeInsets.fromLTRB(16, 4, 16, 0))),
             SliverToBoxAdapter(
               child: GroupHead(books.isEmpty ? 'كتب الشيخ' : 'كتب الشيخ · ${books.length}', all: 'بحث وخطة قراءة', onAll: () => pushPage<void>(context, const BooksTab())),
             ),
