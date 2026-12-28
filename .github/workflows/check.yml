@@ -20,11 +20,18 @@ jobs:
               if not t: print(n, 'missing'); continue
               me = call(t, 'getMe').get('result', {})
               print(n, me.get('username'))
-              for c in ('@gshhsu', -1006051480811):
+              w = call(t, 'getWebhookInfo').get('result', {})
+              print('  hook:', bool(w.get('url')), 'waiting', w.get('pending_update_count'), w.get('last_error_message'), w.get('last_error_date'), w.get('allowed_updates'))
+              for c in ('@gshhsu', -1006051480811, '@salmansalehalemad'):
                   g = call(t, 'getChat', chat_id=c)
                   m = call(t, 'getChatMember', chat_id=c, user_id=me.get('id')) if g.get('ok') else {}
                   print('  ', c, g.get('description') or (g['result']['id'], g['result'].get('title')), (m.get('result') or {}).get('status', m.get('description')), (m.get('result') or {}).get('can_post_messages'))
+                  print('   members', call(t, 'getChatMemberCount', chat_id=c).get('result'))
                   a = call(t, 'getChatAdministrators', chat_id=c)
                   print('   admins:', [((x['user'].get('username') or x['user'].get('first_name')), x['status'], x.get('can_post_messages')) for x in a.get('result', [])] if a.get('ok') else a.get('description'))
+          import hashlib
+          k = hashlib.sha256((''.join(os.environ['B'].split()) + ':tafreegh').encode()).hexdigest()[:48]
+          r = urllib.request.Request('https://alemad-bot.www774475437.workers.dev/tr/state', headers={'x-key': k, 'user-agent': 'alemad-server/1.0'})
+          print('worker:', urllib.request.urlopen(r, timeout=60).read().decode())
           X
           python3 c.py
