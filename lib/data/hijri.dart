@@ -1,5 +1,6 @@
-/// Approximate Hijri date (arithmetic calendar). It can differ by a day
-/// from the moon-sighting calendar, so it is shown as a guide only.
+/// The Hijri date by the Umm al-Qura calendar, the one the sheikh dates his
+/// posts by (the same table is in tool/hijri.py). Days before 1438 and after
+/// 1500 fall back on the arithmetic calendar, which can differ by a day.
 class Hijri {
   final int year, month, day;
   const Hijri(this.year, this.month, this.day);
@@ -9,7 +10,42 @@ class Hijri {
     'رجب', 'شعبان', 'رمضان', 'شوال', 'ذو القعدة', 'ذو الحجة',
   ];
 
+  static const _days = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
+  static const _greg = [
+    'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+  ];
+
+  // For each year from 1438, which months have 30 days (bit 0 = Muharram).
+  static const _firstYear = 1438;
+  static final _first = DateTime.utc(2016, 10, 2);
+  static const _long = [
+    1181, 2397, 698, 1461, 1450, 3413, 2714, 2350, 622, 1373, 2778, 1748, 1701, 1355, 2711, 1358, 2734, 1452, 2985, 3474, 2853,
+    1611, 3243, 1370, 2901, 1746, 3749, 3658, 2709, 1325, 2733, 876, 1881, 1746, 1685, 1325, 2651, 1210, 2490, 948, 2921, 2898,
+    2726, 1206, 2413, 748, 1753, 3762, 3412, 3370, 2646, 1198, 2413, 3434, 2900, 2857, 2707, 1323, 2647, 1334, 2741, 1706, 3731, //
+  ];
+
+  static Hijri? _table(DateTime d) {
+    var left = DateTime.utc(d.year, d.month, d.day).difference(_first).inDays;
+    if (left < 0) return null;
+    for (var i = 0; i < _long.length; i++) {
+      for (var m = 0; m < 12; m++) {
+        final n = 29 + (_long[i] >> m & 1);
+        if (left < n) return Hijri(_firstYear + i, m + 1, left + 1);
+        left -= n;
+      }
+    }
+    return null;
+  }
+
+  /// The day, the Hijri date and the other one, from 'yyyy-mm-dd'; '' when it is not a date.
+  static String long(String iso) {
+    final d = DateTime.tryParse(iso);
+    return d == null ? '' : '${_days[d.weekday - 1]} ${Hijri.from(d)}، الموافق ${d.day} ${_greg[d.month - 1]} ${d.year} م';
+  }
+
   factory Hijri.from(DateTime d) {
+    final known = _table(d);
+    if (known != null) return known;
     final a = (14 - d.month) ~/ 12;
     final y = d.year + 4800 - a;
     final m = d.month + 12 * a - 3;

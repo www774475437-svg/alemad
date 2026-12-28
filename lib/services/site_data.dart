@@ -188,6 +188,9 @@ class SiteData extends ChangeNotifier {
       try {
         final list = _lists[key] = _parse(saved);
         final at = prefs.safeInt('site_list_at_$key') ?? 0;
+        // The index already counts a lesson this copy does not have: bring the new list now.
+        final now = listOf(key)?.count ?? list.length;
+        if (now != list.length) return await _fetchList(key, prefs) ?? list;
         if (DateTime.now().millisecondsSinceEpoch - at > 24 * 3600 * 1000) unawaited(_fetchList(key, prefs));
         return list;
       } catch (_) {}
@@ -258,6 +261,13 @@ class SiteData extends ChangeNotifier {
   // ------------------------------------------------------------ texts
   Future<void> _newTexts() async {
     try {
+      // What is both on the site and in the channel (the server finds the pairs every hour).
+      final two = await http.get(Uri.parse('${_base}twins.json')).timeout(const Duration(seconds: 30));
+      if (two.statusCode == 200) Repository.instance.setTwins(jsonDecode(utf8.decode(two.bodyBytes)) as Map);
+    } catch (e) {
+      debugPrint('twins: $e');
+    }
+    try {
       final res = await http.get(Uri.parse('${_base}texts.json')).timeout(const Duration(seconds: 30));
       if (res.statusCode != 200) return;
       final texts = [
@@ -268,11 +278,13 @@ class SiteData extends ChangeNotifier {
             type: '${t['type'] ?? 'article'}',
             title: '${t['title'] ?? ''}',
             question: t['type'] == 'fatwa' ? '${t['title'] ?? ''}' : '',
-            answer: '${t['text'] ?? ''}',
+            answer: Fatwa.textOf(t, '${t['text'] ?? ''}'),
             tags: ['${t['section'] ?? ''}'],
             date: '${t['date'] ?? ''}',
             source: '${t['source'] ?? ''}',
             audio: '${t['audio'] ?? ''}',
+            images: [for (final u in (t['img'] as List? ?? const [])) '$u'],
+            file: '${t['file'] ?? ''}',
           )
       ];
       if (texts.isNotEmpty) Repository.instance.addLive(texts, const []);

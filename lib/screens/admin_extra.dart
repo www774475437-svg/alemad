@@ -689,7 +689,7 @@ class _ReplyScreenState extends State<ReplyScreen> {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('انشر في القناة'),
-              subtitle: const Text('رسالة واحدة مرتبة في قناة الشيخ على تيليجرام'),
+              subtitle: const Text('رسالة واحدة: السؤال مظلَّل، ثم الجواب، والتاريخ يُكتب وحده'),
               value: _channel,
               onChanged: (v) => setState(() => _channel = v),
             ),

@@ -67,7 +67,7 @@ final Map<String, Kind> kinds = {
   'talks': Kind(CupertinoIcons.mic_fill, 'المحاضرات', 0xFF007AFF, _list('s7')),
   'replies': Kind(CupertinoIcons.shield_fill, 'الردود', 0xFFFF3B30, _to(() => const AudioGroupScreen(group: 'الردود'))),
   'articles': Kind(CupertinoIcons.doc_text_fill, 'المقالات', 0xFF30B0C7, _to(() => const ArticlesScreen())),
-  'fatwas': Kind(CupertinoIcons.chat_bubble_2_fill, 'الفتاوى', 0xFFFF9500, _to(() => const TextsScreen(title: 'الفتاوى', sections: ['فقه العبادات', 'فقه المعاملات']))),
+  'fatwas': Kind(CupertinoIcons.chat_bubble_2_fill, 'الفتاوى', 0xFFFF9500, _to(() => const TextsScreen(title: 'الفتاوى', sections: [newestAnswers, 'فقه العبادات', 'فقه المعاملات']))),
   'poems': Kind(CupertinoIcons.pencil_outline, 'القصائد', 0xFFFF2D55, _to(() => const TextsScreen(title: 'القصائد', sections: ['القصائد']))),
   'books': Kind(CupertinoIcons.book_fill, 'المؤلفات', 0xFF5856D6, _to(() => const BooksTab())),
   'docs': Kind(CupertinoIcons.folder_fill, 'الوثائق', 0xFF32ADE6, _to(() => const DocsScreen())),

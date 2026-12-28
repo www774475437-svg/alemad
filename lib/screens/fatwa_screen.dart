@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart' hide Icon;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/safe_prefs.dart';
@@ -21,7 +22,9 @@ import 'favorites_tab.dart';
 import 'profile_screen.dart' show addQuoteDialog;
 import 'quran_screen.dart';
 import 'share_card_screen.dart';
+import '../ui/kit.dart' show accentOf, mutedOf;
 import '../ui/sf.dart';
+import '../widgets/source_book.dart' show openBook;
 
 /// Shows one answer; swipe (or use the arrows) to move through the other
 /// answers of the same chapter, like turning the pages of a book.
@@ -697,7 +700,7 @@ class _AnswerBodyState extends State<_AnswerBody> {
           children: [
             chip(Sf.folder_outlined, repo.chapterName(fatwa.chapter)),
             if (fatwa.sub.isNotEmpty) chip(Sf.subdirectory_arrow_left, fatwa.sub),
-            chip(isArticle ? Sf.article_outlined : Sf.question_answer_outlined, isArticle ? 'مقال' : 'جواب'),
+            chip(isArticle ? Sf.article_outlined : Sf.question_answer_outlined, fatwa.typeLabel == 'رسالة دعوية' ? 'مقال' : fatwa.typeLabel),
             if (Cloud.instance.isAdmin && repo.verifiedIds.contains(fatwa.id)) chip(Sf.verified, 'تم التحقق'),
             chip(Sf.schedule, '$minutes د قراءة'),
             InkWell(
@@ -705,8 +708,7 @@ class _AnswerBodyState extends State<_AnswerBody> {
               onTap: widget.onComfort,
               child: chip(Sf.format_size, 'الخط واللون'),
             ),
-            if (fatwa.date.isNotEmpty)
-              chip(Sf.event_outlined, Hijri.parse(fatwa.date) == null ? fatwa.date : '${Hijri.parse(fatwa.date)} · ${fatwa.date}'),
+            if (fatwa.date.isNotEmpty) chip(Sf.event_outlined, '${Hijri.parse(fatwa.date) ?? fatwa.date}'),
           ],
         ),
         const SizedBox(height: 12),
@@ -717,13 +719,25 @@ class _AnswerBodyState extends State<_AnswerBody> {
           const _Ornament(label: 'الجواب'),
           const SizedBox(height: 6),
         ],
-        _Block(text: fatwa.answer, plain: true, scale: scale, find: find),
+        if (fatwa.answer.isNotEmpty) _Block(text: fatwa.answer, plain: true, scale: scale, find: find),
+        for (final u in fatwa.images) PieceImage(u),
+        if (fatwa.file.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: FilledButton.tonalIcon(
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+              icon: const Icon(CupertinoIcons.doc_text),
+              label: const Text('افتح الملف كاملًا'),
+              onPressed: () => openBook(context, Book(id: 'file-${fatwa.id}', title: fatwa.title, folder: '', url: fatwa.file)),
+            ),
+          ),
+        if (fatwa.longDate.isNotEmpty) _DateLine(fatwa.longDate),
         if (fatwa.source.startsWith('http'))
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: TextButton.icon(
               icon: const Icon(Sf.campaign_outlined, size: 18),
-              label: const Text('المصدر: قناة الشيخ على تيليجرام'),
+              label: Text(fatwa.source.contains('t.me/') ? 'المصدر: قناة الشيخ على تيليجرام' : 'المصدر: موقع الشيخ'),
               onPressed: () => openUrl(context, fatwa.source),
             ),
           ),
@@ -1183,6 +1197,51 @@ class _NoteCard extends StatelessWidget {
       },
     );
   }
+}
+
+/// The day it was published, written by itself under every answer.
+class _DateLine extends StatelessWidget {
+  final String text;
+  const _DateLine(this.text);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 14, bottom: 4),
+        child: Row(children: [
+          Icon(CupertinoIcons.calendar, size: 17, color: accentOf(context)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(text, style: TextStyle(fontFamily: kUiFont, fontSize: 13.5, fontWeight: FontWeight.w600, height: 1.6, color: mutedOf(context))),
+          ),
+        ]),
+      );
+}
+
+/// A poem or an article the sheikh kept as a picture: across the page, and larger when tapped.
+class PieceImage extends StatelessWidget {
+  final String url;
+  const PieceImage(this.url, {super.key});
+
+  Widget _image(BoxFit fit) => Image.network(url,
+      fit: fit,
+      loadingBuilder: (_, child, p) => p == null ? child : const SizedBox(height: 240, child: Center(child: CircularProgressIndicator())),
+      errorBuilder: (_, __, ___) => const Padding(
+            padding: EdgeInsets.all(28),
+            child: Text('تعذّر عرض الصورة، تأكد من الإنترنت ثم أعد فتح الصفحة.', textAlign: TextAlign.center),
+          ));
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 6, bottom: 8),
+        child: GestureDetector(
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => Scaffold(
+                    appBar: AppBar(title: const Text('الصورة')),
+                    body: InteractiveViewer(maxScale: 6, child: Center(child: _image(BoxFit.contain))),
+                  ))),
+          child: ClipRRect(borderRadius: BorderRadius.circular(20), child: _image(BoxFit.fitWidth)),
+        ),
+      );
 }
 
 /// «ـــــ ◆ الجواب ◆ ـــــ»

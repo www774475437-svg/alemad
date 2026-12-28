@@ -30,7 +30,46 @@ class Repository extends ChangeNotifier {
   late SharedPreferences _prefs;
 
   List<Chapter> chapters = [];
-  List<Fatwa> fatwas = [];
+  /// Every answer and article, each one once.
+  List<Fatwa> get fatwas => _fatwas;
+  List<Fatwa> _fatwas = [];
+  set fatwas(List<Fatwa> all) => _fatwas = _once(all);
+
+  /// What the sheikh put both on his site and in his channel: {post: the same piece on the site}.
+  Map<String, String> _twins = {};
+
+  List<Fatwa> _once(List<Fatwa> all) {
+    final ids = {for (final f in all) f.id}, seen = <String>{};
+    return [
+      for (final f in all)
+        if (!ids.contains(_twins[f.id]) && seen.add(f.id)) f
+    ];
+  }
+
+  void setTwins(Map m, {bool quiet = false}) {
+    if (m.isEmpty) return;
+    _twins = {for (final e in m.entries) '${e.key}': '${e.value}'};
+    if (quiet) return;
+    _prefs.setString('twins', jsonEncode(_twins));
+    fatwas = fatwas;
+    _moveSaved();
+    notifyListeners();
+  }
+
+  /// What was saved under a post now shown as its twin stays saved.
+  void _moveSaved() {
+    final ids = {for (final f in fatwas) f.id};
+    for (final (set, key) in [(favorites, 'favorites'), (readLater, 'readLater')]) {
+      final add = {for (final id in set) if (ids.contains(_twins[id]) && !ids.contains(id)) _twins[id]!}.difference(set);
+      if (add.isEmpty) continue;
+      set.addAll(add);
+      _prefs.setStringList(key, set.toList());
+    }
+    for (final id in notes.keys.toList()) {
+      final to = _twins[id];
+      if (to != null && ids.contains(to) && !notes.containsKey(to)) notes[to] = notes[id]!;
+    }
+  }
   List<Book> books = [];
   List<SocialLink> sheikhLinks = [];
   List<Video> videos = [];
@@ -122,6 +161,10 @@ class Repository extends ChangeNotifier {
     final ch = jsonDecode(await rootBundle.loadString('assets/data/chapters.json')) as List;
     chapters = ch.map((e) => Chapter.fromJson(e as Map<String, dynamic>)).toList();
     _baseChapters = List.of(chapters);
+
+    try {
+      setTwins(jsonDecode(prefs.safeString('twins') ?? await rootBundle.loadString('assets/data/twins.json')) as Map, quiet: true);
+    } catch (_) {}
 
     List fw = const [];
     if (quick) {
@@ -215,6 +258,7 @@ class Repository extends ChangeNotifier {
       readLog = {};
     }
     recentSearches = prefs.safeStringList('recentSearches') ?? [];
+    _moveSaved();
   }
 
   late List<Fatwa> _bundled;
@@ -649,7 +693,8 @@ class Repository extends ChangeNotifier {
     for (final f in fatwas) {
       if (f.id == id) return f;
     }
-    return null;
+    final twin = _twins[id];
+    return twin == null || twin == id ? null : findById(twin);
   }
 
   /// One fatwa per day, the same for everyone, changing at midnight.

@@ -13,7 +13,7 @@ import '../widgets/common.dart';
 import 'account_screens.dart';
 import '../ui/kit.dart' hide kTones;
 import '../ui/sf.dart';
-import 'site_home.dart' show TextsScreen;
+import 'site_home.dart' show TextsScreen, newestAnswers;
 
 /// «اسأل الشيخ»: the user sends a question and sees the sheikh's replies
 /// here, like a private chat.
@@ -84,7 +84,7 @@ class _AskScreenState extends State<AskScreen> {
     final fatwas = Sheet(
       margin: const EdgeInsets.fromLTRB(16, 4, 16, 6),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-      onTap: () => pushPage<void>(context, const TextsScreen(title: 'الفتاوى', sections: ['فقه العبادات', 'فقه المعاملات'])),
+      onTap: () => pushPage<void>(context, const TextsScreen(title: 'الفتاوى', sections: [newestAnswers, 'فقه العبادات', 'فقه المعاملات'])),
       child: Row(children: [
         const IconSquare(CupertinoIcons.chat_bubble_2_fill, color: Color(0xFFFF9500), size: 36),
         const SizedBox(width: 13),

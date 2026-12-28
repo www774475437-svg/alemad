@@ -24,7 +24,7 @@ class AppConfig {
   /// The copy published on Google Play: Play updates it, so no APK update notices.
   static const fromPlay = bool.fromEnvironment('PLAY');
 
-  static const version = '2.3.0';
+  static const version = '2.4.0';
 
   /// Short link: channel answers are «…/#/a/<number>».
   /// One link for every phone: opens the broadcast in the app, or the phone's own store, or the site.

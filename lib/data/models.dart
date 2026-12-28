@@ -1,5 +1,6 @@
 import 'repository.dart' show normalizeArabic;
 import '../config.dart';
+import 'hijri.dart';
 
 class Chapter {
   final String id;
@@ -33,6 +34,10 @@ class Fatwa {
   /// Link to a voice recording of the answer ('' = none).
   final String audio;
 
+  /// A piece the sheikh kept as a picture (most of his short poems), and the file beside a text.
+  final List<String> images;
+  final String file;
+
   /// Normalized text for search, built the first time it is needed
   /// (so opening the app stays fast with thousands of answers).
   String? _search;
@@ -61,7 +66,13 @@ class Fatwa {
     required this.source,
     this.sub = '',
     this.audio = '',
+    this.images = const [],
+    this.file = '',
   });
+
+  /// What the server writes for the apps that cannot show the picture.
+  static String textOf(Map j, String text) =>
+      (j['img'] as List? ?? const []).isNotEmpty && text.startsWith('هذا المكتوب محفوظ صورةً') ? '' : text;
 
   factory Fatwa.fromJson(Map<String, dynamic> j) => Fatwa(
         id: '${j['id']}',
@@ -69,15 +80,21 @@ class Fatwa {
         type: (j['type'] ?? 'fatwa') as String,
         title: (j['title'] ?? '') as String,
         question: (j['question'] ?? '') as String,
-        answer: (j['answer'] ?? '') as String,
+        answer: textOf(j, (j['answer'] ?? '') as String),
         tags: ((j['tags'] ?? []) as List).map((e) => '$e').toList(),
         date: (j['date'] ?? '') as String,
         source: (j['source'] ?? '') as String,
         sub: '${j['sub'] ?? ''}',
         audio: '${j['audio'] ?? ''}',
+        images: [for (final u in (j['img'] as List? ?? const [])) '$u'],
+        file: '${j['file'] ?? ''}',
       );
 
+  /// «الاثنين 19 رجب 1448 هـ، الموافق 28 ديسمبر 2026 م», or '' without a date.
+  String get longDate => Hijri.long(date);
+
   String get typeLabel {
+    if (tags.contains('القصائد')) return 'قصيدة';
     switch (type) {
       case 'article':
         return 'مقال';
@@ -91,7 +108,8 @@ class Fatwa {
   String get shareText {
     final b = StringBuffer('📜 $title\n\n');
     if (question.isNotEmpty) b.write('❓ السؤال:\n$question\n\n');
-    b.write(question.isNotEmpty ? '✅ الجواب:\n$answer\n\n' : '$answer\n\n');
+    if (answer.isNotEmpty) b.write(question.isNotEmpty ? '✅ الجواب:\n$answer\n\n' : '$answer\n\n');
+    if (question.isNotEmpty && longDate.isNotEmpty) b.write('📅 $longDate\n');
     b.write('— الشيخ سلمان بن صالح العماد حفظه الله\n\n');
     b.write('🔗 رابط الجواب:\n${AppConfig.fatwaLink(id)}');
     return b.toString();

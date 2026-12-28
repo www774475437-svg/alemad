@@ -52,11 +52,27 @@ class FeedCard extends StatelessWidget {
         ]),
       );
 
+  /// The question, shaded, so it is told from the answer at a glance.
+  Widget _questionBox(BuildContext context, Widget text) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
+        decoration: BoxDecoration(
+          color: accentOf(context).withValues(alpha: isDark(context) ? .16 : .08),
+          borderRadius: BorderRadius.circular(16),
+          border: BorderDirectional(start: BorderSide(color: accentOf(context), width: 3.5)),
+        ),
+        child: text,
+      );
+
   Widget _text(BuildContext context, Fatwa f) {
     final repo = Repository.instance;
     final poem = f.tags.contains('القصائد');
     final body = (f.question.isNotEmpty ? f.question : f.answer).trim();
     final head = body.length > 420 ? body.substring(0, 420) : body;
+    Widget words(String t, int lines) => Text(poem ? t : t.replaceAll(RegExp(r'\s*\n\s*'), ' '),
+        maxLines: lines,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontFamily: 'Amiri', fontSize: 17.5, height: 1.8, color: inkOf(context).withValues(alpha: .82)));
     return Sheet(
       margin: _gap,
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
@@ -77,11 +93,23 @@ class FeedCard extends StatelessWidget {
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(fontFamily: kUiFont, fontSize: 17, fontWeight: FontWeight.w800, height: 1.55, color: inkOf(context))),
-        const SizedBox(height: 6),
-        Text(poem ? head : head.replaceAll(RegExp(r'\s*\n\s*'), ' '),
-            maxLines: poem ? 6 : 4,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontFamily: 'Amiri', fontSize: 17.5, height: 1.8, color: inkOf(context).withValues(alpha: .82))),
+        if (head.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          if (f.question.isNotEmpty) _questionBox(context, words(head, 4)) else words(head, poem ? 6 : 4),
+        ],
+        if (f.images.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: Image.network(f.images.first,
+                width: double.infinity, height: 190, fit: BoxFit.cover, cacheWidth: 900, alignment: Alignment.topCenter,
+                errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+          ),
+        ],
+        if (f.longDate.isNotEmpty && f.question.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Text(f.longDate, style: TextStyle(fontFamily: kUiFont, fontSize: 12, height: 1.5, color: mutedOf(context))),
+        ],
       ]),
     );
   }

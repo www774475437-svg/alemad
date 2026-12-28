@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart' hide Icon;
 
+import '../data/hijri.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
 import '../services/design.dart';
@@ -35,6 +36,15 @@ List<Fatwa> siteTexts(List<String> sections) {
   ]..sort((a, b) => _no(b.id).compareTo(_no(a.id)));
   return list;
 }
+
+/// The name of the list that holds every answer of the sheikh, wherever he gave it.
+const newestAnswers = 'أحدث الأجوبة';
+
+/// Answers from the app, the site and the channel together, the newest first.
+List<Fatwa> allAnswers() => [
+      for (final f in Repository.instance.fatwas)
+        if (f.type == 'fatwa' && f.question.isNotEmpty && f.date.isNotEmpty) f
+    ]..sort((a, b) => b.date.compareTo(a.date));
 
 /// What was written in the sheikh's channel, newest first.
 List<Fatwa> channelTexts() => [
@@ -297,11 +307,20 @@ class TextsRow extends StatelessWidget {
                     style: TextStyle(fontFamily: kUiFont, height: 1.5, fontSize: 16, fontWeight: FontWeight.w800, color: inkOf(context))),
                 const SizedBox(height: 6),
                 Expanded(
-                  child: Text(cut,
-                      maxLines: 4,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontFamily: 'Amiri', height: 1.75, fontSize: 15.5, color: inkOf(context).withValues(alpha: .75))),
+                  child: cut.isEmpty && f.images.isNotEmpty
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.circular(14),
+                          child: Image.network(f.images.first,
+                              width: double.infinity, fit: BoxFit.cover, cacheWidth: 760, alignment: const Alignment(0, -.55),
+                              errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                        )
+                      : Text(cut,
+                          maxLines: f.question.isEmpty ? 4 : 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontFamily: 'Amiri', height: 1.75, fontSize: 15.5, color: inkOf(context).withValues(alpha: .75))),
                 ),
+                if (f.question.isNotEmpty && Hijri.parse(f.date) != null)
+                  Text('${Hijri.parse(f.date)}', style: TextStyle(fontFamily: kUiFont, fontSize: 12, color: mutedOf(context))),
               ]),
             ),
           );
@@ -444,7 +463,7 @@ class TextsScreen extends StatelessWidget {
           ),
           body: ListenableBuilder(
             listenable: Repository.instance,
-            builder: (context, _) => TabBarView(children: [for (final s in sections) _TextList(items: siteTexts([s]))]),
+            builder: (context, _) => TabBarView(children: [for (final s in sections) _TextList(items: s == newestAnswers ? allAnswers() : siteTexts([s]))]),
           ),
         ),
       );

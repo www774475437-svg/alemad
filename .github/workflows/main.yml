@@ -62,6 +62,7 @@ jobs:
             assets/data/fatwas.json
             assets/data/channel.json
             assets/data/latest.json
+            assets/data/twins.json
 
   android:
     needs: data

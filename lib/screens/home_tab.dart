@@ -196,8 +196,8 @@ class _HomeTabState extends State<HomeTab> {
           SliverToBoxAdapter(
             child: TextsRow(
                 title: 'جديد الفتاوى',
-                items: siteTexts(const ['فقه العبادات', 'فقه المعاملات']),
-                more: const TextsScreen(title: 'الفتاوى', sections: ['فقه العبادات', 'فقه المعاملات'])),
+                items: allAnswers(),
+                more: const TextsScreen(title: 'الفتاوى', sections: [newestAnswers, 'فقه العبادات', 'فقه المعاملات'])),
           ),
         ],
         'books' => [const SliverToBoxAdapter(child: NewBooksRow())],
