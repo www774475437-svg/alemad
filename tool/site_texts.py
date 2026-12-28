@@ -28,6 +28,7 @@ def main():
         fid = 'site-' + t['id']
         if fid in have:
             continue
+        have.add(fid)
         chapter = FIXED.get(t['section']) or classify(t['text'], t['title'])
         if chapter == 'mutafarriq' and t['section'] == 'فقه المعاملات':
             chapter = 'muamalat'
@@ -36,7 +37,16 @@ def main():
             'id': fid, 'chapter': chapter, 'type': t['type'], 'title': t['title'],
             'question': t['title'] if is_fatwa else '', 'answer': t['text'], 'tags': [t['section']],
             'date': t.get('date', ''), 'source': t.get('source', ''), 'audio': t.get('audio', ''),
+            **{k: t[k] for k in ('img', 'file') if t.get(k)},
         })
+    # The pairs that say the same thing, so each is shown once.
+    try:
+        with urllib.request.urlopen(URL.replace('texts.json', 'twins.json'), timeout=60) as r:
+            pairs = json.loads(r.read().decode('utf-8'))
+        with open(os.path.join(DATA, 'twins.json'), 'w', encoding='utf-8') as f:
+            json.dump(pairs, f)
+    except Exception as e:  # noqa
+        print('twins.json not reached:', e)
     if not new:
         print('no written pieces to add')
         return

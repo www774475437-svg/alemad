@@ -284,6 +284,59 @@ def send(it, data, tmp):
     return [first['message_id'], second['message_id'] if second else 0]
 
 
+def replace(it, data, ids, tmp):
+    """A better text takes the place of the old one in the same message, so nothing is sent twice."""
+    doc = os.path.join(tmp, 'text')
+    st.text_file(it, data, doc)
+    name = (re.sub(r'[\\/:*?"<>|\n\r]+', ' ', it['title']).strip()[:80] or it['name']) + '.txt'
+    media = {'type': 'document', 'media': 'attach://file', 'caption': '📄 تفريغ: ' + it['title'][:900]}
+    return post('editMessageMedia', *form({'message_id': ids[1], 'media': json.dumps(media, ensure_ascii=False)}, 'file', name, doc, tmp))
+
+
+def size_of(data):
+    return sum(len(x[1]) for x in data.get('s') or [])
+
+
+def again(items, tr, sent, can, path, tmp):
+    """The recordings whose first text lost much of the speech (tool/tafreegh.json: again), written out anew,
+    a few each hour. The new text is taken only when it holds more than the old one."""
+    names, by = CFG.get('again') or [], {it['name']: it for it in items}
+    left = CFG.get('again_each_hour', 2)
+    for name in names:
+        it, mark = by.get(name), '_again/%s.json' % name
+        if not it or path(it) not in tr.files:
+            continue
+        done = tr.read(mark) if mark in tr.files else {'n': 0}
+        ids = sent.get(name)
+        if done.get('ok'):
+            if done.get('put') or not can or not ids or not ids[1]:
+                continue
+        elif done['n'] >= 3 or left <= 0 or time.time() > END:
+            continue
+        else:
+            left -= 1
+            old = tr.read(path(it))
+            data, why = write_out(it, tmp)
+            if data is None:
+                say('again x', name, why)
+                if '429' in why or '503' in why:
+                    left = 0  # the day's share of the model is used up: another hour
+                continue
+            if size_of(data) < size_of(old) * 1.03:
+                done = {'n': done['n'] + 1, 'ok': done['n'] >= 1, 'put': True}
+                tr.write(mark, done, 'Looked again at %s' % name)
+                say('again =', name, size_of(old), size_of(data))
+                continue
+            tr.write(path(it), data, 'Better text of %s' % name)
+            index(it, data, ids)
+            say('again +', name, size_of(old), '->', size_of(data), data['m'])
+            done = {'n': done['n'] + 1, 'ok': True, 'put': not (ids and ids[1])}
+        if can and not done['put']:
+            done['put'] = bool(replace(it, tr.read(path(it)), ids, tmp))
+            time.sleep(4)
+        tr.write(mark, done, 'Looked again at %s' % name)
+
+
 def index(it, data, ids):
     """Into the search bot's index, exactly as bot_index.py would put it."""
     with tempfile.TemporaryDirectory() as d:
@@ -391,6 +444,7 @@ def main():
                 time.sleep(4)
         if can:
             broadcasts(tmp)
+        again(items, tr, sent, can, path, tmp)
         say('written now %d, sent in all %d' % (fresh, len(sent)))
 
 

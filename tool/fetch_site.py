@@ -2,7 +2,10 @@
 his recordings by section, the lesson series, and his books.
 Run with an output folder: python tool/fetch_site.py OUT [BOOKS_DIR]
 When BOOKS_DIR is given, each book's PDF is copied there once (ID.pdf)."""
-import html, json, os, re, subprocess, sys, time, urllib.parse, urllib.request
+import base64, html, json, os, re, subprocess, sys, time, urllib.parse, urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import twins  # noqa: E402
 
 BASE = 'https://sh-salman.com'
 UA = {'User-Agent': 'Mozilla/5.0 (alemad-app)'}
@@ -130,8 +133,7 @@ def parse_text_list(kind):
                 continue
             a = re.search(r'href="([^"]*/uploads/[^"]+\.(?:mp3|m4a))"', b, re.I)
             out.append({'id': int(m.group(1)), 't': clean(m.group(2)), 'audio': enc(a.group(1)) if a else ''})
-        if not out:
-            out = [{'id': i, 't': t, 'audio': ''} for i, t in links_of(page, kind)]
+        # A page after the last one has no list: only the links beside it, which are not of this list.
         return out
     return f
 
@@ -155,6 +157,23 @@ def media_of(page, folder):
                 else 'video' if ext in ('mp4', 'mov', 'webm', 'mkv') else 'file')
         out[kind].append(enc(u))
     return out
+
+
+def drawn(page):
+    """The pictures written inside the text itself (a poem or an article kept as a picture)."""
+    i = page.find('<div class="description">')
+    j = page.find('<!-- START FOOTER', i)
+    out = []
+    for kind, b in re.findall(r'src="data:image/(\w+);base64,([^"]+)"', page[i:j if j > 0 else None]) if i >= 0 else []:
+        try:
+            out.append(({'jpeg': 'jpg'}.get(kind.lower(), kind.lower()), base64.b64decode(b)))
+        except ValueError:
+            pass
+    return out
+
+
+# What the apps before 2.4 show for a piece that is only a picture; the newer ones show the picture itself.
+PICTURE = 'هذا المكتوب محفوظ صورةً في موقع الشيخ، وتظهر الصورة في النسخة الجديدة من التطبيق.'
 
 
 def paged(url, parse, limit=80):
@@ -239,23 +258,35 @@ def main():
     print('books', len(data['books']))
 
     data['texts'] = []
+    had = set()
     for path, kind, typ, section in TEXT_LISTS:
         items, _ = paged('%s/%s' % (BASE, path), parse_text_list(kind))
         n = 0
         for it in items:
+            if (kind, it['id']) in had:
+                continue  # the same piece in two sections: once
             page = get('%s/%s/%d' % (BASE, kind, it['id']))
             text = body_text(page)
-            if kind == 'poems':
-                # A poem kept as a picture or a file: say where it is.
-                m = media_of(page, '')
-                extra = [u for u in m['img'] + m['file'] if '/poems' in u or '/uploads/' in u and 'logo' not in u]
-                if len(text) < 40 and extra:
-                    text = (text + '\n\n' + '\n'.join(extra[:6])).strip()
+            imgs = []
+            for k, (ext, blob) in enumerate(drawn(page) if len(text) < 40 else []):
+                rel = 'docimg/%s-%d_%d.%s' % (kind, it['id'], k, ext)
+                path_ = os.path.join(out, rel)
+                if 2000 < len(blob) < 8 * 1024 * 1024:
+                    os.makedirs(os.path.dirname(path_), exist_ok=True)
+                    if not os.path.exists(path_) or os.path.getsize(path_) != len(blob):
+                        with open(path_, 'wb') as f:
+                            f.write(blob)
+                    imgs.append('https://raw.githubusercontent.com/www774475437-svg/alemad/site/' + rel)
+            files = media_of(page, '')['file']
+            if len(text) < 40 and (imgs or files):
+                text = PICTURE
             if len(text) < 40:
                 continue
+            had.add((kind, it['id']))
             d = re.search(r'float-start">\s*(\d{4}-\d\d-\d\d)', page)
             data['texts'].append({'id': '%s-%d' % (kind, it['id']), 'type': typ, 'section': section, 'title': it['t'],
                                   'text': text, 'date': d.group(1) if d else '', 'audio': it['audio'],
+                                  **({'img': imgs} if imgs else {}), **({'file': files[0]} if files else {}),
                                   'source': '%s/%s/%d' % (BASE, kind, it['id'])})
             n += 1
             time.sleep(.2)
@@ -348,6 +379,10 @@ def main():
         dump('docs.json', docs)
     dump('titles.json', titles)
     dump('texts.json', data['texts'])
+    try:
+        dump('twins.json', twins.find(data['texts']))
+    except Exception as e:  # noqa
+        print('twins', e)
     old = os.path.join(out, 'site.json')
     if os.path.exists(old):
         os.remove(old)

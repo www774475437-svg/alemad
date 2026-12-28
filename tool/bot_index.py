@@ -114,11 +114,20 @@ def article_items(site_dir, fatwas):
                 rows.append(('p', str(x['id']), x.get('title') or '',
                              'فتاوى القناة' if x.get('type') == 'fatwa' else 'مقالات القناة',
                              body, x.get('date') or '', x.get('source') or ''))
+    # The pairs that say the same thing (tool/twins.py): the piece of the site is kept.
+    pairs = {}
+    path = os.path.join(site_dir, 'twins.json')
+    if os.path.exists(path):
+        with open(path, encoding='utf-8') as f:
+            pairs = json.load(f)
+    ids = {'site-' + r[1][2:] if r[0] == 's' else r[1] for r in rows}
     for kind, id_, title, sec, body, date, src in rows:
+        if kind == 'p' and (pairs.get(id_) in ids or id_.startswith('site-')):
+            continue
         # The same article often sits in the channel and on the site: once.
         # (Many open with the same long praise, so the start alone is not enough.)
         key = hashlib.md5(words(body)[:2500].encode()).hexdigest()
-        if not body or key in seen:
+        if not body or body.startswith('هذا المكتوب محفوظ صورةً') or key in seen:
             continue
         seen.add(key)
         yield {

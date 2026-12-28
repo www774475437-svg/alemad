@@ -13,6 +13,7 @@ Run inside the media branch folder. Keeps posted.json:
 """
 import base64
 import hashlib
+import sys
 import html
 import re
 import datetime as dt
@@ -21,6 +22,9 @@ import os
 import urllib.error
 import urllib.request
 import uuid
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import hijri  # noqa: E402
 
 PROJECT = 'alemad-3970a'
 KEY = 'AIzaSyBpyg8Ht4XhKwxcLvXv4GbiVeixz89OX1Y'
@@ -86,7 +90,47 @@ def answer_link(aid):
     return (SITE + 'go#' if go_ok() else SITE + '#') + route
 
 
-def fmt(text, aid=''):
+QA = re.compile(r'\s*السؤال:[ \t]*\n(.+?)\n\s*الجواب:[ \t]*\n(.+)\Z', re.S)
+SIGN = re.compile(r'\n\s*(📱[^\n]*تطبيق[^\n]*)\s*\Z')
+
+
+# He dated the answer with his own hand at its end: no second date under it.
+DATED = re.compile(r'(?:رجب|شعبان|رمضان|شوال|محرم|صفر|ربيع|جماد|الحجة|القعدة)[^\n]{0,20}(?:14|١٤)[\d٠-٩]{2}[^\n]{0,12}\Z')
+
+
+def bold(t):
+    """Stars left around words (from where he copied them) become bold letters."""
+    t = re.sub(r'\*\*([^*\n]+)\*\*', r'<b>\1</b>', t)
+    return re.sub(r'(?<![*\w])\*([^*\n]+)\*(?![*\w])', r'<b>\1</b>', t)
+
+
+def short(text, limit):
+    """Escaped for Telegram, and never cut in the middle of a word."""
+    if len(text) > limit:
+        text = text[:limit].rsplit(' ', 1)[0].rstrip() + '…'
+    return html.escape(text, quote=False)
+
+
+def qa_post(text, link, day):
+    """A question and its answer in one message: the question stands apart in a shaded
+    block, the answer under it, then the day it was published. None when it is not one."""
+    m = QA.match(text)
+    if not m:
+        return None
+    q, a = m.group(1).strip(), m.group(2).strip()
+    sign = SIGN.search('\n' + a)
+    if sign:
+        a = ('\n' + a)[:sign.start()].strip()
+    q = short(q, 1200)
+    b = f'<b>السؤال:</b>\n<blockquote>{q}</blockquote>\n<b>الجواب:</b>\n{bold(short(a, 3700 - min(len(q), 1200)))}'
+    if day and not DATED.search(a):
+        b += f'\n\n📅 {hijri.words(day)}'
+    if sign:
+        b += ('\n' if '📅' in b[-90:] else '\n\n') + html.escape(sign.group(1).strip(), quote=False)
+    return b + f'\n\n📲 <a href="{html.escape(link)}">اضغط هنا للقراءة في التطبيق</a>' if link else b
+
+
+def fmt(text, aid='', day=None):
     """The app's link line becomes a short tappable line (no long address, no big preview)."""
     lines, url = [], None
     # phones that were not updated still write the name without «الشيخ»
@@ -96,12 +140,15 @@ def fmt(text, aid=''):
         if m and url is None:
             url = m.group(1)
             continue
-        lines.append(html.escape(ln, quote=False))
+        lines.append(ln)
     if url and '/#/' in url and go_ok():
         url = url.replace('/#/', '/go#/', 1)
     if not url and aid:
         url = answer_link(aid)
-    body = '\n'.join(lines).rstrip()
+    post = qa_post('\n'.join(lines).rstrip(), url, day)
+    if post:
+        return post
+    body = '\n'.join(html.escape(x, quote=False) for x in lines).rstrip()
     if len(body) > 3900:
         body = body[:3890].rsplit('&', 1)[0] if '&' in body[3880:3890] else body[:3890]
         body += '…'
@@ -213,6 +260,20 @@ def broadcasts():
         print('posted broadcast', r['id'])
 
 
+def day_of(state, aid):
+    """The day an answer was first published: an edit never changes it."""
+    day = (state.get('days') or {}).get(aid)
+    if not day:
+        try:
+            day = val(call(f'{BASE}/answers/{aid}?key={KEY}')['fields'].get('date', {}))
+        except Exception:
+            day = None
+    try:
+        return dt.date.fromisoformat(day)
+    except (TypeError, ValueError):
+        return None
+
+
 def main():
     if not TOKEN:
         print('no bot key (TELEGRAM_BOT_TOKEN secret) — nothing posted')
@@ -241,13 +302,14 @@ def main():
                         c = state.setdefault('calls', {}).setdefault(m['rec'], {'mids': [], 'at': now})
                         c['mids'].append(r['result']['message_id'])
             elif kind == 'text' and text:
-                r = tg('sendMessage', chat_id=MAIN, text=fmt(text, aid), parse_mode='HTML', link_preview_options={'is_disabled': True})
+                r = tg('sendMessage', chat_id=MAIN, text=fmt(text, aid, hijri.aden(now)), parse_mode='HTML', link_preview_options={'is_disabled': True})
                 mid = r['result']['message_id']
                 state['ids'].append(mid)
                 if aid:
                     state['answers'][aid] = mid
+                    state.setdefault('days', {})[aid] = hijri.aden(now).isoformat()
             elif kind == 'edit' and text and aid in state['answers']:
-                tg('editMessageText', chat_id=MAIN, message_id=state['answers'][aid], text=fmt(text, aid), parse_mode='HTML', link_preview_options={'is_disabled': True})
+                tg('editMessageText', chat_id=MAIN, message_id=state['answers'][aid], text=fmt(text, aid, day_of(state, aid)), parse_mode='HTML', link_preview_options={'is_disabled': True})
             elif kind == 'voice':
                 parts = sorted(query('tgVoice', 'q', 'EQUAL', {'stringValue': qid}), key=lambda x: x[1].get('n', 0))
                 data = base64.b64decode(''.join(p[1].get('data', '') for p in parts))

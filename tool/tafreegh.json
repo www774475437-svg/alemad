@@ -1,7 +1,9 @@
 {
-  "note": "on: write out new recordings; send: post them to the channel; only: just these (a trial); minutes: at most, each hour",
+  "note": "on: write out new recordings; send: post them to the channel; only: just these (a trial); minutes: at most, each hour; again: written out anew because their first text lost speech",
   "on": true,
-  "send": false,
+  "send": true,
   "only": [],
-  "minutes": 25
+  "minutes": 25,
+  "again": ["s6_19", "s6_29", "s6_193", "s6_210", "s6_211", "s6_213", "s6_217", "s6_219", "s6_220", "s6_241", "s6_252", "s6_253", "s6_258", "s6_261", "s6_266", "s6_267", "s6_270", "s6_271", "s6_276", "s6_278", "s6_296", "s6_300", "s6_309", "s7_199", "s7_249", "s7_274", "s7_403", "s7_405", "s9_292", "s9_294", "s9_303", "s9_332", "s11_126", "s16_107", "s16_111", "s18_181", "c2_38", "c2_42", "c2_44", "c2_45", "c2_46", "c2_48", "c5_82", "c5_84", "c5_85", "c5_86", "c46_1248", "c46_1249", "c46_1250", "c46_1251", "c46_1253"],
+  "again_each_hour": 2
 }

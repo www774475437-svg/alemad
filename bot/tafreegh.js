@@ -3,7 +3,7 @@
 // the sound and gets the text back. Every call carries TRKEY.
 const G = 'https://generativelanguage.googleapis.com';
 const MODELS = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite'];
-const TG_METHODS = ['sendAudio', 'sendDocument', 'sendMessage'];
+const TG_METHODS = ['sendAudio', 'sendDocument', 'sendMessage', 'editMessageMedia'];
 const SPAN = 2000;
 const J = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
 const nap = ms => new Promise(r => setTimeout(r, ms));
