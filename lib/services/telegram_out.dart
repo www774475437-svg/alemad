@@ -15,6 +15,9 @@ import 'site_files.dart';
 class TelegramOut {
   static FirebaseFirestore get _db => FirebaseFirestore.instance;
 
+  /// Only the sheikh's account and the developer may post to the channel (the server's rules).
+  static bool get allowed => Cloud.instance.isFullAdmin;
+
   static String linkOf(String answerId) => AppConfig.fatwaLink(answerId);
 
   /// [form]: 'qa' (question then answer) or 'article' (title then text).
@@ -83,7 +86,7 @@ class TelegramOut {
 
   /// After an edit in the app, the same post in the channel is edited too.
   static Future<void> queueEdit(String answerId, String text) async {
-    if (!(await posted()).containsKey(answerId)) return;
+    if (!await inChannel(answerId)) return;
     try {
       await _db.collection('tgQueue').add({
         'kind': 'edit',
@@ -137,6 +140,18 @@ class TelegramOut {
     return {
       for (final e in ((m?['answers'] ?? {}) as Map).entries) '${e.key}': (e.value as num).toInt(),
     };
+  }
+
+  /// Already there, or asked for and on its way: the same answer is never sent twice.
+  static Future<bool> inChannel(String answerId) async {
+    if (answerId.isEmpty) return false;
+    try {
+      if ((await posted()).containsKey(answerId)) return true;
+      final q = await _db.collection('tgQueue').where('answerId', isEqualTo: answerId).get();
+      return q.docs.any((d) => d.data()['kind'] == 'text');
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Voice answers: answer id -> message number in the recordings channel.

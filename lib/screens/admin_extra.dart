@@ -12,6 +12,7 @@ import '../widgets/common.dart';
 import '../widgets/announcement.dart';
 import '../widgets/voice_recorder.dart';
 import '../services/telegram_out.dart';
+import '../widgets/to_channel.dart';
 import '../ui/sf.dart';
 
 void _toast(BuildContext context, String t) =>
@@ -550,7 +551,7 @@ class _ReplyScreenState extends State<ReplyScreen> {
   bool _publish = false;
   bool _busy = false;
   String _refId = '';
-  bool _channel = false;
+  bool _channel = true; // the channel too, unless he turns it off
   static const _withLink = false; // posts go to Telegram without a link
   String _form = 'qa';
   Recorded? _voice;
@@ -605,32 +606,55 @@ class _ReplyScreenState extends State<ReplyScreen> {
   }
 
   Future<void> _save() async {
+    var updateId = '';
+    final twin = _publish ? publishedTwin(widget.question) : null;
+    if (twin != null) {
+      final choice = await askTwin(context, twin);
+      if (choice == null || !mounted) return;
+      if (choice == TwinChoice.update) updateId = twin.id;
+    }
     setState(() => _busy = true);
+    final title = _title.text.trim().isEmpty ? (updateId.isEmpty ? widget.question.split('\n').first : twin!.title) : _title.text.trim();
     final err = await Cloud.instance.replyQuestion(
       widget.id,
       questionText: widget.question,
       reply: _reply.text,
       publish: _publish,
       chapter: _chapter,
-      title: _title.text,
+      title: title,
       refId: _refId,
+      updateId: updateId,
     );
     if (!mounted) return;
-    setState(() => _busy = false);
     if (err != null) {
+      setState(() => _busy = false);
       _toast(context, err);
       return;
     }
     var note = '';
-    if (_publish && (_channel || _voice != null)) {
+    if (_publish) {
       final id = Cloud.instance.lastPublishedId;
-      final title = _title.text.trim().isEmpty ? widget.question.split('\n').first : _title.text.trim();
-      if (_channel) {
-        final e = await TelegramOut.queueText(
+      if (TelegramOut.allowed) {
+        Future<String?> send() => TelegramOut.queueText(
             TelegramOut.format(
                 form: _form, title: title, question: widget.question, text: _reply.text, link: _withLink && id.isNotEmpty ? TelegramOut.linkOf(id) : ''),
             answerId: id);
-        note = e ?? ' ويُنشر في القناة خلال دقائق';
+        const soon = ' ويصل إلى القناة خلال دقائق';
+        if (updateId.isNotEmpty && await TelegramOut.inChannel(id)) {
+          note = ' ويتغيّر في القناة أيضًا'; // the edit went with the update
+        } else if (_channel) {
+          if (await send() == null) {
+            note = soon;
+          } else if (mounted && await offerChannel(context, send: send, failed: true)) {
+            note = soon;
+          } else {
+            note = ' في التطبيق فقط';
+          }
+        } else if (mounted && await offerChannel(context, send: send)) {
+          note = soon;
+        } else {
+          note = ' في التطبيق فقط';
+        }
       }
       if (_voice != null) {
         final e = await TelegramOut.queueVoice(_voice!.bytes, _voice!.ext, caption: title, answerId: id);
@@ -638,7 +662,8 @@ class _ReplyScreenState extends State<ReplyScreen> {
       }
     }
     if (!mounted) return;
-    _toast(context, _publish ? 'أُرسل الرد ونُشر الجواب للجميع ✅$note' : 'أُرسل الرد إلى السائل ✅');
+    setState(() => _busy = false);
+    _toast(context, _publish ? 'أُرسل الرد ونُشر الجواب$note ✅' : 'أُرسل الرد إلى السائل ✅');
     Navigator.of(context).pop();
   }
 
@@ -675,6 +700,17 @@ class _ReplyScreenState extends State<ReplyScreen> {
             onChanged: (v) => setState(() => _publish = v),
           ),
           if (_publish) ...[
+            ChannelSwitch(value: _channel, onChanged: (v) => setState(() => _channel = v)),
+            if (_channel && TelegramOut.allowed)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Wrap(spacing: 6, children: [
+                  ChoiceChip(label: const Text('سؤال وجواب'), selected: _form == 'qa', onSelected: (_) => setState(() => _form = 'qa')),
+                  ChoiceChip(label: const Text('مقالة'), selected: _form == 'article', onSelected: (_) => setState(() => _form = 'article')),
+                ]),
+              )
+            else
+              const SizedBox(height: 10),
             DropdownButtonFormField<String>(
               key: ValueKey(_chapter),
               value: _chapter,
@@ -686,19 +722,6 @@ class _ReplyScreenState extends State<ReplyScreen> {
             TextField(controller: _title, decoration: _deco('عنوان الجواب')),
             const SizedBox(height: 8),
             VoiceRecorder(onDone: (r) => _voice = r),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('انشر في القناة'),
-              subtitle: const Text('رسالة واحدة: السؤال مظلَّل، ثم الجواب، والتاريخ يُكتب وحده'),
-              value: _channel,
-              onChanged: (v) => setState(() => _channel = v),
-            ),
-            if (_channel) ...[
-              Wrap(spacing: 6, children: [
-                ChoiceChip(label: const Text('سؤال وجواب'), selected: _form == 'qa', onSelected: (_) => setState(() => _form = 'qa')),
-                ChoiceChip(label: const Text('مقالة'), selected: _form == 'article', onSelected: (_) => setState(() => _form = 'article')),
-              ]),
-            ],
           ],
           const SizedBox(height: 16),
           FilledButton.icon(

@@ -1795,10 +1795,17 @@ class Cloud extends ChangeNotifier {
       required bool publish,
       String chapter = 'mutafarriq',
       String title = '',
-      String refId = ''}) async {
+      String refId = '',
+      String updateId = ''}) async {
     if (reply.trim().isEmpty) return 'اكتب الجواب';
     try {
-      if (publish) {
+      if (publish && updateId.isNotEmpty) {
+        // The same question is published already: that answer takes the new words.
+        final err = await updateAnswer(updateId,
+            chapter: chapter, title: title.trim().isEmpty ? questionText.split('\n').first : title, question: questionText, answer: reply);
+        if (err != null) return err;
+        lastPublishedId = updateId;
+      } else if (publish) {
         final err = await publishAnswer(
           chapter: chapter,
           title: title.trim().isEmpty ? questionText.split('\n').first : title,

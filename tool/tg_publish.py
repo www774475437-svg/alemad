@@ -98,6 +98,11 @@ SIGN = re.compile(r'\n\s*(📱[^\n]*تطبيق[^\n]*)\s*\Z')
 DATED = re.compile(r'(?:رجب|شعبان|رمضان|شوال|محرم|صفر|ربيع|جماد|الحجة|القعدة)[^\n]{0,20}(?:14|١٤)[\d٠-٩]{2}[^\n]{0,12}\Z')
 
 
+def headings(t):
+    """«# …» at the head of a line (from where he copied it) becomes a bold line."""
+    return re.sub(r'(?m)^#{1,6}[ \t]+(.+?)[ \t]*$', lambda m: '**' + m.group(1).replace('*', '').strip() + '**', t)
+
+
 def bold(t):
     """Stars left around words (from where he copied them) become bold letters."""
     t = re.sub(r'\*\*([^*\n]+)\*\*', r'<b>\1</b>', t)
@@ -117,7 +122,7 @@ def qa_post(text, link, day):
     m = QA.match(text)
     if not m:
         return None
-    q, a = m.group(1).strip(), m.group(2).strip()
+    q, a = m.group(1).strip(), headings(m.group(2).strip())
     sign = SIGN.search('\n' + a)
     if sign:
         a = ('\n' + a)[:sign.start()].strip()
@@ -274,6 +279,15 @@ def day_of(state, aid):
         return None
 
 
+def edit(state, aid, text):
+    try:
+        tg('editMessageText', chat_id=MAIN, message_id=state['answers'][aid], text=fmt(text, aid, day_of(state, aid)), parse_mode='HTML',
+           link_preview_options={'is_disabled': True})
+    except urllib.error.HTTPError as e:
+        if b'not modified' not in e.read():
+            raise
+
+
 def main():
     if not TOKEN:
         print('no bot key (TELEGRAM_BOT_TOKEN secret) — nothing posted')
@@ -301,6 +315,8 @@ def main():
                     if m.get('rec'):
                         c = state.setdefault('calls', {}).setdefault(m['rec'], {'mids': [], 'at': now})
                         c['mids'].append(r['result']['message_id'])
+            elif kind == 'text' and text and aid and aid in state['answers']:
+                edit(state, aid, text)  # it is in the channel already: never a second copy
             elif kind == 'text' and text:
                 r = tg('sendMessage', chat_id=MAIN, text=fmt(text, aid, hijri.aden(now)), parse_mode='HTML', link_preview_options={'is_disabled': True})
                 mid = r['result']['message_id']
@@ -309,7 +325,7 @@ def main():
                     state['answers'][aid] = mid
                     state.setdefault('days', {})[aid] = hijri.aden(now).isoformat()
             elif kind == 'edit' and text and aid in state['answers']:
-                tg('editMessageText', chat_id=MAIN, message_id=state['answers'][aid], text=fmt(text, aid, day_of(state, aid)), parse_mode='HTML', link_preview_options={'is_disabled': True})
+                edit(state, aid, text)
             elif kind == 'voice':
                 parts = sorted(query('tgVoice', 'q', 'EQUAL', {'stringValue': qid}), key=lambda x: x[1].get('n', 0))
                 data = base64.b64decode(''.join(p[1].get('data', '') for p in parts))

@@ -7,6 +7,8 @@ import '../services/safe_prefs.dart';
 
 import '../config.dart';
 import '../data/repository.dart';
+import '../services/telegram_out.dart';
+import '../widgets/to_channel.dart';
 import '../services/cloud.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -611,6 +613,7 @@ class _PublishTabState extends State<_PublishTab> {
   String _chapter = Repository.instance.chapters.first.id;
   String? _draftId;
   bool _busy = false;
+  bool _channel = true;
 
   void _clear() {
     _title.clear();
@@ -621,6 +624,7 @@ class _PublishTabState extends State<_PublishTab> {
     _sub = '';
     _publishAt = null;
     _draftId = null;
+    _channel = true;
   }
 
   Future<void> _publish() async {
@@ -628,24 +632,59 @@ class _PublishTabState extends State<_PublishTab> {
       _toast(context, 'اكتب العنوان والجواب');
       return;
     }
-    setState(() => _busy = true);
     final later = _publishAt != null && _publishAt!.isAfter(DateTime.now());
-    final err = await Cloud.instance.publishAnswer(
-        chapter: _chapter,
-        title: _title.text,
-        question: _question.text,
-        answer: _answer.text,
-        tags: parseTags(_tags.text),
-        sub: _sub,
-        audio: _audio.text,
-        publishAt: later ? _publishAt : null);
+    var updateId = '';
+    final twin = later ? null : publishedTwin(_question.text);
+    if (twin != null) {
+      final choice = await askTwin(context, twin);
+      if (choice == null || !mounted) return;
+      if (choice == TwinChoice.update) updateId = twin.id;
+    }
+    setState(() => _busy = true);
+    final err = updateId.isNotEmpty
+        ? await Cloud.instance.updateAnswer(updateId,
+            chapter: _chapter,
+            title: _title.text,
+            question: _question.text,
+            answer: _answer.text,
+            tags: _tags.text.trim().isEmpty ? null : parseTags(_tags.text),
+            sub: _sub.isEmpty ? null : _sub,
+            audio: _audio.text.trim().isEmpty ? null : _audio.text)
+        : await Cloud.instance.publishAnswer(
+            chapter: _chapter,
+            title: _title.text,
+            question: _question.text,
+            answer: _answer.text,
+            tags: parseTags(_tags.text),
+            sub: _sub,
+            audio: _audio.text,
+            publishAt: later ? _publishAt : null);
+    var toChannel = false;
+    if (err == null && TelegramOut.allowed) {
+      final id = updateId.isEmpty ? Cloud.instance.lastPublishedId : updateId;
+      final text = TelegramOut.format(
+          form: _question.text.trim().isEmpty ? 'article' : 'qa', title: _title.text, question: _question.text, text: _answer.text);
+      Future<String?> send() => TelegramOut.queueText(text, answerId: id, at: later ? _publishAt : null);
+      if (updateId.isNotEmpty && await TelegramOut.inChannel(id)) {
+        toChannel = true; // the edit went with the update
+      } else if (_channel) {
+        toChannel = await send() == null || (mounted && await offerChannel(context, send: send, failed: true));
+      } else {
+        toChannel = mounted && await offerChannel(context, send: send);
+      }
+    }
     if (err == null && _draftId != null) await Cloud.instance.deleteDraft(_draftId!);
     if (!mounted) return;
     setState(() {
       _busy = false;
       if (err == null) _clear();
     });
-    _toast(context, err ?? (later ? 'جُدول الجواب ✅ ويظهر للناس في وقته' : 'تم النشر ✅ يظهر الآن لكل مستخدمي التطبيق'));
+    _toast(
+        context,
+        err ??
+            (later
+                ? 'جُدول الجواب ✅ ويظهر للناس في وقته${toChannel ? '، في التطبيق والقناة' : ''}'
+                : 'تم النشر في التطبيق ✅${toChannel ? ' ويصل إلى القناة خلال دقائق' : ''}'));
   }
 
   Future<void> _pickTime() async {
@@ -715,6 +754,7 @@ class _PublishTabState extends State<_PublishTab> {
           decoration: deco('رابط تسجيل صوتي للجواب (اختياري)'),
         ),
         const SizedBox(height: 6),
+        ChannelSwitch(value: _channel, onChanged: (v) => setState(() => _channel = v)),
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Sf.schedule, color: kGold),

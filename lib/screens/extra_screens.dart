@@ -264,7 +264,7 @@ class PrivacyScreen extends StatelessWidget {
 /// «ما الجديد»: what each version added, newest first.
 const whatsNew = <(String, List<String>)>[
   (
-    '2.4.0',
+    '2.4.1',
     [
       'السؤال مظلَّل ومميَّز عن الجواب، وتحت كل جواب تاريخ نشره بالهجري والميلادي',
       'قصائد الشيخ المصورة كلها في قسم «القصائد»',
