@@ -35,7 +35,7 @@ jobs:
         working-directory: media
         env:
           BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-        run: python3 -I ../code/tool/tg_publish.py
+        run: python3 -I ../code/tool/send_old.py
       - name: Save
         if: steps.media.outputs.have == '1'
         run: |
