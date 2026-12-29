@@ -37,7 +37,7 @@ jobs:
           BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
         run: python3 -I ../code/tool/send_old.py
       - name: Save
-        if: steps.media.outputs.have == '1'
+        if: always() && steps.media.outputs.have == '1'
         run: |
           [ -f media/posted.json ] || exit 0
           cd media && git status --porcelain | grep -q . || exit 0
