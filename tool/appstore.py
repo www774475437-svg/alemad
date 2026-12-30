@@ -17,7 +17,7 @@ import urllib.request
 import jwt
 
 BUNDLE = 'com.alemad.alemad'
-VERSION = os.environ.get('VERSION', '1.8.0')
+VERSION = os.environ.get('VERSION', '2.4.1')
 API = 'https://api.appstoreconnect.apple.com'
 clean = lambda s: ''.join(s.split())
 KEYID, ISSUER = clean(os.environ['KEYID']), clean(os.environ['ISSUER'])
@@ -39,21 +39,22 @@ DESCRIPTION = """التطبيق الرسمي للشيخ سلمان بن صالح
 • المصحف الشريف برواية حفص بلا إنترنت، والأذكار، ومواقيت الصلاة والقبلة.
 
 التطبيق مجاني وبلا إعلانات."""
-REVIEW_NOTES = """1. Screen recording: attached to our reply in App Review (recorded on a physical iPhone, latest iOS). It starts at app launch and shows browsing lessons, playing audio, reading a book, the Quran, and the account flow: create account, sign in, and delete account (My Account > Delete Account).
+REVIEW_NOTES = """1. What was fixed: in build 1.8.0 (15) the Sign in with Apple entitlement was missing from the signed app, so Sign in with Apple showed an error. The entitlement is now included in this build. The app was also redesigned since then.
 
-2. Purpose and audience: the official app of Sheikh Salman bin Saleh Al-Emad, an Islamic scholar, published with his permission. It is for Arabic-speaking Muslims who study his lessons. It gathers his lessons, sermons, lectures, books and articles (from his official site sh-salman.com) in one organized place, with offline listening and reading, plus the Holy Quran, adhkar and prayer times.
+2. Demo account: the e-mail and password are in the Sign-In Information fields. To use them: open the "اسأل الشيخ" tab (question mark, bottom bar) > "تسجيل الدخول أو إنشاء حساب" > the small line under the Apple and Google buttons "سجّلتُ من قبل بالبريد وكلمة السر" > e-mail and password > "دخول". Sign in with Apple and Google work as well.
 
-3. How to use: no setup is needed. Every feature works without an account. Sign-in is optional (email, Google or Apple) and only syncs bookmarks and lets a user send a question to the Sheikh. Main tabs: Home (sections, Quran), Lessons, Library, More. Demo account is not required; reviewers can create an account in seconds with Sign in with Apple, and delete it from My Account > Delete Account.
+3. Account types: (a) No account: lessons, sermons, books, articles, the Quran, adhkar, prayer times and live listening are all open. (b) Signed-in user: also syncs bookmarks, sends a private question to the Sheikh, and writes comments during a live broadcast. The demo account is of this type and shows everything the public can use. (c) The Sheikh and his assistants: the same app with management pages (answering questions, publishing, starting a broadcast). These pages are given to their own accounts only, because they hold private questions of real people and publish to every user. If you need to see them, please reply to us and we will arrange it.
 
-4. External services: Firebase (Authentication, Cloud Firestore, Realtime Database, App Check, Cloud Messaging) by Google; Sign in with Apple; Google Sign-In; Google Gemini via Firebase AI Logic (the "Ask the lessons" search, which only quotes the Sheikh's own lessons and links to the exact minute); the Sheikh's official site sh-salman.com and his YouTube and Telegram channels (audio and video sources); GitHub Pages / jsDelivr (static data files); everyayah.com (Quran recitation audio); turath.io (book reading).
+4. Purpose and audience: the official app of Sheikh Salman bin Saleh Al-Emad, an Islamic scholar, published with his permission, for Arabic-speaking Muslims who study his lessons. It gathers his lessons, sermons, books and articles (from his official site sh-salman.com) in one organized place, with offline listening and reading.
 
-5. Regional differences: none. The app works the same in all regions (it is not offered in China mainland).
+5. User content: a question to the Sheikh is private. During a live broadcast signed-in listeners may write comments. Any comment can be reported (tap it > "أبلغ عن هذا التعليق"); the Sheikh and his assistants see the report, delete the comment, and can stop that person from writing, or close the comments. Contact is in the app settings.
 
-6. Regulated industry / third-party material: not a regulated industry. All lessons, books and audio belong to Sheikh Salman Al-Emad and are published with his permission, from his own official site and channels. The Quran text is public domain.
+6. Account deletion: Settings > the account > "حذف الحساب".
 
-7. In-App Purchase: none. The app is completely free with no ads and no purchases.
+7. External services: Firebase (Authentication, Firestore, Realtime Database, App Check, Cloud Messaging); Sign in with Apple; Google Sign-In; Google Gemini (the "Ask the lessons" search, which only quotes the Sheikh's own lessons and links to the exact minute); Cloudflare (website, live audio); the Sheikh's official site, YouTube and Telegram channels; everyayah.com (Quran audio); turath.io (book reading).
 
-User content: users can only send a private question to the Sheikh's team; nothing is published publicly, so there is no public user-generated content.
+8. Regional differences: none. Not a regulated industry. The lessons, books and audio belong to the Sheikh and are published with his permission. The app is free, with no ads and no purchases.
+
 Contact: +1 313 788 0802"""
 
 
@@ -105,6 +106,12 @@ def info():
     print('app:', a['id'], json.dumps(a['attributes'], ensure_ascii=False)[:600])
     for v in call('GET', '/apps/%s/appStoreVersions?limit=20' % a['id'])['data']:
         print('version:', v['id'], v['attributes']['versionString'], v['attributes']['appStoreState'], v['attributes']['platform'])
+    v = next((x for x in call('GET', '/apps/%s/appStoreVersions?limit=20' % a['id'])['data'] if x['attributes']['appStoreState'] not in ('READY_FOR_SALE', 'REPLACED_WITH_NEW_VERSION')), None)
+    if v:
+        d = ((call('GET', '/appStoreVersions/%s/appStoreReviewDetail' % v['id'], ok_fail=True) or {}).get('data') or {}).get('attributes', {})
+        print('review: demo account', 'written' if d.get('demoAccountName') and d.get('demoAccountPassword') else 'MISSING', '| required', d.get('demoAccountRequired'), '| notes', len(d.get('notes') or ''))
+        b = call('GET', '/appStoreVersions/%s/build' % v['id'], ok_fail=True)
+        print('attached build:', ((b or {}).get('data') or {}).get('attributes', {}).get('version'))
     for b in call('GET', '/builds?filter%%5Bapp%%5D=%s&sort=-uploadedDate&limit=6&include=preReleaseVersion' % a['id'])['data']:
         print('build:', b['id'], b['attributes']['version'], b['attributes']['processingState'], b['attributes']['uploadedDate'])
     d = call('GET', '/apps/%s/betaAppReviewDetail' % a['id'], ok_fail=True)
@@ -171,6 +178,8 @@ AGE_NONE = ['alcoholTobaccoOrDrugUseOrReferences', 'contests', 'gamblingSimulate
             'violenceRealisticProlongedGraphicOrSadistic', 'gunsOrOtherWeapons']
 AGE_FALSE = ['gambling', 'unrestrictedWebAccess', 'lootBox', 'messagingAndChat', 'parentalControls', 'ageAssurance',
              'userGeneratedContent', 'advertising', 'healthOrWellnessTopics']
+# Listeners write comments, seen by the others, while a broadcast is on.
+AGE_TRUE = ['userGeneratedContent', 'messagingAndChat']
 
 
 def prepare():
@@ -192,43 +201,6 @@ def prepare():
     call('PATCH', '/appInfos/' + ai['id'], {'data': {'type': 'appInfos', 'id': ai['id'], 'relationships': {
         'primaryCategory': {'data': {'type': 'appCategories', 'id': 'EDUCATION'}},
         'secondaryCategory': {'data': {'type': 'appCategories', 'id': 'BOOKS'}}}}}, ok_fail=True)
-    ar = call('GET', '/appInfos/%s/ageRatingDeclaration' % ai['id'], ok_fail=True)
-    if ar:
-        rid = ar['data']['id']
-        have = ar['data']['attributes']
-        skip = {'kidsAgeBand', 'ageRatingOverride', 'ageRatingOverrideV2', 'koreaAgeRatingOverride',
-                'gracRatingClassificationNumber', 'developerAgeRatingInfoUrl'}
-        # Nothing of these in the app: every question answered «none» / «no», all in one request;
-        # where Apple says a question takes the other kind of answer, it is changed and sent again.
-        attrs = {k: ('NONE' if k in AGE_NONE else False) for k in have if k not in skip}
-        for _ in range(6):
-            url = API + '/v1/ageRatingDeclarations/' + rid
-            req = urllib.request.Request(url, method='PATCH', data=json.dumps({'data': {
-                'type': 'ageRatingDeclarations', 'id': rid, 'attributes': attrs}}).encode(),
-                headers={'Authorization': 'Bearer ' + token(), 'Content-Type': 'application/json'})
-            try:
-                urllib.request.urlopen(req, timeout=60).read()
-                break
-            except urllib.error.HTTPError as e:
-                errs = json.loads(e.read().decode()).get('errors', [])
-                fixed = False
-                for er in errs:
-                    d = er.get('detail', '')
-                    m = __import__('re').search(r"attribute '(\w+)'", d)
-                    if not m:
-                        continue
-                    k = m.group(1)
-                    if 'Expected a BOOLEAN' in d:
-                        attrs[k] = False; fixed = True
-                    elif 'Expected a STRING' in d or 'Expected one of' in d:
-                        attrs[k] = 'NONE'; fixed = True
-                    elif 'must provide a value' in d:
-                        attrs.setdefault(k, 'NONE' if k in AGE_NONE else False); fixed = True
-                print('age rating:', [er.get('detail') for er in errs][:4], flush=True)
-                if not fixed:
-                    break
-        print('age rating answered', flush=True)
-
     # The version's texts (every language the app has) and pictures.
     for l in call('GET', '/appStoreVersions/%s/appStoreVersionLocalizations' % v['id'])['data']:
         call('PATCH', '/appStoreVersionLocalizations/' + l['id'], {'data': {'type': 'appStoreVersionLocalizations', 'id': l['id'],
@@ -240,7 +212,8 @@ def prepare():
     # Contact for the reviewers.
     c = contact(a)
     det = call('GET', '/appStoreVersions/%s/appStoreReviewDetail' % v['id'], ok_fail=True)
-    attrs = dict(c, demoAccountRequired=False, notes=REVIEW_NOTES)
+    # The demo account is typed on the website by its owner, and left as he typed it.
+    attrs = dict(c, notes=REVIEW_NOTES)
     attrs = {k: val for k, val in attrs.items() if val is not None}
     if det and det.get('data'):
         call('PATCH', '/appStoreReviewDetails/' + det['data']['id'], {'data': {'type': 'appStoreReviewDetails',
@@ -289,10 +262,57 @@ def prepare():
         time.sleep(60)
 
 
+def open_info(a):
+    infos = call('GET', '/apps/%s/appInfos' % a['id'])['data']
+    ai = [i for i in infos if (i['attributes'].get('appStoreState') or i['attributes'].get('state')) not in ('READY_FOR_SALE', 'READY_FOR_DISTRIBUTION')]
+    return (ai or infos)[0]
+
+
+def age():
+    """The age questions: sent only on the owner's word, being his declaration."""
+    ai = open_info(app())
+    ar = call('GET', '/appInfos/%s/ageRatingDeclaration' % ai['id'], ok_fail=True)
+    if ar:
+        rid = ar['data']['id']
+        have = ar['data']['attributes']
+        skip = {'kidsAgeBand', 'ageRatingOverride', 'ageRatingOverrideV2', 'koreaAgeRatingOverride',
+                'gracRatingClassificationNumber', 'developerAgeRatingInfoUrl'}
+        # Every question answered «none» / «no» but what is in the app (AGE_TRUE), all in one request;
+        # where Apple says a question takes the other kind of answer, it is changed and sent again.
+        attrs = {k: ('NONE' if k in AGE_NONE else k in AGE_TRUE) for k in have if k not in skip}
+        for _ in range(6):
+            url = API + '/v1/ageRatingDeclarations/' + rid
+            req = urllib.request.Request(url, method='PATCH', data=json.dumps({'data': {
+                'type': 'ageRatingDeclarations', 'id': rid, 'attributes': attrs}}).encode(),
+                headers={'Authorization': 'Bearer ' + token(), 'Content-Type': 'application/json'})
+            try:
+                urllib.request.urlopen(req, timeout=60).read()
+                break
+            except urllib.error.HTTPError as e:
+                errs = json.loads(e.read().decode()).get('errors', [])
+                fixed = False
+                for er in errs:
+                    d = er.get('detail', '')
+                    m = __import__('re').search(r"attribute '(\w+)'", d)
+                    if not m:
+                        continue
+                    k = m.group(1)
+                    if 'Expected a BOOLEAN' in d:
+                        attrs[k] = False; fixed = True
+                    elif 'Expected a STRING' in d or 'Expected one of' in d:
+                        attrs[k] = 'NONE'; fixed = True
+                    elif 'must provide a value' in d:
+                        attrs.setdefault(k, 'NONE' if k in AGE_NONE else False); fixed = True
+                print('age rating:', [er.get('detail') for er in errs][:4], flush=True)
+                if not fixed:
+                    break
+        print('age rating answered', flush=True)
+
+
 def notes():
     a = app(); v = version(a)
     det = call('GET', '/appStoreVersions/%s/appStoreReviewDetail' % v['id'], ok_fail=True)
-    attrs = {k: val for k, val in dict(contact(a), notes=REVIEW_NOTES, demoAccountRequired=False).items() if val is not None}
+    attrs = {k: val for k, val in dict(contact(a), notes=REVIEW_NOTES).items() if val is not None}
     if det and det.get('data'):
         call('PATCH', '/appStoreReviewDetails/' + det['data']['id'], {'data': {'type': 'appStoreReviewDetails',
              'id': det['data']['id'], 'attributes': attrs}})
@@ -308,6 +328,10 @@ def submit():
     if not v:
         print('no version ready')
         raise SystemExit(1)
+    d = (call('GET', '/appStoreVersions/%s/appStoreReviewDetail' % v['id'], ok_fail=True) or {}).get('data') or {}
+    if not d.get('attributes', {}).get('demoAccountName'):
+        print('!! no demo account on the page yet: not sent')
+        raise SystemExit(1)
     subs = call('GET', '/reviewSubmissions?filter%%5Bapp%%5D=%s&filter%%5Bstate%%5D=UNRESOLVED_ISSUES,READY_FOR_REVIEW&limit=5' % a['id'])['data']
     for s_ in subs:
         print('submission:', s_['id'], s_['attributes'].get('state'), flush=True)
@@ -322,4 +346,4 @@ def submit():
 
 
 if __name__ == '__main__':
-    {'info': info, 'prepare': prepare, 'submit': submit, 'notes': notes}[sys.argv[1]]()
+    {'info': info, 'prepare': prepare, 'submit': submit, 'notes': notes, 'age': age}[sys.argv[1]]()

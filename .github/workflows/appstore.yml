@@ -6,11 +6,11 @@ on:
   workflow_dispatch:
     inputs:
       step:
-        description: info, prepare, or submit
+        description: info, prepare, notes, age, or submit
         default: info
       version:
         description: the version on the store page
-        default: '1.8.0'
+        default: '2.4.1'
       phone:
         description: contact phone for Apple's reviewers (+country code)
         default: ''
