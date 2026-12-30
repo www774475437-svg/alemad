@@ -339,11 +339,27 @@ def submit():
         print('submission:', s_['id'], s_['attributes'].get('state'), flush=True)
     sub = subs[0] if subs else call('POST', '/reviewSubmissions', {'data': {'type': 'reviewSubmissions', 'attributes': {'platform': 'IOS'},
                                     'relationships': {'app': {'data': {'type': 'apps', 'id': a['id']}}}}})['data']
-    call('POST', '/reviewSubmissionItems', {'data': {'type': 'reviewSubmissionItems', 'relationships': {
-        'reviewSubmission': {'data': {'type': 'reviewSubmissions', 'id': sub['id']}},
-        'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': v['id']}}}}}, ok_fail=True)
-    r = call('PATCH', '/reviewSubmissions/' + sub['id'], {'data': {'type': 'reviewSubmissions', 'id': sub['id'],
-                                                                   'attributes': {'submitted': True}}})
+    # A refused submission still holds its version: it is only sent again.
+    items = call('GET', '/reviewSubmissions/%s/items?include=appStoreVersion&limit=20' % sub['id'])
+    for it in items['data']:
+        print('submission item:', it['id'], it['attributes'].get('state'), flush=True)
+    if not items['data']:
+        call('POST', '/reviewSubmissionItems', {'data': {'type': 'reviewSubmissionItems', 'relationships': {
+            'reviewSubmission': {'data': {'type': 'reviewSubmissions', 'id': sub['id']}},
+            'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': v['id']}}}}})
+    for l in call('GET', '/appStoreVersions/%s/appStoreVersionLocalizations' % v['id'])['data']:
+        for t in call('GET', '/appStoreVersionLocalizations/%s/appScreenshotSets' % l['id'])['data']:
+            st = [(x['attributes'].get('assetDeliveryState') or {}).get('state') for x in call('GET', '/appScreenshotSets/%s/appScreenshots' % t['id'])['data']]
+            print('submission pictures:', l['attributes']['locale'], t['attributes']['screenshotDisplayType'], st, flush=True)
+    # Apple may still be taking in the pictures or the build: tried again for a while.
+    for n in range(12):
+        r = call('PATCH', '/reviewSubmissions/' + sub['id'], {'data': {'type': 'reviewSubmissions', 'id': sub['id'],
+                                                                       'attributes': {'submitted': True}}}, ok_fail=True)
+        if r:
+            break
+        time.sleep(120)
+    else:
+        raise SystemExit(1)
     print('sent for review:', r['data']['attributes'].get('state'), flush=True)
 
 
