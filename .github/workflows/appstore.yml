@@ -10,7 +10,7 @@ on:
         default: info
       version:
         description: the version on the store page
-        default: '2.4.1'
+        default: '2.4.2'
       phone:
         description: contact phone for Apple's reviewers (+country code)
         default: ''

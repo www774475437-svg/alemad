@@ -162,7 +162,7 @@ class _AskScreenState extends State<AskScreen> {
                     return ListView.builder(
                       padding: const EdgeInsets.all(12),
                       itemCount: docs.length,
-                      itemBuilder: (context, i) => _QuestionBubble(data: docs[i].data()),
+                      itemBuilder: (context, i) => QuestionBubble(data: docs[i].data()),
                     );
                   },
                 ),
@@ -293,9 +293,10 @@ class _Similar extends StatelessWidget {
   }
 }
 
-class _QuestionBubble extends StatelessWidget {
+/// A question and the sheikh's reply under it.
+class QuestionBubble extends StatelessWidget {
   final Map<String, dynamic> data;
-  const _QuestionBubble({required this.data});
+  const QuestionBubble({super.key, required this.data});
 
   @override
   Widget build(BuildContext context) {

@@ -13,6 +13,7 @@ import '../services/cloud.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'admin_extra.dart';
+import 'demo_screen.dart';
 import 'members_screen.dart';
 import 'fatwa_screen.dart';
 import '../ui/kit.dart' hide kTones;
@@ -262,6 +263,7 @@ class _EmailAuthFormState extends State<_EmailAuthForm> {
             child: const Text('نسيت كلمة السر'),
           ),
         ],
+        TextButton(style: small, onPressed: _busy ? null : () => pushPage<void>(context, const DemoScreen()), child: const Text('وضع التجربة بلا حساب · Demo mode')),
       ],
     );
   }

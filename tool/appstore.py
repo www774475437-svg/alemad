@@ -17,7 +17,7 @@ import urllib.request
 import jwt
 
 BUNDLE = 'com.alemad.alemad'
-VERSION = os.environ.get('VERSION', '2.4.1')
+VERSION = os.environ.get('VERSION', '2.4.2')
 API = 'https://api.appstoreconnect.apple.com'
 clean = lambda s: ''.join(s.split())
 KEYID, ISSUER = clean(os.environ['KEYID']), clean(os.environ['ISSUER'])
@@ -41,9 +41,11 @@ DESCRIPTION = """التطبيق الرسمي للشيخ سلمان بن صالح
 التطبيق مجاني وبلا إعلانات."""
 REVIEW_NOTES = """1. What was fixed: in build 1.8.0 (15) the Sign in with Apple entitlement was missing from the signed app, so Sign in with Apple showed an error. The entitlement is now included in this build. The app was also redesigned since then.
 
-2. Demo account: the e-mail and password are in the Sign-In Information fields. To use them: open the "اسأل الشيخ" tab (question mark, bottom bar) > "تسجيل الدخول أو إنشاء حساب" > the small line under the Apple and Google buttons "سجّلتُ من قبل بالبريد وكلمة السر" > e-mail and password > "دخول". Sign in with Apple and Google work as well.
+2. Demonstration mode (no account or password needed): the app now has a built-in demo mode that shows what each account type opens, with sample data on the device only. How to open it: "اسأل الشيخ" tab (question mark, bottom bar) > the button "تسجيل الدخول أو إنشاء حساب" > the small line under the Apple and Google buttons "وضع التجربة بلا حساب · Demo mode". At the top, switch between "User" and "Staff".
+- User: send a private question and read the Sheikh's reply, comment during a live broadcast, report a comment (tap it), delete the account.
+- Staff (the Sheikh and his assistants): the numbers, the list of questions, answering a question and publishing the answer, starting and ending a broadcast, opening and closing comments, deleting a comment, stopping a person from writing. What you do in one side appears in the other: send a question as User, then answer it as Staff.
 
-3. Account types: (a) No account: lessons, sermons, books, articles, the Quran, adhkar, prayer times and live listening are all open. (b) Signed-in user: also syncs bookmarks, sends a private question to the Sheikh, and writes comments during a live broadcast. The demo account is of this type and shows everything the public can use. (c) The Sheikh and his assistants: the same app with management pages (answering questions, publishing, starting a broadcast). These pages are given to their own accounts only, because they hold private questions of real people and publish to every user. If you need to see them, please reply to us and we will arrange it.
+3. Account types: (a) No account: lessons, sermons, books, articles, the Quran, adhkar, prayer times and live listening are all open without signing in. (b) Signed-in user: any Apple or Google account; adds bookmark sync, private questions to the Sheikh, and comments during a live broadcast. (c) The Sheikh and his assistants: the same app with management pages. The real management pages are opened only for their own accounts, because they hold private questions of real people and publish to every user; this is why they are shown in the demo mode with sample data.
 
 4. Purpose and audience: the official app of Sheikh Salman bin Saleh Al-Emad, an Islamic scholar, published with his permission, for Arabic-speaking Muslims who study his lessons. It gathers his lessons, sermons, books and articles (from his official site sh-salman.com) in one organized place, with offline listening and reading.
 
@@ -212,7 +214,6 @@ def prepare():
     # Contact for the reviewers.
     c = contact(a)
     det = call('GET', '/appStoreVersions/%s/appStoreReviewDetail' % v['id'], ok_fail=True)
-    # The demo account is typed on the website by its owner, and left as he typed it.
     attrs = dict(c, notes=REVIEW_NOTES)
     attrs = {k: val for k, val in attrs.items() if val is not None}
     if det and det.get('data'):
@@ -329,8 +330,9 @@ def submit():
         print('no version ready')
         raise SystemExit(1)
     d = (call('GET', '/appStoreVersions/%s/appStoreReviewDetail' % v['id'], ok_fail=True) or {}).get('data') or {}
-    if not d.get('attributes', {}).get('demoAccountName'):
-        print('!! no demo account on the page yet: not sent')
+    # The reviewers must have a way to see every account type: the demo mode, told in the notes.
+    if 'Demo mode' not in (d.get('attributes', {}).get('notes') or ''):
+        print('!! the notes do not tell of the demo mode: not sent')
         raise SystemExit(1)
     subs = call('GET', '/reviewSubmissions?filter%%5Bapp%%5D=%s&filter%%5Bstate%%5D=UNRESOLVED_ISSUES,READY_FOR_REVIEW&limit=5' % a['id'])['data']
     for s_ in subs:
