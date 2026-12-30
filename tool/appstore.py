@@ -343,6 +343,10 @@ def submit():
     items = call('GET', '/reviewSubmissions/%s/items?include=appStoreVersion&limit=20' % sub['id'])
     for it in items['data']:
         print('submission item:', it['id'], it['attributes'].get('state'), flush=True)
+        if it['attributes'].get('state') == 'REJECTED':  # what was refused has been put right
+            r = call('PATCH', '/reviewSubmissionItems/' + it['id'], {'data': {'type': 'reviewSubmissionItems', 'id': it['id'],
+                                                                              'attributes': {'resolved': True}}}, ok_fail=True)
+            print('submission item now:', r and r['data']['attributes'].get('state'), flush=True)
     if not items['data']:
         call('POST', '/reviewSubmissionItems', {'data': {'type': 'reviewSubmissionItems', 'relationships': {
             'reviewSubmission': {'data': {'type': 'reviewSubmissions', 'id': sub['id']}},
@@ -352,12 +356,12 @@ def submit():
             st = [(x['attributes'].get('assetDeliveryState') or {}).get('state') for x in call('GET', '/appScreenshotSets/%s/appScreenshots' % t['id'])['data']]
             print('submission pictures:', l['attributes']['locale'], t['attributes']['screenshotDisplayType'], st, flush=True)
     # Apple may still be taking in the pictures or the build: tried again for a while.
-    for n in range(12):
+    for n in range(3):
         r = call('PATCH', '/reviewSubmissions/' + sub['id'], {'data': {'type': 'reviewSubmissions', 'id': sub['id'],
                                                                        'attributes': {'submitted': True}}}, ok_fail=True)
         if r:
             break
-        time.sleep(120)
+        time.sleep(60)
     else:
         raise SystemExit(1)
     print('sent for review:', r['data']['attributes'].get('state'), flush=True)
