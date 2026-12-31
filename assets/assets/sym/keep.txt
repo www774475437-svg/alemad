@@ -1,0 +1,1 @@
+the iPhone build puts sym.bin here (tool/sym_atlas.swift)
