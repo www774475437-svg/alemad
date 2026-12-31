@@ -552,6 +552,7 @@ class _ReplyScreenState extends State<ReplyScreen> {
   bool _busy = false;
   String _refId = '';
   bool _channel = true; // the channel too, unless he turns it off
+  Object _date = true;
   static const _withLink = false; // posts go to Telegram without a link
   String _form = 'qa';
   Recorded? _voice;
@@ -638,7 +639,8 @@ class _ReplyScreenState extends State<ReplyScreen> {
         Future<String?> send() => TelegramOut.queueText(
             TelegramOut.format(
                 form: _form, title: title, question: widget.question, text: _reply.text, link: _withLink && id.isNotEmpty ? TelegramOut.linkOf(id) : ''),
-            answerId: id);
+            answerId: id,
+            date: _date);
         const soon = ' ويصل إلى القناة خلال دقائق';
         if (updateId.isNotEmpty && await TelegramOut.inChannel(id)) {
           note = ' ويتغيّر في القناة أيضًا'; // the edit went with the update
@@ -701,6 +703,7 @@ class _ReplyScreenState extends State<ReplyScreen> {
           ),
           if (_publish) ...[
             ChannelSwitch(value: _channel, onChanged: (v) => setState(() => _channel = v)),
+            if (_channel) DateSwitch(value: _date, onChanged: (v) => setState(() => _date = v)),
             if (_channel && TelegramOut.allowed)
               Padding(
                 padding: const EdgeInsets.only(bottom: 14),

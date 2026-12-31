@@ -25,6 +25,79 @@ class ChannelSwitch extends StatelessWidget {
         );
 }
 
+/// «إضافة التاريخ تحت الرسالة»: written large under what he writes, with the very line
+/// that will stand under the message; the sheikh may write that line in his own words.
+/// [value] is true (the day by itself), false (no date), or his own text.
+class DateSwitch extends StatelessWidget {
+  final Object value;
+  final ValueChanged<Object> onChanged;
+
+  /// The day it goes out, when it is set for later.
+  final DateTime? at;
+  const DateSwitch({super.key, required this.value, required this.onChanged, this.at});
+
+  Future<void> _write(BuildContext context, String auto) async {
+    final c = TextEditingController(text: value is String ? value as String : auto);
+    final t = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('التاريخ تحت الرسالة'),
+        content: TextField(controller: c, autofocus: true, minLines: 1, maxLines: 3, maxLength: 120, decoration: const InputDecoration(border: OutlineInputBorder())),
+        actions: [
+          FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('حفظ')),
+          TextButton(onPressed: () => Navigator.pop(ctx, auto), child: const Text('تاريخ اليوم تلقائيًا')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+        ],
+      ),
+    );
+    if (t == null) return;
+    onChanged(t.isEmpty || t == auto ? true : t);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!TelegramOut.allowed) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    final on = value != false;
+    final day = at ?? DateTime.now();
+    final auto = Hijri.long(day.toIso8601String());
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Material(
+      color: scheme.primary.withValues(alpha: on ? 0.10 : 0.04),
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('إضافة التاريخ تحت الرسالة', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.4)),
+          value: on,
+          onChanged: (v) => onChanged(v),
+        ),
+        if (on)
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => _write(context, auto),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(children: [
+                Expanded(child: Text(value is String ? value as String : auto, style: const TextStyle(fontSize: 16, height: 1.6))),
+                const SizedBox(width: 10),
+                Text('تعديل', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: scheme.primary)),
+              ]),
+            ),
+          )
+        else
+          const Text('تصل الرسالة إلى القناة بلا تاريخ', style: TextStyle(fontSize: 14.5, color: Colors.grey)),
+      ]),
+      ),
+      ),
+    );
+  }
+}
+
 /// The published answer to this very question, if there is one.
 Fatwa? publishedTwin(String question, {Iterable<Fatwa>? among}) {
   String plain(String t) => normalizeArabic(t).replaceAll(RegExp(r'[^\u0621-\u064Aa-z0-9]+'), '');

@@ -4,6 +4,7 @@ import '../data/repository.dart';
 import '../services/cloud.dart';
 import '../services/telegram_out.dart';
 import '../theme.dart';
+import '../widgets/to_channel.dart';
 import '../widgets/voice_recorder.dart';
 import '../ui/sf.dart';
 
@@ -23,6 +24,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
   late String _chapter = Repository.instance.chapters.isEmpty ? 'mutafarriq' : Repository.instance.chapters.first.id;
   bool _inApp = true, _inChannel = true;
   static const _withLink = false; // posts go to Telegram without a link
+  Object _date = true;
   DateTime? _at;
   Recorded? _voice;
   bool _busy = false;
@@ -70,6 +72,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
           TelegramOut.format(form: 'article', title: _kind == 'article' ? _title.text : '', text: text,
               link: _inApp && _withLink && id.isNotEmpty ? TelegramOut.linkOf(id) : ''),
           answerId: id,
+          date: _date,
           at: _at);
       if (err != null) {
         setState(() => _busy = false);
@@ -110,7 +113,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
           VoiceRecorder(onDone: (r) => setState(() => _voice = r))
         else ...[
           TextField(controller: _text, maxLines: 12, decoration: _dec('النص')),
-          const SizedBox(height: 10),
+          if (_inChannel) DateSwitch(value: _date, at: _at, onChanged: (v) => setState(() => _date = v)) else const SizedBox(height: 10),
           DropdownButtonFormField<String>(
             value: repo.chapters.any((c) => c.id == _chapter) ? _chapter : null,
             decoration: _dec('الباب'),

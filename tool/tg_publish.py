@@ -91,7 +91,9 @@ def answer_link(aid):
 
 
 QA = re.compile(r'\s*السؤال:[ \t]*\n(.+?)\n\s*الجواب:[ \t]*\n(.+)\Z', re.S)
-SIGN = re.compile(r'\n\s*(📱[^\n]*تطبيق[^\n]*)\s*\Z')
+SIGN = re.compile(r'\n\s*((?:📱[^\n]*(?:تطبيق|سلمان)|✍[^\n]*سلمان)[^\n]*)\s*\Z')
+# In the very words he sent.
+NAME = '✍🏻الشيخ سلمان العماد حفِظه الله تعالى'
 
 
 # He dated the answer with his own hand at its end: no second date under it.
@@ -116,7 +118,12 @@ def short(text, limit):
     return html.escape(text, quote=False)
 
 
-def qa_post(text, link, day):
+def signed(line):
+    """The line under a post is the sheikh's name alone, whatever an older app wrote there."""
+    return NAME if 'سلمان' in line else line.strip()
+
+
+def qa_post(text, link, day, own=''):
     """A question and its answer in one message: the question stands apart in a shaded
     block, the answer under it, then the day it was published. None when it is not one."""
     m = QA.match(text)
@@ -128,18 +135,22 @@ def qa_post(text, link, day):
         a = ('\n' + a)[:sign.start()].strip()
     q = short(q, 1200)
     b = f'<b>السؤال:</b>\n<blockquote>{q}</blockquote>\n<b>الجواب:</b>\n{bold(short(a, 3700 - min(len(q), 1200)))}'
-    if day and not DATED.search(a):
-        b += f'\n\n📅 {hijri.words(day)}'
+    if own or (day and not DATED.search(a)):
+        b += '\n\n📅 ' + (html.escape(own, quote=False) or hijri.words(day))
     if sign:
-        b += ('\n' if '📅' in b[-90:] else '\n\n') + html.escape(sign.group(1).strip(), quote=False)
+        b += ('\n' if '📅' in b[-150:] else '\n\n') + html.escape(signed(sign.group(1)), quote=False)
     return b + f'\n\n📲 <a href="{html.escape(link)}">اضغط هنا للقراءة في التطبيق</a>' if link else b
 
 
-def fmt(text, aid='', day=None):
-    """The app's link line becomes a short tappable line (no long address, no big preview)."""
+def fmt(text, aid='', day=None, dated=None):
+    """The app's link line becomes a short tappable line (no long address, no big preview).
+    [dated]: what the sheikh chose under his message: the date is added (True), or not (False),
+    or it is written in his own words (a text).
+    None is an app that did not ask him yet: under an answer it is added, under an article not."""
+    if dated is False:
+        day = None
+    own = ' '.join(dated.split())[:120] if isinstance(dated, str) else ''
     lines, url = [], None
-    # phones that were not updated still write the name without «الشيخ»
-    text = text.replace('تطبيق «سلمان العماد»', 'تطبيق الشيخ سلمان العماد')
     for ln in text.split('\n'):
         m = LINK.match(ln)
         if m and url is None:
@@ -150,13 +161,24 @@ def fmt(text, aid='', day=None):
         url = url.replace('/#/', '/go#/', 1)
     if not url and aid:
         url = answer_link(aid)
-    post = qa_post('\n'.join(lines).rstrip(), url, day)
+    post = qa_post('\n'.join(lines).rstrip(), url, day, own)
     if post:
         return post
-    body = '\n'.join(html.escape(x, quote=False) for x in lines).rstrip()
-    if len(body) > 3900:
-        body = body[:3890].rsplit('&', 1)[0] if '&' in body[3880:3890] else body[:3890]
+    whole = '\n' + '\n'.join(lines).rstrip()
+    sign = SIGN.search(whole)
+    if sign:
+        whole = whole[:sign.start()]
+    whole = whole.strip()
+    body = html.escape(whole, quote=False)
+    if len(body) > 3700:
+        body = body[:3690].rsplit('&', 1)[0] if '&' in body[3680:3690] else body[:3690]
         body += '…'
+    if own or (dated and day and not DATED.search(whole)):
+        body += '\n\n📅 ' + (html.escape(own, quote=False) or hijri.words(day))
+        if sign:
+            body += '\n' + signed(sign.group(1))
+    elif sign:
+        body += '\n\n' + signed(sign.group(1))
     if url:
         body += f'\n\n📲 <a href="{html.escape(url)}">اضغط هنا للقراءة في التطبيق</a>'
     return body
@@ -281,7 +303,7 @@ def day_of(state, aid):
 
 def edit(state, aid, text):
     try:
-        tg('editMessageText', chat_id=MAIN, message_id=state['answers'][aid], text=fmt(text, aid, day_of(state, aid)), parse_mode='HTML',
+        tg('editMessageText', chat_id=MAIN, message_id=state['answers'][aid], text=fmt(text, aid, day_of(state, aid), (state.get('dated') or {}).get(aid)), parse_mode='HTML',
            link_preview_options={'is_disabled': True})
     except urllib.error.HTTPError as e:
         if b'not modified' not in e.read():
@@ -318,12 +340,15 @@ def main():
             elif kind == 'text' and text and aid and aid in state['answers']:
                 edit(state, aid, text)  # it is in the channel already: never a second copy
             elif kind == 'text' and text:
-                r = tg('sendMessage', chat_id=MAIN, text=fmt(text, aid, hijri.aden(now)), parse_mode='HTML', link_preview_options={'is_disabled': True})
+                dated = m.get('date') if isinstance(m.get('date'), (bool, str)) and m.get('date') != '' else None
+                r = tg('sendMessage', chat_id=MAIN, text=fmt(text, aid, hijri.aden(now), dated), parse_mode='HTML', link_preview_options={'is_disabled': True})
                 mid = r['result']['message_id']
                 state['ids'].append(mid)
                 if aid:
                     state['answers'][aid] = mid
                     state.setdefault('days', {})[aid] = hijri.aden(now).isoformat()
+                    if dated is not None:
+                        state.setdefault('dated', {})[aid] = dated
             elif kind == 'edit' and text and aid in state['answers']:
                 edit(state, aid, text)
             elif kind == 'voice':

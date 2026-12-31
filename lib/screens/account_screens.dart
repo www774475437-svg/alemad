@@ -616,6 +616,7 @@ class _PublishTabState extends State<_PublishTab> {
   String? _draftId;
   bool _busy = false;
   bool _channel = true;
+  Object _date = true;
 
   void _clear() {
     _title.clear();
@@ -627,6 +628,7 @@ class _PublishTabState extends State<_PublishTab> {
     _publishAt = null;
     _draftId = null;
     _channel = true;
+    _date = true;
   }
 
   Future<void> _publish() async {
@@ -666,7 +668,7 @@ class _PublishTabState extends State<_PublishTab> {
       final id = updateId.isEmpty ? Cloud.instance.lastPublishedId : updateId;
       final text = TelegramOut.format(
           form: _question.text.trim().isEmpty ? 'article' : 'qa', title: _title.text, question: _question.text, text: _answer.text);
-      Future<String?> send() => TelegramOut.queueText(text, answerId: id, at: later ? _publishAt : null);
+      Future<String?> send() => TelegramOut.queueText(text, answerId: id, date: _date, at: later ? _publishAt : null);
       if (updateId.isNotEmpty && await TelegramOut.inChannel(id)) {
         toChannel = true; // the edit went with the update
       } else if (_channel) {
@@ -747,7 +749,10 @@ class _PublishTabState extends State<_PublishTab> {
         TextField(controller: _question, maxLines: 3, decoration: deco('السؤال (اختياري)')),
         const SizedBox(height: 12),
         TextField(controller: _answer, maxLines: 10, decoration: deco('الجواب')),
-        const SizedBox(height: 12),
+        if (_channel && TelegramOut.allowed)
+          DateSwitch(value: _date, at: _publishAt, onChanged: (v) => setState(() => _date = v))
+        else
+          const SizedBox(height: 12),
         TextField(controller: _tags, decoration: deco('الوسوم (اختياري، افصل بينها بفاصلة)')),
         const SizedBox(height: 12),
         TextField(

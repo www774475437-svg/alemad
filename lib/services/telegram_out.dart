@@ -37,19 +37,21 @@ class TelegramOut {
       }
       b.writeln(text.trim());
     }
-    // No link: only the app's name at the end.
+    // No link: only the sheikh's name at the end.
     b.writeln();
-    b.write('📱 تطبيق الشيخ سلمان العماد');
+    b.write('✍🏻الشيخ سلمان العماد حفِظه الله تعالى');
     final s = b.toString().trim();
     return s.length > 4000 ? '${s.substring(0, 3990)}…' : s;
   }
 
-  static Future<String?> queueText(String text, {String answerId = '', DateTime? at}) async {
+  /// [date]: true writes the day under the message, false does not, and a text is written as it is.
+  static Future<String?> queueText(String text, {String answerId = '', DateTime? at, Object date = true}) async {
     try {
       await _db.collection('tgQueue').add({
         'kind': 'text',
         'channel': 'main',
         'text': text,
+        'date': date,
         'answerId': answerId,
         'at': (at ?? DateTime.now()).millisecondsSinceEpoch,
         'by': Cloud.instance.email,

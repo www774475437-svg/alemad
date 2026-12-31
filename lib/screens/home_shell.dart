@@ -96,6 +96,9 @@ class _HomeShellState extends State<HomeShell> {
     final seen = prefs.safeString('seenVersion');
     await prefs.setString('seenVersion', AppConfig.version);
     if (seen == null || seen == AppConfig.version || !mounted) return;
+    // told before: an update with nothing new for the readers says nothing
+    int n(String v) => v.split('.').fold(0, (a, x) => a * 1000 + (int.tryParse(x) ?? 0));
+    if (n(seen) >= n(whatsNew.first.$1)) return;
     final items = whatsNew.first.$2;
     showDialog(
       context: context,
